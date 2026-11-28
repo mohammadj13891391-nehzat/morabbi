@@ -406,9 +406,10 @@ export class AuthService {
   }
 
   // ===== Book =====
-  getBooks(q?: string): Observable<BookSummary[]> {
+  getBooks(q?: string, loop?: string): Observable<BookSummary[]> {
     let params = new HttpParams();
     if (q) params = params.set('q', q);
+    if (loop) params = params.set('loop', loop);
     return this.http.get<BookSummary[]>(`${this.base}/api/books`, { params });
   }
 

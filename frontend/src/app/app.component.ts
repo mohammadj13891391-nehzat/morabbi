@@ -90,6 +90,9 @@ interface GsGroup {
           <a routerLink="/hadiths" routerLinkActive="active">
             <span class="ico">❝</span> احادیث
           </a>
+          <a routerLink="/books" routerLinkActive="active">
+            <span class="ico">▤</span> کتاب‌ها
+          </a>
           <a routerLink="/profile" routerLinkActive="active">
             <span class="ico">☺</span> پروفایل
           </a>

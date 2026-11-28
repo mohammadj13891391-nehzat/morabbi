@@ -110,6 +110,18 @@ export const appRoutes: Routes = [
         loadComponent: () => import('./features/methodologies/methodology-form.component').then((m) => m.MethodologyFormComponent)
       },
       {
+        path: 'books',
+        loadComponent: () => import('./features/books/books-list.component').then((m) => m.BooksListComponent)
+      },
+      {
+        path: 'books/new',
+        loadComponent: () => import('./features/books/book-form.component').then((m) => m.BookFormComponent)
+      },
+      {
+        path: 'books/:id',
+        loadComponent: () => import('./features/books/book-form.component').then((m) => m.BookFormComponent)
+      },
+      {
         path: 'quran-verses',
         loadComponent: () => import('./features/quran-verses/quran-verses.component').then((m) => m.QuranVersesComponent)
       },
