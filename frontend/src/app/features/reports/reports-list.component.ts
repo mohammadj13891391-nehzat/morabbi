@@ -21,6 +21,7 @@ import { formatDate as formatDateFn, statusLabel as statusLabelFn } from '../../
           <option value="">همه وضعیت‌ها</option>
           <option *ngFor="let s of statuses" [value]="s">{{ statusLabel(s) }}</option>
         </select>
+        <button class="btn btn-secondary" (click)="exportCsv()">خروجی CSV</button>
         <a routerLink="/reports/new" class="btn">+ گزارش جدید</a>
       </div>
     </div>
@@ -110,5 +111,11 @@ export class ReportsListComponent implements OnInit {
   applyStatusFilter(): void {
     const all = this.reports();
     this.filtered.set(this.statusFilter ? all.filter((r) => r.status === this.statusFilter) : all);
+  }
+
+  exportCsv(): void {
+    this.auth.exportCsv('reports', 'reports-export.csv').subscribe({
+      error: (err) => this.error.set(err?.error?.message ?? 'خطا در خروجی CSV')
+    });
   }
 }

@@ -373,6 +373,22 @@ export class AuthService {
     });
   }
 
+  exportCsv(type: string, fileName: string): Observable<Blob> {
+    const options: { params: { type: string }; responseType: 'blob' } = { params: { type }, responseType: 'blob' };
+    return this.http.get(`${this.base}/api/export`, options).pipe(
+      tap((blob) => {
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = fileName;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        window.URL.revokeObjectURL(url);
+      })
+    );
+  }
+
   aiStatus(): Observable<{ configured: boolean }> {
     return this.http.get<{ configured: boolean }>(`${this.base}/api/ai/status`);
   }

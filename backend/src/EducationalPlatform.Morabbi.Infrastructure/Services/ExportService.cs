@@ -76,6 +76,7 @@ public class ExportService : IExportService
         {
             "evaluations" => (await BuildEvaluationsCsvAsync(), "evaluations-export.csv"),
             "recognitions" => (await BuildRecognitionsCsvAsync(), "recognitions-export.csv"),
+            "lesson-plans" => (await BuildLessonPlansCsvAsync(userId, role, branchId), "lesson-plans-export.csv"),
             _ => (await BuildReportsCsvAsync(userId, role, branchId), "reports-export.csv")
         };
         var bytes = new byte[] { 0xEF, 0xBB, 0xBF };
@@ -115,6 +116,31 @@ public class ExportService : IExportService
         {
             var r = reports[i];
             sb.AppendLine($"{i + 1},{Csv(r.Subject)},{Csv(r.Instructor?.Name)},{Csv(r.Branch?.Name)},{ToPersianDate(r.Date)},{Csv(r.Status)}");
+        }
+        return sb.ToString();
+    }
+
+    private async Task<string> BuildLessonPlansCsvAsync(int? userId, string? role, int? branchId)
+    {
+        var query = _db.LessonPlans
+            .Include(p => p.Instructor).Include(p => p.Branch)
+            .AsQueryable();
+        if (role is "coach" or "instructor_assistant" && userId is not null)
+        {
+            query = query.Where(p => p.InstructorId == userId);
+        }
+        else if (role == "branch_manager" && branchId is not null)
+        {
+            query = query.Where(p => p.BranchId == branchId);
+        }
+        var plans = await query.OrderByDescending(p => p.CreatedAt).Take(500).ToListAsync();
+
+        var sb = new StringBuilder();
+        sb.AppendLine("ردیف,عنوان,موضوع,پایه,مربی,شعبه,جلسات,وضعیت,تاریخ");
+        for (int i = 0; i < plans.Count; i++)
+        {
+            var p = plans[i];
+            sb.AppendLine($"{i + 1},{Csv(p.Title)},{Csv(p.Subject)},{Csv(p.Grade)},{Csv(p.Instructor?.Name)},{Csv(p.Branch?.Name)},{p.SessionCount},{Csv(p.Status)},{ToPersianDate(p.CreatedAt)}");
         }
         return sb.ToString();
     }
