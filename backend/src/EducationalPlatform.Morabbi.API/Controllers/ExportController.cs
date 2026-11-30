@@ -10,11 +10,19 @@ namespace EducationalPlatform.Morabbi.API.Controllers;
 public class ExportController : MorabbiControllerBase
 {
     private readonly IExportService _exportService;
+    private readonly IDailyReportService _reportService;
+    private readonly ILessonPlanService _planService;
 
-    public ExportController(IMorabbiUserService userService, IExportService exportService)
+    public ExportController(
+        IMorabbiUserService userService,
+        IExportService exportService,
+        IDailyReportService reportService,
+        ILessonPlanService planService)
         : base(userService)
     {
         _exportService = exportService;
+        _reportService = reportService;
+        _planService = planService;
     }
 
     [HttpGet("export")]
@@ -29,6 +37,12 @@ public class ExportController : MorabbiControllerBase
     [HttpGet("reports/{id}/pdf")]
     public async Task<IActionResult> ReportPdf(int id)
     {
+        var current = await GetCurrentUserAsync();
+        if (current is null) return Unauthorized(GenericErrorMessages.Unauthorized);
+        var report = await _reportService.FindByIdAsync(id);
+        if (report is null) return NotFound(GenericErrorMessages.NotFound);
+        if (!IsStaff && report.InstructorId != current.Id)
+            return StatusCode(StatusCodes.Status403Forbidden, GenericErrorMessages.Forbidden);
         try
         {
             var file = await _exportService.GetReportPdfAsync(id);
@@ -43,6 +57,12 @@ public class ExportController : MorabbiControllerBase
     [HttpGet("lesson-plans/{id}/pdf")]
     public async Task<IActionResult> LessonPlanPdf(int id)
     {
+        var current = await GetCurrentUserAsync();
+        if (current is null) return Unauthorized(GenericErrorMessages.Unauthorized);
+        var plan = await _planService.FindByIdAsync(id);
+        if (plan is null) return NotFound(GenericErrorMessages.NotFound);
+        if (!IsStaff && plan.InstructorId != current.Id)
+            return StatusCode(StatusCodes.Status403Forbidden, GenericErrorMessages.Forbidden);
         try
         {
             var file = await _exportService.GetLessonPlanPdfAsync(id);

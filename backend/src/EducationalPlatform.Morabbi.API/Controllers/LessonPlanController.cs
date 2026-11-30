@@ -23,6 +23,10 @@ public class LessonPlanController : MorabbiControllerBase
     {
         if (branchId.HasValue)
         {
+            if (!IsStaff)
+            {
+                return StatusCode(StatusCodes.Status403Forbidden, GenericErrorMessages.Forbidden);
+            }
             return Ok(await _planService.GetByBranchAsync(branchId.Value));
         }
         if (IsStaff)
@@ -60,6 +64,10 @@ public class LessonPlanController : MorabbiControllerBase
         {
             return Unauthorized(GenericErrorMessages.Unauthorized);
         }
+        if (!CanSetStatus(request.Status, null))
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, GenericErrorMessages.Forbidden);
+        }
         try
         {
             var plan = await _planService.CreateAsync(current.Id, request);
@@ -81,6 +89,10 @@ public class LessonPlanController : MorabbiControllerBase
             return NotFound(GenericErrorMessages.NotFound);
         }
         if (!IsStaff && plan.InstructorId != current?.Id)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, GenericErrorMessages.Forbidden);
+        }
+        if (!CanSetStatus(request.Status, plan.Status))
         {
             return StatusCode(StatusCodes.Status403Forbidden, GenericErrorMessages.Forbidden);
         }

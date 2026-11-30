@@ -21,19 +21,25 @@ public class RecognitionController : MorabbiControllerBase
     [HttpGet("recognition/board")]
     public async Task<IActionResult> Board([FromQuery] int? branchId)
     {
+        // «ج» — فیلتر شعبه فقط برای staff؛ مربی نمی‌تواند شعبهٔ دلخواه بخواند
+        if (branchId.HasValue && !IsStaff)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, GenericErrorMessages.Forbidden);
+        }
         return Ok(await _recognitionService.GetBoardAsync(branchId));
     }
 
     [HttpGet("recognition")]
     public async Task<IActionResult> GetAll([FromQuery] int? userId)
     {
-        if (userId is null && !IsStaff)
+        var current = await GetCurrentUserAsync();
+        if (current is null)
         {
-            var current = await GetCurrentUserAsync();
-            if (current is null)
-            {
-                return Unauthorized(GenericErrorMessages.Unauthorized);
-            }
+            return Unauthorized(GenericErrorMessages.Unauthorized);
+        }
+        // «ج» — غیرstaff فقط می‌تواند رکوردهای خودش را بخواند
+        if (!IsStaff)
+        {
             userId = current.Id;
         }
         return Ok(await _recognitionService.GetRecognitionsAsync(userId));
@@ -67,10 +73,11 @@ public class RecognitionController : MorabbiControllerBase
         {
             return Unauthorized(GenericErrorMessages.Unauthorized);
         }
-        if (userId is null && !IsStaff) userId = current.Id;
-        if (userId is null)
+        if (userId is null) userId = current.Id;
+        // «ج» — غیرstaff فقط امتیازات خودش را می‌بیند
+        if (!IsStaff && userId != current.Id)
         {
-            return BadRequest(GenericErrorMessages.Validation);
+            return StatusCode(StatusCodes.Status403Forbidden, GenericErrorMessages.Forbidden);
         }
         return Ok(await _recognitionService.GetPointTransactionsAsync(userId.Value));
     }

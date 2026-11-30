@@ -29,7 +29,7 @@
 
 ### فناوری‌ها
 - **Frontend**: Next.js 16 + React 19 + Tailwind CSS 4 + shadcn/ui
-- **Backend**: Next.js API Routes + Prisma ORM (SQLite)
+- **Backend**: Next.js API Routes + Prisma ORM (نسل قدیمی — همراه `unified/` حذف شد)
 - **AI**: z-ai-web-dev-sdk (LLM برای ارزیابی، ASR برای تبدیل صوت، VLM برای OCR)
 - **زبان**: TypeScript
 - **رابط کاربری**: فارسی، RTL، موبایل‌پسند، فونت Vazirmatn

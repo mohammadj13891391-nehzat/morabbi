@@ -11,9 +11,9 @@
 |---|---|---|---|
 | **بکند رسمی** | `backend/` | `:3010` | ASP.NET Core 10 (Clean Architecture) + EF Core + **SQL Server** (`Morabbi_Dev`). بکندی که `nehzat-plus` به آن وصل است. **قرآن (۶۲۳۶ آیه) + روایات (۱۷۱ رکورد) + جستجو فعال است.** |
 | **فرانت رسمی** | `frontend/` | `:4210` | Angular 21 standalone. صفحات قرآن/روایات با جستجوی سرورساید. |
-| نسل یکپارچه (مرجع) | `unified/` | `:3015` | Next.js 16 + Prisma 6 + SQLite + PWA + قاب Android. **دیگر نسل فعال نیست** — مبدأ داده‌های اولیه و مرجع. |
 
-> ⚠️ فرانت‌اند **Angular** و بکند **SQL Server** است — هر تغییری باید بر این استک باشد، نه unified.
+> ⚠️ فرانت‌اند **Angular** و بکند **SQL Server** است — هر تغییری باید بر همین استک باشد.
+> نسل قدیمی `unified/` و ابزار SQLite (`tools/migrate-data`) **حذف شده‌اند** (تاریخچه در git).
 
 ## دستورات کلیدی
 ```bash
@@ -22,7 +22,6 @@ cd backend
 dotnet run                          # API روی :3010 (DB: Morabbi_Dev)
 dotnet run --seed                   # drop + recreate + seed
 dotnet test tests/EducationalPlatform.Morabbi.Tests   # xUnit (بکند را اول STOP کن — قفل DLL)
-cd tools/migrate-data && dotnet run # بازآفرینی قرآن/حدیث از unified SQLite (اختیاری)
 
 # فرانت رسمی
 cd frontend
@@ -45,18 +44,15 @@ npx ng build                        # typecheck + تولید bundle (دستور 
 
 ## راهنماها
 - **یکپارچگی با nehzat-plus**: [docs/INTEGRATION_ARCHITECTURE.md](docs/INTEGRATION_ARCHITECTURE.md).
-- **نسل یکپارچه**: [unified/README.md](unified/README.md) + `unified/server/AGENTS.md`.
 - **onboarding کامل (clone تا اجرا)**: [README.md](README.md).
 - ⚠️ [docs/DEVELOPMENT_LOG.md](docs/DEVELOPMENT_LOG.md) **نسل قدیمی** است — فقط تاریخچه.
 
 ## هشدارها (landmines)
 - **`dotnet test` وقتی بکند در حال اجراست FAIL می‌شود** (MSB3027/MSB3021 — DLL‌ها توسط process API lock هستند). برای تست، اول `dotnet run` / instance :3010 را ببند.
-- **ساختار بکند**: `Morabbi.slnx` فقط ۴ پروژهٔ `src/*` را دارد؛ `tests/` و `tools/migrate-data` **در solution نیستند** — باید با مسیر صریح پروژه (`dotnet test tests/...`) اجرا شوند.
-- **داده‌های SQL Server در git نیست** — برای بازسازی کامل: `backend/tools/migrate-data` (منبع: `unified/server/prisma/dev.db`).
-- `unified/server/prisma/dev.db` در git **نیست** — از `dev.db.part1..5.zip` (blob عادی، committed) بازسازی می‌شود. پس از تغییر بزرگ داده‌ای، **zip جدید را بساز، به ۵ تکه ۱۱ مگابایتی تقسیم کن و part‌ها را (هر کدام در commit جدا) commit کن**.
+- **ساختار بکند**: `Morabbi.slnx` فقط ۴ پروژهٔ `src/*` را دارد؛ `tests/` **در solution نیست** — باید با مسیر صریح پروژه (`dotnet test tests/...`) اجرا شوند.
+- **داده‌های SQL Server در git نیست** — بازسازی کامل فقط از backup دیتابیس یا `dotnet run --seed` (دادهٔ دمو) ممکن است. مسیر قبلی (import از SQLite با `tools/migrate-data`) **حذف شده است**.
 - **جستجوی عمیق روایات** (`includeText=true`) روی ۲۳۱MB متن، ~۳۳-۶۰ ثانیه طول می‌کشد (LIKE full scan) — FTS روی این SQL Server نصب نیست.
 - کلمهٔ `EF.Functions.Replace` در EF Core **وجود ندارد** (CS1929) — برای نرمال‌سازی عربی، داده را در حافظه فیلتر کن.
-- keystore اندروید (`unified/android/morabbi-release.keystore`) عمداً committed است (dev، ریپوی خصوصی) — حذفش نکن؛ رمزها در `unified/android/README.md`.
 - بکند `Server=.` در `appsettings.Development.json` = instance پیش‌فرض SQL Server روی همان دستگاه؛ برای دستگاه دیگر تنظیم شود.
 - لاگ‌های dev (`*.log/*.out/*.err`) gitignore شده‌اند.
 - `nehzat-plus` رپوی جدا در `D:\nehzat-plus` است — سورس بکند مورابی **فقط** همین ریپو است.
