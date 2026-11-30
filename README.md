@@ -9,9 +9,8 @@
 |---|---|---|---|---|
 | **بکند رسمی** | `backend/` | ASP.NET Core (Clean Architecture) + EF Core + **SQL Server** | `:3010` | **فعال — استک اصلی** (قرآن + حدیث + جستجو) |
 | **فرانت رسمی** | `frontend/` | Angular 21 standalone + Vitest | `:4210` | **فعال — SPA اصلی** |
-| نسل یکپارچه | `unified/` | Next.js 16 + Prisma + SQLite (PWA) + WebView | `:3015` | مرجع/تاریخی — مبدأ داده‌های اولیه |
 
-> ⚠️ `unified/` دیگر «نسل فعال» نیست؛ داده‌ها به استک رسمی (SQL Server) مهاجرت کرده‌اند. جزئیات: [unified/README.md](unified/README.md)
+> نسل قدیمی `unified/` (Next.js + SQLite) و ابزار import آن حذف شده‌اند؛ تاریخچه در git.
 > معماری یکپارچگی با `nehzat-plus`: [docs/INTEGRATION_ARCHITECTURE.md](docs/INTEGRATION_ARCHITECTURE.md)
 
 ---
@@ -25,21 +24,11 @@
 git clone https://github.com/mohammadj13891391-nehzat/morabbi.git
 cd morabbi
 
-# ۲. دیتابیس SQLite (منبع داده) را از تکه‌ها بازسازی کن
-cd unified/server
-npm install
-npm run db:restore        # prisma/dev.db از dev.db.part1..5.zip ساخته می‌شود
-cd ../..
-
-# ۳. بکند را اجرا کن (DB: Morabbi_Dev خودکار ساخته/مهاجرت می‌شود)
+# ۲. بکند را اجرا کن (DB: Morabbi_Dev خودکار ساخته/مهاجرت/seed می‌شود)
 cd backend
 dotnet run                # API روی :3010
 
-# ۴. (ترمینال جدا) دادهٔ کامل قرآن/حدیث را از SQLite به SQL Server ببر
-cd backend/tools/migrate-data
-dotnet run                # مسیر dev.db را خودکار پیدا می‌کند → 6236 + 171 رکورد
-
-# ۵. (ترمینال جدا) فرانت‌اند
+# ۳. (ترمینال جدا) فرانت‌اند
 cd frontend
 npm install
 npm start                 # روی :4210
@@ -48,9 +37,7 @@ npm start                 # روی :4210
 ورود: <http://localhost:4210> — حساب admin: `09120000001`/`password123`
 سلامت API: `GET http://localhost:3010/api/health`
 
-> ⚠️ مراحل ۲ تا ۴ **فقط برای بار اول** لازم است (یا هر بار که بخواهید داده‌ها را از نو بریزید). بعد از آن، `dotnet run` + `npm start` کافی است.
-
-### شروع سریع (وقتی داده‌ها قبلاً import شده‌اند)
+### شروع سریع
 
 #### بکند (:3010)
 
@@ -62,7 +49,7 @@ dotnet run            # API روی :3010 — DB: Morabbi_Dev
 **پیش‌نیاز**: .NET SDK 10 + **SQL Server** (Windows Auth, instance پیش‌فرض).
 - دیتابیس `Morabbi_Dev` هنگام استارت به‌صورت خودکار ساخته/مهاجرت می‌شود.
 - برای بازآفرینی کامل + seed: `dotnet run --seed`
-- برای بارگذاری مجدد قرآن/حدیث از منبع SQLite (unified): `dotnet run --project tools/migrate-data`
+- ⚠️ **بازسازی دادهٔ قرآن/روایات (۶۲۳۶ آیه + ۱۷۱ روایت) از git ممکن نیست** — داده‌ها در git نیستند. منبع قبلی (SQLite) حذف شده؛ فقط از backup دیتابیس SQL Server استفاده کنید.
 
 > ⚠️ مقدار `Server=.` در `backend/src/EducationalPlatform.Morabbi.API/appsettings.Development.json` یعنی «instance پیش‌فرض SQL Server روی همان دستگاه». اگر instance شما فرق دارد، `ConnectionStrings:DefaultConnection` را تنظیم کنید. بقیهٔ مقادیر آن فایل (LocalAuth secret، VAPID keys) صرفاً dev هستند.
 
@@ -95,48 +82,18 @@ npm start             # روی :4210
   - `GET /api/quran-verses/search?q=` — نرمال‌سازی عربی (تشدید/همزه) + جستجو در متن عربی/ساده‌شده/سوره/موضوع
   - `GET /api/hadiths/search?q=&includeText=` — سریع (متادیتا) یا `includeText=true` برای متن کامل
 
-### ابزار مهاجرت داده
-`backend/tools/migrate-data` — از SQLite (unified) به SQL Server:
-```bash
-cd backend/tools/migrate-data
-dotnet run            # پیش‌فرض: D:\morabbi\unified\server\prisma\dev.db → Morabbi_Dev
-```
-
----
-
-## نسل یکپارچه (`unified/`) — مرجع
-
-```bash
-cd unified/server
-npm install
-npm run db:restore    # بازسازی prisma/dev.db از dev.db.part1..5.zip
-cp .env.example .env
-npx next dev -p 3015
-```
-- PWA: <http://localhost:3015/app/index.html>
-
-## قاب اندروید (`unified/android/`)
-
-WebView باریک Kotlin که PWA را می‌بندد. ساخت **فقط در Android Studio** (Gradle wrapper در ریپو نیست). راهنمای کامل + رمز keystore: [unified/android/README.md](unified/android/README.md).
-
-> `unified/android/morabbi-release.keystore` عمداً در ریپو مانده است: این یک keystore **dev** برای ریپوی خصوصی است و بدون آن، همکار نمی‌تواند APK release با امضای هم‌خوان build کند؛ رمزهای آن در همان README اندروید مستند شده است.
-
 ---
 
 ## نکات برای همکار
 
 - **`docs/DEVELOPMENT_LOG.md` مربوط به نسل قدیمی (Next.js نسل اول) است** — به‌عنوان تاریخچه بخوانید، نه راهنمای فعلی.
-- دیتابیس dev (`unified/server/prisma/dev.db`) در git نیست و از `dev.db.part1..5.zip` بازسازی می‌شود؛ `npm run db:restore` تکه‌ها را یکپارچه می‌کند.
-- داده‌های SQL Server (`Morabbi_Dev`) در git نیست؛ برای بازسازی کامل از `backend/tools/migrate-data` استفاده کنید (منبع: `unified/server/prisma/dev.db`).
+- داده‌های SQL Server (`Morabbi_Dev`) در git نیستند؛ برای بازسازی کامل از **backup دیتابیس** استفاده کنید (مسیر import از SQLite حذف شده است).
 - لاگ‌های dev (`*.log`، `*.out`، `*.err`) gitignore شده‌اند و نباید commit شوند.
 
 ## ساختار مستندات
 
 | فایل | محتوا |
 |---|---|
-| [unified/README.md](unified/README.md) | راهنمای کامل نسل یکپارچه (v4.0.0) |
-| [unified/INSTALL.md](unified/INSTALL.md) | نصب کامل + رفع مشکل |
-| [unified/ARCHITECTURE.md](unified/ARCHITECTURE.md) | معماری، احراز هویت، قانون امتیازها |
-| [unified/DEPLOY.md](unified/DEPLOY.md) | استقرار تولید (Caddy + systemd + APK) |
 | [docs/INTEGRATION_ARCHITECTURE.md](docs/INTEGRATION_ARCHITECTURE.md) | یکپارچگی با nehzat-plus |
+| [docs/DEPLOYMENT_GUIDE.md](docs/DEPLOYMENT_GUIDE.md) | راهنمای استقرار |
 | [docs/DEVELOPMENT_LOG.md](docs/DEVELOPMENT_LOG.md) | ⚠️ نسل قدیمی — فقط تاریخچه |
