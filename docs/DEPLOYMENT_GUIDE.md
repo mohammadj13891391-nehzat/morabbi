@@ -1,5 +1,7 @@
 # راهنمای استقرار روی سرور واقعی
 
+> ⚠️ **این سند متعلق به نسل قدیمی (Next.js + Prisma + PostgreSQL/SQLite) است** و فقط به‌عنوان تاریخچه مانده؛ استک رسمی فعلی **ASP.NET Core + SQL Server** (backend) + **Angular** (frontend) است. استقرار رسمی روی **Windows IIS** انجام می‌شود.
+
 این سند مراحل استقرار سامانه «گزارش و طرح درس روزانه مربیان» را روی یک سرور تولیدی شرح می‌دهد.
 
 ---
@@ -14,7 +16,7 @@
 
 ### ۲. نرم‌افزارهای مورد نیاز
 - Node.js 18+ یا Bun
-- PostgreSQL 14+ (توصیه‌شده برای تولید) یا SQLite (برای نصب کوچک)
+- PostgreSQL 14+ (توصیه‌شده برای تولید)
 - Nginx (به‌عنوان reverse proxy)
 - PM2 (برای مدیریت پروسه)
 - Certbot (برای گواهی SSL رایگان Let's Encrypt)
@@ -113,7 +115,7 @@ openssl rand -hex 32  # برای NEXTAUTH_SECRET
 فایل `prisma/schema.prisma` را ویرایش کنید:
 ```prisma
 datasource db {
-  provider = "postgresql"  # به جای "sqlite"
+  provider = "postgresql"
   url      = env("DATABASE_URL")
 }
 ```

@@ -23,6 +23,10 @@ public class ReportController : MorabbiControllerBase
     {
         if (branchId.HasValue)
         {
+            if (!IsStaff)
+            {
+                return StatusCode(StatusCodes.Status403Forbidden, GenericErrorMessages.Forbidden);
+            }
             return Ok(await _reportService.GetByBranchAsync(branchId.Value));
         }
         if (IsStaff)
@@ -60,6 +64,10 @@ public class ReportController : MorabbiControllerBase
         {
             return Unauthorized(GenericErrorMessages.Unauthorized);
         }
+        if (!CanSetStatus(request.Status, null))
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, GenericErrorMessages.Forbidden);
+        }
         try
         {
             var report = await _reportService.CreateAsync(current.Id, request);
@@ -81,6 +89,10 @@ public class ReportController : MorabbiControllerBase
             return NotFound(GenericErrorMessages.NotFound);
         }
         if (!IsStaff && report.InstructorId != current?.Id)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, GenericErrorMessages.Forbidden);
+        }
+        if (!CanSetStatus(request.Status, report.Status))
         {
             return StatusCode(StatusCodes.Status403Forbidden, GenericErrorMessages.Forbidden);
         }

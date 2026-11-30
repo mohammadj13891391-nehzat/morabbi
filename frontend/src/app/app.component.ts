@@ -37,7 +37,7 @@ interface GsGroup {
             <ng-container *ngIf="!gsBusy()">
               <div *ngFor="let g of gsGroups()" class="gs-group">
                 <div class="gs-group-title">{{ g.label }}</div>
-                <a *ngFor="let h of g.hits" class="gs-hit" [href]="hitRoute(h)" (click)="gsFocus.set(false)">
+                <a *ngFor="let h of g.hits" class="gs-hit" [routerLink]="hitRoute(h)" (click)="gsFocus.set(false)">
                   <div class="gs-hit-title">{{ h.title }}</div>
                   <div class="gs-hit-sub" *ngIf="h.subtitle">{{ h.subtitle }}</div>
                 </a>

@@ -8,10 +8,9 @@
 |------|------|-----------|-------|
 | **بکند رسمی** | `backend/` | ASP.NET Core 10 + EF Core + **SQL Server** (`Morabbi_Dev`) | :3010 |
 | **فرانت رسمی** | `frontend/` | **Angular 21** standalone | :4210 |
-| مرجع/تاریخی | `unified/server` | Next.js 16 + Prisma + SQLite | :3015 |
-| اندروید | `unified/android` | Kotlin WebView shell | — |
 
-> ✅ مطابق تصمیم کاربر: فرانت = Angular، بکند = SQL Server. داده و جستجو به استک رسمی مهاجرت کرده‌اند.
+> ✅ مطابق تصمیم کارفرما: فرانت = Angular، بکند = SQL Server.
+> ⛔ نسل قدیمی `unified/` (Next.js + SQLite + Android WebView) و ابزار `tools/migrate-data` در ۲۰۲۶-۱۱-۳۰ **حذف شدند** (تاریخچه در git).
 
 ## ۲. قابلیت‌های فعلی (همه تست‌شده)
 
@@ -19,7 +18,7 @@
 - **قرآن کامل: ۶۲۳۶ آیه** (۱۱۴ سوره) — از Quranic Arabic Corpus
 - **۹ کتاب حدیث: ۱۷۱ رکورد** (کافی، نهج‌البلاغه، نورالثقلین، علل‌الشرایع، سجادیه، غررالحکم، ثواب‌الاعمال، بحار/تحف‌العقول، بصائرالدرجات) — بدون آرتیفکت OCR
 - اسکیمای جدید: `TextAr` (متن اصلی عربی) + `TextFa` (ترجمه/ساده‌شده، nullable) — migration `20261126173303_AddTextArTextFa`
-- داده در git: `unified/server/prisma/dev.db.part1-5.zip` (۵ تکه ~۴۴MB، blob عادی) — با `npm run db:restore` در unified؛ برای SQL Server: `backend/tools/migrate-data` (dotnet run)
+- داده در git: ❌ حذف شد (`dev.db.part*.zip` + `backend/tools/migrate-data` در ۲۰۲۶-۱۱-۳۰ از repo رفتند) — بازسازی فقط از backup دیتابیس SQL Server
 
 ### جستجو (فعال)
 - `GET /api/quran-verses/search?q=` — نرمال‌سازی عربی (حركات/همزه/الف‌وصل) + درون‌حافظه روی ۶۲۳۶ آیه — سریع
@@ -49,13 +48,13 @@
 |---|------|-------|
 | 1 | **🟠 کیفیت داده حدیث** | رکوردها جلد-محورند (هر جلد = ۱ رکورد تا ۳.۸MB). برای جستجوی دقیق‌تر: شکستن به روایات فردی + زنجیره راوی + شماره‌گذاری |
 | 2 | **🟠 سرعت جستجوی عمیق حدیث** | `LIKE` روی ۲۳۱MB متن = 33-60s. FTS نصب نیست روی این SQL Server (Msg 7609). گزینه‌ها: نصب Full-Text Search / شکستن رکوردها / collation Persian |
-| 3 | **🟠 حذف نسل قدیمی‌ها** | `unified/` دیگر مرجع داده نیست — تصمیم: حذف از repo یا نگه‌داشتن فقط به‌عنوان PWA/اندروید |
+| 3 | **✅ حذف نسل قدیمی‌ها** | `unified/` و `tools/migrate-data` حذف شدند (۲۰۲۶-۱۱-۳۰) |
 | 4 | **🟠 CI/CD** | workflow GitHub Actions در morabbi نیست (nehzat-plus دارد). build+test خودکار |
 | 5 | **🟡 تست خودکار** | backend: 17 xUnit (قدیمی)؛ frontend: Vitest موجود. test جدید برای endpoints search اضافه شود |
-| 6 | **🟡 Lint** | ۱۷ مشکل eslint موجود در unified (react-hooks و ...) |
+| 6 | **🟡 Lint** | (بند مربوط به `unified` با حذف آن منتفی شد) |
 | 7 | **🟡 امنیت** | رازهای LocalAuth/VAPID در appsettings → در production به env var |
 | 8 | **🟡 حافظه git** | LFS objects قدیمی غیرمرجع در `.git/lfs/objects` (202MB + 44MB) — `git lfs prune` |
-| 9 | **🟡 deploy** | `unified/deploy` (Caddy) اسکلتی؛ راهنمای deploy بکند رسمی ناقص |
+| 9 | **🟡 deploy** | راهنمای deploy بکند رسمی ناقص (`unified/deploy` با حذف unified رفت) |
 | 10 | **🟢 docs فرسوده** | `docs/DEVELOPMENT_LOG.md` legacy (نسل قدیمی) — آرشیوشود |
 
 ## ۵. دستورات کلیدی
@@ -65,16 +64,11 @@
 cd D:\morabbi\backend
 dotnet run                      # :3010
 dotnet run --seed               # drop + recreate + seed
-dotnet run --project tools/migrate-data   # import قرآن/حدیث از SQLite
 
 # فرانت رسمی
 cd D:\morabbi\frontend
 npm start                       # :4210
-npx ng test                     # Vitest
-
-# unified (مرجع)
-cd D:\morabbi\unified\server
-npm run db:restore && npx next dev -p 3015
+npx ng build                    # typecheck + bundle (تست خودکار ندارد)
 ```
 
 ## ۶. تله‌ها و نکات
