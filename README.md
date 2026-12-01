@@ -82,6 +82,23 @@ npm start             # روی :4210
   - `GET /api/quran-verses/search?q=` — نرمال‌سازی عربی (تشدید/همزه) + جستجو در متن عربی/ساده‌شده/سوره/موضوع
   - `GET /api/hadiths/search?q=&includeText=` — سریع (متادیتا) یا `includeText=true` برای متن کامل
 
+### متغیرهای محیطی (تولید)
+
+رازها و پیکربندی‌های حساس در **تولید** از طریق متغیرهای محیطی تزریق می‌شوند (نه از فایل‌های JSON).
+ASP.NET Core به‌صورت خودکار env var را با اولویت بالاتر از `appsettings.json` می‌خواند.
+
+```bash
+# مثال: تنظیمات تولید
+export ConnectionStrings__DefaultConnection="Server=PROD;Database=Morabbi;..."
+export LocalAuth__Secret="YOUR_PRODUCTION_HMAC_KEY"
+export Push__Vapid__PublicKey="YOUR_VAPID_PUBLIC_KEY"
+export Push__Vapid__PrivateKey="YOUR_VAPID_PRIVATE_KEY"
+export Ai__ApiKey="YOUR_ZAI_API_KEY"
+```
+
+فایل مرجع: [`backend/src/EducationalPlatform.Morabbi.API/.env.example`](backend/src/EducationalPlatform.Morabbi.API/.env.example)
+
+> ⚠️ مقادیر `appsettings.Development.json` فقط برای dev هستند. در تولید، `appsettings.json` مقادیر خالی دارد و env var منبع اصلی است.
 ---
 
 ## 🖥️ استقرار production (IIS + SQL Server)

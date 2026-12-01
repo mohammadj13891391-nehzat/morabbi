@@ -508,6 +508,35 @@ namespace EducationalPlatform.Morabbi.Infrastructure.Migrations
                     b.ToTable("Morabbi_hadiths");
                 });
 
+            modelBuilder.Entity("EducationalPlatform.Morabbi.Domain.Entities.HadithChunk", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ChunkIndex")
+                        .HasColumnType("int");
+
+                    b.Property<int>("HadithId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Reference")
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("TextAr")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("HadithId", "ChunkIndex")
+                        .IsUnique();
+
+                    b.ToTable("Morabbi_hadith_chunks");
+                });
+
             modelBuilder.Entity("EducationalPlatform.Morabbi.Domain.Entities.LessonPlan", b =>
                 {
                     b.Property<int>("Id")
@@ -1234,6 +1263,17 @@ namespace EducationalPlatform.Morabbi.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("Evaluator");
+                });
+
+            modelBuilder.Entity("EducationalPlatform.Morabbi.Domain.Entities.HadithChunk", b =>
+                {
+                    b.HasOne("EducationalPlatform.Morabbi.Domain.Entities.Hadith", "Hadith")
+                        .WithMany()
+                        .HasForeignKey("HadithId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Hadith");
                 });
 
             modelBuilder.Entity("EducationalPlatform.Morabbi.Domain.Entities.LessonPlan", b =>

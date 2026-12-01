@@ -1,0 +1,60 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+
+jobs:
+  backend:
+    name: Backend (.NET 10)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Restore
+        run: dotnet restore backend/Morabbi.slnx
+        working-directory: D:\morabbi
+
+      - name: Build
+        run: dotnet build backend/Morabbi.slnx --no-restore --configuration Release
+        working-directory: D:\morabbi
+
+      - name: Test
+        run: dotnet test backend/tests/EducationalPlatform.Morabbi.Tests --no-build --configuration Release
+        working-directory: D:\morabbi
+
+  frontend:
+    name: Frontend (Angular 21)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install
+        run: npm ci
+        working-directory: frontend
+
+      - name: Build (typecheck)
+        run: npx ng build
+        working-directory: frontend
+
+      - name: Test (Jest)
+        run: npx jest --ci
+        working-directory: frontend
