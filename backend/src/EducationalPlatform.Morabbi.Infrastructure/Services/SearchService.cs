@@ -65,10 +65,11 @@ public class SearchService : ISearchService
             Truncate(v.TextFa ?? v.TextAr, 120), null, null)).ToList();
 
         // ===== hadiths =====
-        var hadithRows = await _db.Hadiths
-            .Where(h => h.Source.Contains(query) || h.Narrator.Contains(query) || h.TextAr.Contains(query)
-                || (h.TextFa != null && h.TextFa.Contains(query)) || (h.Topic != null && h.Topic.Contains(query)))
-            .OrderBy(h => h.Source).Take(perType).ToListAsync();
+        var hadithQuery = _db.Hadiths.AsNoTracking()
+            .Where(h => (h.Source != null && h.Source.Contains(query))
+                || (h.Narrator != null && h.Narrator.Contains(query))
+                || (h.Topic != null && h.Topic.Contains(query)));
+        var hadithRows = await hadithQuery.OrderBy(h => h.Source).Take(perType).ToListAsync();
         var hadiths = hadithRows.Select(h => new SearchHit("hadith", h.Id, h.Source,
             $"{h.Narrator}{(h.Topic is null ? "" : " • " + h.Topic)}", null, null)).ToList();
 

@@ -146,6 +146,10 @@ export const appRoutes: Routes = [
         loadComponent: () => import('./features/hadiths/hadith-form.component').then((m) => m.HadithFormComponent)
       },
       {
+        path: 'stt-training',
+        loadComponent: () => import('./features/stt-training/stt-training.component').then((m) => m.SttTrainingComponent)
+      },
+      {
         path: 'profile',
         loadComponent: () => import('./features/profile/profile.component').then((m) => m.ProfileComponent)
       },

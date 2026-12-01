@@ -26,6 +26,7 @@ public class AppDbContext : DbContext
     public DbSet<Methodology> Methodologies => Set<Methodology>();
     public DbSet<QuranVerse> QuranVerses => Set<QuranVerse>();
     public DbSet<Hadith> Hadiths => Set<Hadith>();
+    public DbSet<HadithChunk> HadithChunks => Set<HadithChunk>();
     public DbSet<Comment> Comments => Set<Comment>();
     public DbSet<Book> Books => Set<Book>();
 
@@ -196,6 +197,15 @@ public class AppDbContext : DbContext
         modelBuilder.Entity<Hadith>(entity =>
         {
             entity.HasIndex(e => e.Source);
+        });
+
+        modelBuilder.Entity<HadithChunk>(entity =>
+        {
+            entity.HasIndex(e => new { e.HadithId, e.ChunkIndex }).IsUnique();
+            entity.HasOne(e => e.Hadith)
+                .WithMany()
+                .HasForeignKey(e => e.HadithId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<Comment>(entity =>

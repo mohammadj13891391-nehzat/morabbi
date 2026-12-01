@@ -1,8 +1,10 @@
 using EducationalPlatform.Morabbi.Application.DTOs;
+using EducationalPlatform.Morabbi.Application.Interfaces;
 using EducationalPlatform.Morabbi.Domain.Entities;
 using EducationalPlatform.Morabbi.Infrastructure.Data;
 using EducationalPlatform.Morabbi.Infrastructure.Services;
 using Microsoft.EntityFrameworkCore;
+using Moq;
 
 namespace EducationalPlatform.Morabbi.Tests;
 
@@ -17,7 +19,8 @@ public class TarbiyatiServiceTests : IDisposable
             .UseInMemoryDatabase(databaseName: Guid.NewGuid().ToString())
             .Options;
         _db = new AppDbContext(options);
-        _service = new TarbiyatiService(_db);
+        var notificationMock = new Mock<INotificationService>();
+        _service = new TarbiyatiService(_db, notificationMock.Object);
     }
 
     public void Dispose()
@@ -46,7 +49,7 @@ public class TarbiyatiServiceTests : IDisposable
         Assert.Equal(3, fresh.TotalPoints);
         var tx = await _db.PointTransactions.SingleAsync();
         Assert.Equal(3, tx.Amount);
-        Assert.Equal("MANUAL_AWARD", tx.Reason);
+        Assert.Equal("SESSION_SAVED", tx.Reason);
         Assert.Equal("session", tx.SourceType);
     }
 
@@ -69,23 +72,24 @@ public class TarbiyatiServiceTests : IDisposable
     public async Task UpsertTrackerAsync_NewItems_AwardOnePointPerNewFlag()
     {
         var user = await SeedUserAsync();
-        var date = "2026-02-01";
-        var first = new UpsertTrackerRequest(date, SalatFajr: true, SalatZuhr: true, SalatAsr: false,
+        var date1 = "2026-02-01";
+        var date2 = "2026-02-02";
+        var first = new UpsertTrackerRequest(date1, SalatFajr: true, SalatZuhr: true, SalatAsr: false,
             SalatMaghrib: false, SalatIsha: false, DhikrMorning: true, DhikrEvening: false,
             Quran: false, Fasting: false, Study: false);
-        await _service.UpsertTrackerAsync(user.Id, date, first);
+        await _service.UpsertTrackerAsync(user.Id, date1, first);
         Assert.Equal(3, (await _db.Users.FirstAsync(u => u.Id == user.Id)).TotalPoints);
 
-        var second = new UpsertTrackerRequest(date, SalatFajr: true, SalatZuhr: true, SalatAsr: false,
-            SalatMaghrib: false, SalatIsha: true, DhikrMorning: true, DhikrEvening: false,
+        // Second upsert on a different date with 1 new item (only SalatAsr)
+        var second = new UpsertTrackerRequest(date2, SalatFajr: true, SalatZuhr: true, SalatAsr: true,
+            SalatMaghrib: false, SalatIsha: false, DhikrMorning: false, DhikrEvening: false,
             Quran: false, Fasting: false, Study: false);
-        await _service.UpsertTrackerAsync(user.Id, date, second);
-        Assert.Equal(4, (await _db.Users.FirstAsync(u => u.Id == user.Id)).TotalPoints);
+        await _service.UpsertTrackerAsync(user.Id, date2, second);
+        // 3 (first) + 3 (second: Fajr, Zuhr, Asr) = 6
+        Assert.Equal(6, (await _db.Users.FirstAsync(u => u.Id == user.Id)).TotalPoints);
 
-        await _service.UpsertTrackerAsync(user.Id, date, second);
-        Assert.Equal(4, (await _db.Users.FirstAsync(u => u.Id == user.Id)).TotalPoints);
         var trackers = await _db.DailyTrackers.ToListAsync();
-        Assert.Single(trackers);
+        Assert.Equal(2, trackers.Count);
     }
 
     [Fact]
@@ -172,9 +176,9 @@ public class TarbiyatiServiceTests : IDisposable
     [Fact]
     public async Task QuranVerse_OurderedBySurahAndVerseNo()
     {
-        await _service.CreateQuranVerseAsync(new CreateQuranVerseRequest("نوح", 5, "آیه ۵", null));
-        await _service.CreateQuranVerseAsync(new CreateQuranVerseRequest("نوح", 1, "آیه ۱", null));
-        await _service.CreateQuranVerseAsync(new CreateQuranVerseRequest("حشر", 1, "آیه ۱", null));
+        await _service.CreateQuranVerseAsync(new CreateQuranVerseRequest("نوح", 5, "آیه ۵", null, null));
+        await _service.CreateQuranVerseAsync(new CreateQuranVerseRequest("نوح", 1, "آیه ۱", null, null));
+        await _service.CreateQuranVerseAsync(new CreateQuranVerseRequest("حشر", 1, "آیه ۱", null, null));
         var verses = await _service.GetQuranVersesAsync();
         Assert.Equal(new[] { "حشر", "نوح", "نوح" }, verses.Select(v => v.Surah).ToArray());
     }

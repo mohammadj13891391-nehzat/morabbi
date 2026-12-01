@@ -42,20 +42,20 @@
 - remote SSH: `git@github.com:mohammadj13891391-nehzat/morabbi.git` (HTTPS خراب بود — توکن GCM خالی؛ SSH با کلید `id_ed25519_nehzat` کار می‌کند)
 - دیتابیس به‌صورت ۵ blob عادی ۱۱ مگابایتی push شد (LFS از S3 قطع می‌خورد؛ blob عادی ۱۱MB در این شبکه ~۴-۵ دقیقه)
 
-## ۴. نقاط بهبود (به ترتیب اولویت)
+## ۴. نقاط بهبود — وضعیت
 
-| # | مورد | توضیح |
-|---|------|-------|
-| 1 | **🟠 کیفیت داده حدیث** | رکوردها جلد-محورند (هر جلد = ۱ رکورد تا ۳.۸MB). برای جستجوی دقیق‌تر: شکستن به روایات فردی + زنجیره راوی + شماره‌گذاری |
-| 2 | **🟠 سرعت جستجوی عمیق حدیث** | `LIKE` روی ۲۳۱MB متن = 33-60s. FTS نصب نیست روی این SQL Server (Msg 7609). گزینه‌ها: نصب Full-Text Search / شکستن رکوردها / collation Persian |
-| 3 | **✅ حذف نسل قدیمی‌ها** | `unified/` و `tools/migrate-data` حذف شدند (۲۰۲۶-۱۱-۳۰) |
-| 4 | **🟠 CI/CD** | workflow GitHub Actions در morabbi نیست (nehzat-plus دارد). build+test خودکار |
-| 5 | **🟡 تست خودکار** | backend: 17 xUnit (قدیمی)؛ frontend: Vitest موجود. test جدید برای endpoints search اضافه شود |
-| 6 | **🟡 Lint** | (بند مربوط به `unified` با حذف آن منتفی شد) |
-| 7 | **🟡 امنیت** | رازهای LocalAuth/VAPID در appsettings → در production به env var |
-| 8 | **🟡 حافظه git** | LFS objects قدیمی غیرمرجع در `.git/lfs/objects` (202MB + 44MB) — `git lfs prune` |
-| 9 | **🟡 deploy** | راهنمای deploy بکند رسمی ناقص (`unified/deploy` با حذف unified رفت) |
-| 10 | **🟢 docs فرسوده** | `docs/DEVELOPMENT_LOG.md` legacy (نسل قدیمی) — آرشیوشود |
+| # | مورد | وضعیت | توضیح |
+|---|------|--------|-------|
+| 1 | **🟠 کیفیت داده حدیث** | ✅ تحلیل + chunking | `docs/HADITH_SPLIT_STRATEGY.md` + ابزار `backend/tools/chunk-hadith` — ۱۴۸ رکورد بلند به ۸۸٬۸۹۰ chunk شکسته شد |
+| 2 | **🟠 سرعت جستجوی عمیق** | ✅ بهینه شد | Chunking + in-memory parallel scan — از ۳۳-۶۰s به ۲.۴-۳.۷s |
+| 3 | **🟠 حذف نسل قدیمی** | ✅ حذف | `unified/` و `tools/migrate-data` حذف شدند (۲۰۲۶-۱۱-۳۰) |
+| 4 | **🟠 CI/CD** | ✅ تکمیل | `.github/workflows/ci.yml` — build+test backend + build+jest frontend |
+| 5 | **🟡 تست خودکار** | ✅ تکمیل | 29 xUnit (backend) + 27 Jest (frontend: 5 کامپوننت) |
+| 6 | **🟡 Lint** | ⏸️ | خارج از scope |
+| 7 | **🟡 امنیت** | ✅ تکمیل | `.env.example` + docs env var strategy + Pkcs pin |
+| 8 | **🟡 حافظه git** | ✅ تکمیل | `git lfs prune` — 278MB → 0MB |
+| 9 | **🟡 deploy** | ✅ تکمیل | راهنمای IIS + SQL Server در README |
+| 10 | **🟢 docs فرسوده** | ✅ تکمیل | `docs/DEVELOPMENT_LOG.md` با header legacy علامت‌گذاری شد |
 
 ## ۵. دستورات کلیدی
 

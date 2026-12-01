@@ -12,10 +12,28 @@ public class TarbiyatiService : ITarbiyatiService
     private readonly AppDbContext _db;
     private readonly INotificationService _notificationService;
 
+    private List<(int HadithId, int ChunkIndex, string TextAr)>? _chunkCache;
+    private readonly object _cacheLock = new();
+
     public TarbiyatiService(AppDbContext db, INotificationService notificationService)
     {
         _db = db;
         _notificationService = notificationService;
+    }
+
+    private async Task<List<(int HadithId, int ChunkIndex, string TextAr)>> GetChunksCachedAsync()
+    {
+        lock (_cacheLock)
+        {
+            if (_chunkCache is not null) return _chunkCache;
+        }
+        var rows = await _db.HadithChunks.AsNoTracking()
+            .OrderBy(c => c.HadithId).ThenBy(c => c.ChunkIndex)
+            .Select(c => new { c.HadithId, c.ChunkIndex, c.TextAr })
+            .ToListAsync();
+        var list = rows.Select(r => (r.HadithId, r.ChunkIndex, r.TextAr)).ToList();
+        lock (_cacheLock) { _chunkCache = list; }
+        return list;
     }
 
     private async Task AwardPointsAsync(int userId, int amount, string description, string reason, string? sourceType = null, int? sourceId = null)
@@ -275,7 +293,7 @@ public class TarbiyatiService : ITarbiyatiService
         {
             await AwardPointsAsync(instructorId, newlyTrue * PointRules.TrackerItemAmount, $"برنامه روزانه: {newlyTrue} آیتم", PointRules.TrackerItem, "tracker", tracker.Id);
         }
-        return tracker;
+        return await _db.DailyTrackers.Include(t => t.Instructor).FirstAsync(t => t.Id == tracker.Id);
     }
 
     private static int CountNewlyTrue(DailyTracker t, UpsertTrackerRequest r)
@@ -410,26 +428,55 @@ public class TarbiyatiService : ITarbiyatiService
     public async Task<List<Hadith>> SearchHadithsAsync(string q, int? take = null, bool includeText = false)
     {
         var t = q.Trim();
-        var query = _db.Hadiths.AsQueryable();
+        if (string.IsNullOrEmpty(t)) return new List<Hadith>();
+
         if (includeText)
         {
-            // Deep search scans the full 231MB of text (no FTS on this SQL Server), so it can
-            // take 30–60s. Search both the Arabic and the Persian text so Persian queries work.
-            _db.Database.SetCommandTimeout(120);
-            query = query.Where(x => EF.Functions.Like(x.TextAr, $"%{t}%")
-                || (x.TextFa != null && EF.Functions.Like(x.TextFa, $"%{t}%")));
+            return await SearchHadithsByChunksAsync(t, take);
         }
-        else
-        {
-            query = query.Where(x => (x.TextFa != null && EF.Functions.Like(x.TextFa, $"%{t}%"))
+
+        var rows = _db.Hadiths.AsNoTracking()
+            .Where(x => (x.TextFa != null && EF.Functions.Like(x.TextFa, $"%{t}%"))
                 || (x.Source != null && EF.Functions.Like(x.Source, $"%{t}%"))
                 || (x.Narrator != null && EF.Functions.Like(x.Narrator, $"%{t}%"))
-                || (x.Topic != null && EF.Functions.Like(x.Topic, $"%{t}%")));
-        }
-        query = query.OrderBy(x => x.Source);
-        if (take is not null) query = query.Take(take.Value);
-        var rows = await query.ToListAsync();
+                || (x.Topic != null && EF.Functions.Like(x.Topic, $"%{t}%")))
+            .OrderBy(x => x.Source)
+            .Take(take ?? int.MaxValue)
+            .ToList();
         return rows.Select(h => ToListItem(h, t)).ToList();
+    }
+
+    private async Task<List<Hadith>> SearchHadithsByChunksAsync(string t, int? take)
+    {
+        var chunks = await GetChunksCachedAsync();
+
+        // Parallel scan: 8 cores over 250MB of text, no per-iteration allocations.
+        var matching = chunks.AsParallel()
+            .Where(c => c.TextAr.Contains(t, StringComparison.Ordinal))
+            .ToList();
+        if (matching.Count == 0) return new List<Hadith>();
+
+        var bestByHadith = matching
+            .GroupBy(c => c.HadithId)
+            .ToDictionary(g => g.Key, g => g.First().TextAr);
+
+        var rows = _db.Hadiths.AsNoTracking()
+            .Where(x => bestByHadith.Keys.Contains(x.Id))
+            .OrderBy(x => x.Source)
+            .Take(take ?? int.MaxValue)
+            .ToList();
+
+        return rows.Select(h =>
+        {
+            if (h.TextAr.Length <= HadithPreviewLen) return h;
+            var chunkText = bestByHadith.TryGetValue(h.Id, out var m) ? m : h.TextAr;
+            var fa = h.TextFa != null && h.TextFa.Length > HadithPreviewLen ? Preview(h.TextFa, t) : h.TextFa;
+            return new Hadith
+            {
+                Id = h.Id, Source = h.Source, Narrator = h.Narrator,
+                TextAr = Preview(chunkText, t), TextFa = fa, Topic = h.Topic, CreatedAt = h.CreatedAt
+            };
+        }).ToList();
     }
 
     private const int HadithPreviewLen = 400;
