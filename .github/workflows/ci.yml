@@ -22,15 +22,12 @@ jobs:
 
       - name: Restore
         run: dotnet restore backend/Morabbi.slnx
-        working-directory: D:\morabbi
 
       - name: Build
         run: dotnet build backend/Morabbi.slnx --no-restore --configuration Release
-        working-directory: D:\morabbi
 
       - name: Test
         run: dotnet test backend/tests/EducationalPlatform.Morabbi.Tests --no-build --configuration Release
-        working-directory: D:\morabbi
 
   frontend:
     name: Frontend (Angular 21)
