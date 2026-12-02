@@ -5,4 +5,8 @@
     <Project Path="src/EducationalPlatform.Morabbi.Domain/EducationalPlatform.Morabbi.Domain.csproj" />
     <Project Path="src/EducationalPlatform.Morabbi.Infrastructure/EducationalPlatform.Morabbi.Infrastructure.csproj" />
   </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/chunk-hadith/ChunkHadith.csproj" />
+    <Project Path="tools/analyze-hadith/AnalyzeHadith.csproj" />
+  </Folder>
 </Solution>
