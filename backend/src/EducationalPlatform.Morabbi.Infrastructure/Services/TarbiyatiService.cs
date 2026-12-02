@@ -12,7 +12,7 @@ public class TarbiyatiService : ITarbiyatiService
     private readonly AppDbContext _db;
     private readonly INotificationService _notificationService;
 
-    private List<(int HadithId, int ChunkIndex, string TextAr)>? _chunkCache;
+    private List<(int HadithId, int ChunkIndex, string TextAr, string? Reference)>? _chunkCache;
     private readonly object _cacheLock = new();
 
     public TarbiyatiService(AppDbContext db, INotificationService notificationService)
@@ -21,7 +21,7 @@ public class TarbiyatiService : ITarbiyatiService
         _notificationService = notificationService;
     }
 
-    private async Task<List<(int HadithId, int ChunkIndex, string TextAr)>> GetChunksCachedAsync()
+    private async Task<List<(int HadithId, int ChunkIndex, string TextAr, string? Reference)>> GetChunksCachedAsync()
     {
         lock (_cacheLock)
         {
@@ -29,9 +29,9 @@ public class TarbiyatiService : ITarbiyatiService
         }
         var rows = await _db.HadithChunks.AsNoTracking()
             .OrderBy(c => c.HadithId).ThenBy(c => c.ChunkIndex)
-            .Select(c => new { c.HadithId, c.ChunkIndex, c.TextAr })
+            .Select(c => new { c.HadithId, c.ChunkIndex, c.TextAr, c.Reference })
             .ToListAsync();
-        var list = rows.Select(r => (r.HadithId, r.ChunkIndex, r.TextAr)).ToList();
+        var list = rows.Select(r => (r.HadithId, r.ChunkIndex, r.TextAr, (string?)r.Reference)).ToList();
         lock (_cacheLock) { _chunkCache = list; }
         return list;
     }
@@ -435,14 +435,14 @@ public class TarbiyatiService : ITarbiyatiService
             return await SearchHadithsByChunksAsync(t, take);
         }
 
-        var rows = _db.Hadiths.AsNoTracking()
+        var rows = await _db.Hadiths.AsNoTracking()
             .Where(x => (x.TextFa != null && EF.Functions.Like(x.TextFa, $"%{t}%"))
                 || (x.Source != null && EF.Functions.Like(x.Source, $"%{t}%"))
                 || (x.Narrator != null && EF.Functions.Like(x.Narrator, $"%{t}%"))
                 || (x.Topic != null && EF.Functions.Like(x.Topic, $"%{t}%")))
             .OrderBy(x => x.Source)
             .Take(take ?? int.MaxValue)
-            .ToList();
+            .ToListAsync();
         return rows.Select(h => ToListItem(h, t)).ToList();
     }
 
@@ -456,9 +456,12 @@ public class TarbiyatiService : ITarbiyatiService
             .ToList();
         if (matching.Count == 0) return new List<Hadith>();
 
-        var bestByHadith = matching
-            .GroupBy(c => c.HadithId)
-            .ToDictionary(g => g.Key, g => g.First().TextAr);
+        var bestByHadith = new Dictionary<int, (string TextAr, string? Reference)>();
+        foreach (var g in matching.GroupBy(c => c.HadithId))
+        {
+            var first = g.First();
+            bestByHadith[g.Key] = (first.TextAr, first.Reference);
+        }
 
         var rows = _db.Hadiths.AsNoTracking()
             .Where(x => bestByHadith.Keys.Contains(x.Id))
@@ -468,13 +471,20 @@ public class TarbiyatiService : ITarbiyatiService
 
         return rows.Select(h =>
         {
-            if (h.TextAr.Length <= HadithPreviewLen) return h;
-            var chunkText = bestByHadith.TryGetValue(h.Id, out var m) ? m : h.TextAr;
+            bestByHadith.TryGetValue(h.Id, out var best);
+            var chunkText = best.TextAr;
+            var reference = best.Reference;
+            if (h.TextAr.Length <= HadithPreviewLen)
+            {
+                h.Reference = reference;
+                return h;
+            }
             var fa = h.TextFa != null && h.TextFa.Length > HadithPreviewLen ? Preview(h.TextFa, t) : h.TextFa;
             return new Hadith
             {
                 Id = h.Id, Source = h.Source, Narrator = h.Narrator,
-                TextAr = Preview(chunkText, t), TextFa = fa, Topic = h.Topic, CreatedAt = h.CreatedAt
+                TextAr = Preview(chunkText, t), TextFa = fa, Topic = h.Topic,
+                Reference = reference, CreatedAt = h.CreatedAt
             };
         }).ToList();
     }

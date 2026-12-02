@@ -12,7 +12,7 @@ import { MorabbiHadith } from '../../core/models/morabbi.models';
     <div class="page-header">
       <h1 class="page-title">احادیث و روایات</h1>
       <div class="toolbar">
-        <input type="search" placeholder="جستجو در کتاب، راوی یا فصل..." [(ngModel)]="search" (ngModelChange)="onSearch()" />
+        <input type="search" [disabled]="searching()" placeholder="جستجو در کتاب، راوی یا فصل..." [(ngModel)]="search" (ngModelChange)="onSearch()" />
         <select [(ngModel)]="sourceFilter">
           <option value="">همهٔ کتاب‌ها</option>
           <option *ngFor="let s of sources()">{{ s }}</option>
@@ -26,7 +26,7 @@ import { MorabbiHadith } from '../../core/models/morabbi.models';
     </div>
 
     <div class="alert alert-error" *ngIf="error()">{{ error() }}</div>
-    <div class="hint" *ngIf="searching()">در حال جستجو{{ deep ? ' (عمیق — ممکن است تا ۱ دقیقه طول بکشد)' : '' }}...</div>
+    <div class="hint" *ngIf="searching()">در حال جستجو{{ deep ? ' (عمیق — چند ثانیه طول می‌کشد)' : '' }}...</div>
     <div class="hint" *ngIf="!search.trim()">نمایش: {{ displayed().length }} رکورد (هر رکورد یک جلد/بخش از یک کتاب است)</div>
 
     <div class="card" *ngFor="let h of displayed()">
@@ -34,6 +34,7 @@ import { MorabbiHadith } from '../../core/models/morabbi.models';
         <span class="badge">{{ h.source }}</span>
         <span class="badge" *ngIf="h.narrator">روایت: {{ h.narrator }}</span>
         <span class="badge" *ngIf="h.topic">{{ h.topic }}</span>
+        <span class="badge badge-ref" *ngIf="h.reference">حدیث {{ h.reference }}</span>
         <div class="actions">
           <a [routerLink]="'/hadiths/' + h.id" class="btn btn-secondary btn-sm" *ngIf="auth.isAdminManager()">ویرایش</a>
           <button class="btn btn-danger btn-sm" (click)="remove(h)" *ngIf="auth.isAdminManager()">حذف</button>
@@ -94,6 +95,7 @@ import { MorabbiHadith } from '../../core/models/morabbi.models';
     summary { cursor: pointer; font-size: 13px; color: var(--lp-muted, #666); }
     .full-btn { margin-top: 10px; }
     .hint.loading { margin-top: 6px; }
+    .badge-ref { direction: ltr; }
   `
 })
 export class HadithsComponent implements OnInit {

@@ -244,4 +244,78 @@ public class SearchServiceTests : IDisposable
         var all = await _service.GetHadithsAsync();
         Assert.Equal(5, all.Count);
     }
+
+    // ===== Deep search via chunks (SearchHadithsAsync includeText=true) =====
+    // The chunk path loads HadithChunks into an in-memory cache and scans with
+    // string.Contains — no EF.Functions.Like — so it works with the InMemory provider.
+
+    [Fact]
+    public async Task SearchHadiths_Deep_MatchesChunkTextAndReturnsReference()
+    {
+        var h = await _service.CreateHadithAsync(
+            new CreateHadithRequest("الكافي", "عن أبي عبدالله", "نص قصير", null, null));
+
+        _db.HadithChunks.AddRange(
+            new HadithChunk { HadithId = h.Id, ChunkIndex = 0, Reference = "ح ١٢٣", TextAr = "بداية النص " },
+            new HadithChunk { HadithId = h.Id, ChunkIndex = 1, Reference = "ح ١٢٣", TextAr = "كلمة distinctive هنا" });
+        await _db.SaveChangesAsync();
+
+        var results = await _service.SearchHadithsAsync("distinctive", includeText: true);
+        Assert.Single(results);
+        Assert.Equal(h.Id, results[0].Id);
+        Assert.Equal("ح ١٢٣", results[0].Reference);
+    }
+
+    [Fact]
+    public async Task SearchHadiths_Deep_NoChunkMatch_ReturnsEmpty()
+    {
+        await _service.CreateHadithAsync(
+            new CreateHadithRequest("الكافي", "عن أبي عبدالله", "نص قصير", null, null));
+        _db.HadithChunks.Add(new HadithChunk { HadithId = 1, ChunkIndex = 0, Reference = "ح ١", TextAr = "متن بدون همخوانی" });
+        await _db.SaveChangesAsync();
+
+        var results = await _service.SearchHadithsAsync("ناموجود", includeText: true);
+        Assert.Empty(results);
+    }
+
+    [Fact]
+    public async Task SearchHadiths_Deep_MultipleChunksSameHadith_ReturnsOnce()
+    {
+        var h = await _service.CreateHadithAsync(
+            new CreateHadithRequest("الكافي", "عن أبي عبدالله", "نص قصیر", null, null));
+        _db.HadithChunks.AddRange(
+            new HadithChunk { HadithId = h.Id, ChunkIndex = 0, Reference = "ح ١", TextAr = "duplicate word one" },
+            new HadithChunk { HadithId = h.Id, ChunkIndex = 1, Reference = "ح ١", TextAr = "duplicate word two" });
+        await _db.SaveChangesAsync();
+
+        var results = await _service.SearchHadithsAsync("duplicate", includeText: true);
+        Assert.Single(results);
+        Assert.Equal(h.Id, results[0].Id);
+    }
+
+    [Fact]
+    public async Task SearchHadiths_Deep_TakeLimitsResults()
+    {
+        for (int i = 1; i <= 5; i++)
+        {
+            var h = await _service.CreateHadithAsync(
+                new CreateHadithRequest($"کتاب {i}", "راوی", $"body {i} common", null, null));
+            _db.HadithChunks.Add(new HadithChunk { HadithId = h.Id, ChunkIndex = 0, Reference = null, TextAr = $"body {i} common" });
+        }
+        await _db.SaveChangesAsync();
+
+        var results = await _service.SearchHadithsAsync("common", take: 2, includeText: true);
+        Assert.Equal(2, results.Count);
+    }
+
+    [Fact]
+    public async Task SearchHadiths_Deep_EmptyChunks_ReturnsEmpty()
+    {
+        await _service.CreateHadithAsync(
+            new CreateHadithRequest("الكافي", "عن أبي عبدالله", "نص قصیر", null, null));
+        await _db.SaveChangesAsync();
+
+        var results = await _service.SearchHadithsAsync("anything", includeText: true);
+        Assert.Empty(results);
+    }
 }

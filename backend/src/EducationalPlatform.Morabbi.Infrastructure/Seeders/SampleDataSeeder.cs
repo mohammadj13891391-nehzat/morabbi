@@ -20,6 +20,7 @@ public class SampleDataSeeder
     public async Task SeedAsync()
     {
         await SeedReferenceCatalogsAsync();
+        await SeedHadithChunksAsync();
         if (await _db.Branches.AnyAsync()) return;
 
         var maktabs = new[]
@@ -203,5 +204,98 @@ public class SampleDataSeeder
         }
 
         _logger.LogInformation("📚 کاتالوگ‌های مرجعی (روش‌ها، آیات، احادیث) seed شد");
+    }
+
+    private async Task SeedHadithChunksAsync()
+    {
+        if (await _db.Hadiths.AnyAsync() && !await _db.HadithChunks.AnyAsync())
+        {
+            var longRecords = await _db.Hadiths.AsNoTracking()
+                .Where(h => h.TextAr.Length > 500)
+                .Select(h => new { h.Id, h.TextAr })
+                .ToListAsync();
+            int total = 0;
+            foreach (var rec in longRecords)
+            {
+                var chunks = ChunkText(rec.TextAr);
+                for (int i = 0; i < chunks.Count; i++)
+                {
+                    _db.HadithChunks.Add(new HadithChunk
+                    {
+                        HadithId = rec.Id,
+                        ChunkIndex = i,
+                        Reference = string.IsNullOrEmpty(chunks[i].Ref) ? null : chunks[i].Ref,
+                        TextAr = chunks[i].Body
+                    });
+                    total++;
+                }
+            }
+            if (total > 0) await _db.SaveChangesAsync();
+            _logger.LogInformation("🧩 {Count} chunk برای جستجوی عمیق احادیث ساخته شد", total);
+        }
+    }
+
+    private static readonly System.Text.RegularExpressions.Regex _chunkMarkerRe = new(
+        @"(?:ح\s*)?[\u0660-\u0669\d]{1,7}\s*(?:/\s*[\u0660-\u0669\d]{1,4})?\s*[.):．]",
+        System.Text.RegularExpressions.RegexOptions.Compiled);
+
+    private const int ChunkMin = 200;
+    private const int ChunkMax = 6000;
+
+    private static List<(string Ref, string Body)> ChunkText(string text)
+    {
+        var raw = _chunkMarkerRe.Split(text);
+        var refs = _chunkMarkerRe.Matches(text).Select(m => m.Value.Trim()).ToList();
+        var chunks = new List<(string Ref, string Body)>();
+        for (int i = 0; i < raw.Length; i++)
+        {
+            var body = raw[i].Trim();
+            if (body.Length < ChunkMin)
+            {
+                if (chunks.Count > 0)
+                {
+                    var (pr, pb) = chunks[^1];
+                    chunks[^1] = (pr, pb + " " + body);
+                }
+                continue;
+            }
+            var refNo = i - 1 >= 0 && i - 1 < refs.Count ? refs[i - 1] : null;
+            if (body.Length <= ChunkMax)
+            {
+                chunks.Add((refNo ?? "", body));
+            }
+            else
+            {
+                var parts = SplitLong(body);
+                int partIdx = 0;
+                foreach (var p in parts)
+                {
+                    if (p.Trim().Length < ChunkMin) continue;
+                    var label = refNo ?? "";
+                    if (parts.Count > 1) label += $" (جزء {partIdx + 1})";
+                    chunks.Add((label, p.Trim()));
+                    partIdx++;
+                }
+            }
+        }
+        return chunks;
+    }
+
+    private static List<string> SplitLong(string s)
+    {
+        var parts = new List<string>();
+        var sentences = System.Text.RegularExpressions.Regex.Split(s, @"(?<=[.؟!؟۔])\s+");
+        var sb = new System.Text.StringBuilder();
+        foreach (var sen in sentences)
+        {
+            if (sb.Length + sen.Length > ChunkMax && sb.Length > 0)
+            {
+                parts.Add(sb.ToString());
+                sb.Clear();
+            }
+            sb.Append(sen).Append(' ');
+        }
+        if (sb.Length > 0) parts.Add(sb.ToString());
+        return parts;
     }
 }

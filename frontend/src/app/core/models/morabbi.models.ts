@@ -657,6 +657,7 @@ export interface MorabbiHadith {
   textAr: string;
   textFa: string | null;
   topic: string | null;
+  reference?: string | null;
   createdAt: string;
 }
 
