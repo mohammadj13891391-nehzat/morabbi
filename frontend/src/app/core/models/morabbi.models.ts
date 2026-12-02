@@ -675,4 +675,5 @@ export type UpdateHadithPayload = Partial<CreateHadithPayload>;
 export interface SearchResults<T> {
   results: T[];
   count: number;
+  totalCount?: number;
 }

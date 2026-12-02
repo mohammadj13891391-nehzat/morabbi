@@ -446,6 +446,10 @@ public class TarbiyatiService : ITarbiyatiService
         return rows.Select(h => ToListItem(h, t)).ToList();
     }
 
+    public int LastDeepSearchTotalCount { get; private set; }
+
+    private const int DeepSearchCap = 100;
+
     private async Task<List<Hadith>> SearchHadithsByChunksAsync(string t, int? take)
     {
         var chunks = await GetChunksCachedAsync();
@@ -454,7 +458,7 @@ public class TarbiyatiService : ITarbiyatiService
         var matching = chunks.AsParallel()
             .Where(c => c.TextAr.Contains(t, StringComparison.Ordinal))
             .ToList();
-        if (matching.Count == 0) return new List<Hadith>();
+        if (matching.Count == 0) { LastDeepSearchTotalCount = 0; return new List<Hadith>(); }
 
         var bestByHadith = new Dictionary<int, (string TextAr, string? Reference)>();
         foreach (var g in matching.GroupBy(c => c.HadithId))
@@ -462,11 +466,13 @@ public class TarbiyatiService : ITarbiyatiService
             var first = g.First();
             bestByHadith[g.Key] = (first.TextAr, first.Reference);
         }
+        LastDeepSearchTotalCount = bestByHadith.Count;
 
+        var effectiveTake = Math.Min(take ?? DeepSearchCap, DeepSearchCap);
         var rows = _db.Hadiths.AsNoTracking()
             .Where(x => bestByHadith.Keys.Contains(x.Id))
             .OrderBy(x => x.Source)
-            .Take(take ?? int.MaxValue)
+            .Take(effectiveTake)
             .ToList();
 
         return rows.Select(h =>
