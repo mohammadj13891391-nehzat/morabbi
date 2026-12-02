@@ -274,9 +274,10 @@ public class HadithsController : MorabbiControllerBase
     [HttpGet("search")]
     public async Task<IActionResult> Search(string? q, int? take, bool? includeText)
     {
-        if (string.IsNullOrWhiteSpace(q)) return Ok(new { results = Array.Empty<Hadith>(), count = 0 });
+        if (string.IsNullOrWhiteSpace(q)) return Ok(new { results = Array.Empty<Hadith>(), count = 0, totalCount = 0 });
         var results = await _svc.SearchHadithsAsync(q, take ?? 50, includeText == true);
-        return Ok(new { results, count = results.Count });
+        var totalCount = includeText == true ? _svc.LastDeepSearchTotalCount : results.Count;
+        return Ok(new { results, count = results.Count, totalCount });
     }
 
     [HttpPost]

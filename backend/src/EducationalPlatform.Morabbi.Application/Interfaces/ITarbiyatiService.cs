@@ -50,6 +50,7 @@ public interface ITarbiyatiService
     Task<Hadith?> GetHadithAsync(int id);
     Task<List<Hadith>> GetHadithsAsync(int? skip = null, int? take = null);
     Task<List<Hadith>> SearchHadithsAsync(string q, int? take = null, bool includeText = false);
+    int LastDeepSearchTotalCount { get; }
     Task<Hadith> CreateHadithAsync(CreateHadithRequest request);
     Task<Hadith> UpdateHadithAsync(int id, UpdateHadithRequest request);
     Task DeleteHadithAsync(int id);

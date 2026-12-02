@@ -28,6 +28,14 @@ import { MorabbiHadith } from '../../core/models/morabbi.models';
     <div class="alert alert-error" *ngIf="error()">{{ error() }}</div>
     <div class="hint" *ngIf="searching()">در حال جستجو{{ deep ? ' (عمیق — چند ثانیه طول می‌کشد)' : '' }}...</div>
     <div class="hint" *ngIf="!search.trim()">نمایش: {{ displayed().length }} رکورد (هر رکورد یک جلد/بخش از یک کتاب است)</div>
+    <div class="hint" *ngIf="search.trim()">
+      <ng-container *ngIf="deep && totalCount()! > displayed().length">
+        {{ displayed().length }} از {{ totalCount() }} رکورد (جستجوی عمیق — نمایش ۱۰۰ اول)
+      </ng-container>
+      <ng-container *ngIf="!(deep && totalCount()! > displayed().length)">
+        {{ displayed().length }} نتیجه
+      </ng-container>
+    </div>
 
     <div class="card" *ngFor="let h of displayed()">
       <div class="h-head">
@@ -107,6 +115,7 @@ export class HadithsComponent implements OnInit {
   readonly error = signal<string | null>(null);
   readonly info = signal<string | null>(null);
   readonly searching = signal(false);
+  readonly totalCount = signal<number | null>(null);
   readonly fullText = signal<Record<number, MorabbiHadith>>({});
   readonly loadingFull = signal<Record<number, boolean>>({});
   search = '';
@@ -128,6 +137,7 @@ export class HadithsComponent implements OnInit {
 
   load(): void {
     this.fullText.set({});
+    this.totalCount.set(null);
     this.auth.getHadiths().subscribe({
       next: (list) => this.results.set(list),
       error: (err) => this.error.set(err?.error?.message ?? 'خطا در دریافت احادیث')
@@ -148,6 +158,7 @@ export class HadithsComponent implements OnInit {
       this.auth.searchHadiths(q, this.deep).subscribe({
         next: (res) => {
           this.results.set(res.results);
+          this.totalCount.set(res.totalCount ?? res.count);
           this.searching.set(false);
         },
         error: (err) => {
