@@ -527,6 +527,8 @@ public class TarbiyatiService : ITarbiyatiService
         var h = new Hadith { Source = request.Source, Narrator = request.Narrator, TextAr = request.TextAr, TextFa = request.TextFa, Topic = request.Topic };
         _db.Hadiths.Add(h);
         await _db.SaveChangesAsync();
+        SyncChunksForHadith(h);
+        InvalidateChunkCache();
         return h;
     }
 
@@ -539,6 +541,8 @@ public class TarbiyatiService : ITarbiyatiService
         if (request.TextFa is not null) h.TextFa = request.TextFa;
         if (request.Topic is not null) h.Topic = request.Topic;
         await _db.SaveChangesAsync();
+        SyncChunksForHadith(h);
+        InvalidateChunkCache();
         return h;
     }
 
@@ -546,7 +550,102 @@ public class TarbiyatiService : ITarbiyatiService
     {
         var h = await _db.Hadiths.FindAsync(id) ?? throw new KeyNotFoundException("Hadith not found");
         _db.Hadiths.Remove(h);
+        var chunks = await _db.HadithChunks.Where(c => c.HadithId == id).ToListAsync();
+        _db.HadithChunks.RemoveRange(chunks);
         await _db.SaveChangesAsync();
+        InvalidateChunkCache();
+    }
+
+    private void SyncChunksForHadith(Hadith h)
+    {
+        var old = _db.HadithChunks.Where(c => c.HadithId == h.Id).ToList();
+        _db.HadithChunks.RemoveRange(old);
+        if (string.IsNullOrEmpty(h.TextAr) || h.TextAr.Length <= 500)
+        {
+            _db.SaveChanges();
+            return;
+        }
+        var parts = ChunkText(h.TextAr);
+        for (int i = 0; i < parts.Count; i++)
+        {
+            _db.HadithChunks.Add(new HadithChunk
+            {
+                HadithId = h.Id,
+                ChunkIndex = i,
+                Reference = string.IsNullOrEmpty(parts[i].Ref) ? null : parts[i].Ref,
+                TextAr = parts[i].Body
+            });
+        }
+        _db.SaveChanges();
+    }
+
+    private void InvalidateChunkCache()
+    {
+        lock (_cacheLock) { _chunkCache = null; }
+    }
+
+    private static readonly System.Text.RegularExpressions.Regex ChunkMarkerRe = new(
+        @"(?:ح\s*)?[\u0660-\u0669\d]{1,7}\s*(?:/\s*[\u0660-\u0669\d]{1,4})?\s*[.):．]",
+        System.Text.RegularExpressions.RegexOptions.Compiled);
+
+    private const int ChunkMin = 200;
+    private const int ChunkMax = 6000;
+
+    private static List<(string Ref, string Body)> ChunkText(string text)
+    {
+        var raw = ChunkMarkerRe.Split(text);
+        var refs = ChunkMarkerRe.Matches(text).Select(m => m.Value.Trim()).ToList();
+        var chunks = new List<(string Ref, string Body)>();
+        for (int i = 0; i < raw.Length; i++)
+        {
+            var body = raw[i].Trim();
+            if (body.Length < ChunkMin)
+            {
+                if (chunks.Count > 0)
+                {
+                    var (pr, pb) = chunks[^1];
+                    chunks[^1] = (pr, pb + " " + body);
+                }
+                continue;
+            }
+            var refNo = i - 1 >= 0 && i - 1 < refs.Count ? refs[i - 1] : null;
+            if (body.Length <= ChunkMax)
+            {
+                chunks.Add((refNo ?? "", body));
+            }
+            else
+            {
+                var parts = SplitLong(body);
+                int partIdx = 0;
+                foreach (var p in parts)
+                {
+                    if (p.Trim().Length < ChunkMin) continue;
+                    var label = refNo ?? "";
+                    if (parts.Count > 1) label += $" (جزء {partIdx + 1})";
+                    chunks.Add((label, p.Trim()));
+                    partIdx++;
+                }
+            }
+        }
+        return chunks;
+    }
+
+    private static List<string> SplitLong(string s)
+    {
+        var parts = new List<string>();
+        var sentences = System.Text.RegularExpressions.Regex.Split(s, @"(?<=[.؟!؟۔])\s+");
+        var sb = new System.Text.StringBuilder();
+        foreach (var sen in sentences)
+        {
+            if (sb.Length + sen.Length > ChunkMax && sb.Length > 0)
+            {
+                parts.Add(sb.ToString());
+                sb.Clear();
+            }
+            sb.Append(sen).Append(' ');
+        }
+        if (sb.Length > 0) parts.Add(sb.ToString());
+        return parts;
     }
 
     private static string PersianToday()

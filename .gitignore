@@ -34,3 +34,13 @@ logs/
 # Session dumps
 ses_*.json
 
+# Legacy / local-only (not part of the repo)
+unified/
+books/
+ChatGPT Installer.exe
+install-chatgpt.vbs
+scripts/download-classical-books.ps1
+docs/BOOK_DOWNLOAD_GUIDE.md
+docs/arabic-books-translated.csv
+docs/math-books-classified.csv
+
