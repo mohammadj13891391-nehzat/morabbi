@@ -117,12 +117,10 @@ builder.Services.AddAuthentication(options =>
     }
 });
 
-builder.Services.AddAuthorization(options =>
-{
-    options.FallbackPolicy = new AuthorizationPolicyBuilder()
-        .RequireAuthenticatedUser()
-        .Build();
-});
+// No FallbackPolicy: MorabbiControllerBase carries [Authorize], which protects every
+// controller. A FallbackPolicy would also gate non-controller routes (Swagger UI,
+// /openapi/v1.json) and break the dev API browser.
+builder.Services.AddAuthorization();
 
 builder.Services.AddHttpClient();
 builder.Services.AddSingleton<ITokenService, TokenService>();
@@ -149,6 +147,11 @@ builder.Services.AddScoped<SampleDataSeeder>();
 
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddOpenApi();
+
+if (isDev)
+{
+    builder.Services.AddSwaggerGen();
+}
 
 builder.Services.AddCors(options =>
 {
@@ -179,6 +182,17 @@ if (!app.Environment.IsDevelopment())
 }
 
 app.UseCors();
+
+if (isDev)
+{
+    app.UseSwagger();
+    app.UseSwaggerUI(options =>
+    {
+        options.SwaggerEndpoint("/openapi/v1.json", "Morabbi API v1");
+        options.DocumentTitle = "Morabbi API";
+    });
+}
+
 app.UseAuthentication();
 app.UseMiddleware<MorabbiSyncMiddleware>();
 app.UseAuthorization();

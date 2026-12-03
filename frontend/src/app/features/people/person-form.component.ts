@@ -72,7 +72,16 @@ export class PersonFormComponent implements OnInit {
   readonly info = signal<string | null>(null);
 
   editId: number | null = null;
-  form: CreatePersonPayload = { name: '', code: '', age: null, phone: '', grade: '', group: '', joinDate: '', note: '' };
+  form: CreatePersonPayload = {
+    name: '',
+    code: '',
+    age: null,
+    phone: '',
+    grade: '',
+    group: '',
+    joinDate: '',
+    note: ''
+  };
 
   ngOnInit(): void {
     const id = this.route.snapshot.paramMap.get('id');
@@ -119,7 +128,8 @@ export class PersonFormComponent implements OnInit {
       joinDate: this.form.joinDate || null,
       note: this.form.note?.trim() || null
     };
-    const req = this.isEdit() && this.editId ? this.auth.updatePerson(this.editId, payload) : this.auth.createPerson(payload);
+    const req =
+      this.isEdit() && this.editId ? this.auth.updatePerson(this.editId, payload) : this.auth.createPerson(payload);
     req.subscribe({
       next: () => {
         this.busy.set(false);

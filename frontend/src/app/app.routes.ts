@@ -33,19 +33,23 @@ export const appRoutes: Routes = [
       },
       {
         path: 'lesson-plans',
-        loadComponent: () => import('./features/lesson-plans/lesson-plans-list.component').then((m) => m.LessonPlansListComponent)
+        loadComponent: () =>
+          import('./features/lesson-plans/lesson-plans-list.component').then((m) => m.LessonPlansListComponent)
       },
       {
         path: 'lesson-plans/new',
-        loadComponent: () => import('./features/lesson-plans/lesson-plan-form.component').then((m) => m.LessonPlanFormComponent)
+        loadComponent: () =>
+          import('./features/lesson-plans/lesson-plan-form.component').then((m) => m.LessonPlanFormComponent)
       },
       {
         path: 'lesson-plans/:id',
-        loadComponent: () => import('./features/lesson-plans/lesson-plan-detail.component').then((m) => m.LessonPlanDetailComponent)
+        loadComponent: () =>
+          import('./features/lesson-plans/lesson-plan-detail.component').then((m) => m.LessonPlanDetailComponent)
       },
       {
         path: 'lesson-plans/:id/edit',
-        loadComponent: () => import('./features/lesson-plans/lesson-plan-form.component').then((m) => m.LessonPlanFormComponent)
+        loadComponent: () =>
+          import('./features/lesson-plans/lesson-plan-form.component').then((m) => m.LessonPlanFormComponent)
       },
       {
         path: 'recognition',
@@ -59,7 +63,8 @@ export const appRoutes: Routes = [
       {
         path: 'organization',
         canActivate: [roleGuard('admin', 'manager')],
-        loadComponent: () => import('./features/organization/organization.component').then((m) => m.OrganizationComponent)
+        loadComponent: () =>
+          import('./features/organization/organization.component').then((m) => m.OrganizationComponent)
       },
       {
         path: 'people',
@@ -95,19 +100,23 @@ export const appRoutes: Routes = [
       },
       {
         path: 'daily-tracker',
-        loadComponent: () => import('./features/daily-tracker/daily-tracker.component').then((m) => m.DailyTrackerComponent)
+        loadComponent: () =>
+          import('./features/daily-tracker/daily-tracker.component').then((m) => m.DailyTrackerComponent)
       },
       {
         path: 'methodologies',
-        loadComponent: () => import('./features/methodologies/methodologies.component').then((m) => m.MethodologiesComponent)
+        loadComponent: () =>
+          import('./features/methodologies/methodologies.component').then((m) => m.MethodologiesComponent)
       },
       {
         path: 'methodologies/new',
-        loadComponent: () => import('./features/methodologies/methodology-form.component').then((m) => m.MethodologyFormComponent)
+        loadComponent: () =>
+          import('./features/methodologies/methodology-form.component').then((m) => m.MethodologyFormComponent)
       },
       {
         path: 'methodologies/:id',
-        loadComponent: () => import('./features/methodologies/methodology-form.component').then((m) => m.MethodologyFormComponent)
+        loadComponent: () =>
+          import('./features/methodologies/methodology-form.component').then((m) => m.MethodologyFormComponent)
       },
       {
         path: 'books',
@@ -123,7 +132,8 @@ export const appRoutes: Routes = [
       },
       {
         path: 'quran-verses',
-        loadComponent: () => import('./features/quran-verses/quran-verses.component').then((m) => m.QuranVersesComponent)
+        loadComponent: () =>
+          import('./features/quran-verses/quran-verses.component').then((m) => m.QuranVersesComponent)
       },
       {
         path: 'quran-verses/new',
@@ -147,7 +157,8 @@ export const appRoutes: Routes = [
       },
       {
         path: 'stt-training',
-        loadComponent: () => import('./features/stt-training/stt-training.component').then((m) => m.SttTrainingComponent)
+        loadComponent: () =>
+          import('./features/stt-training/stt-training.component').then((m) => m.SttTrainingComponent)
       },
       {
         path: 'profile',

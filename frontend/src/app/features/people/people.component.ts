@@ -37,12 +37,17 @@ import { groupLabel } from '../../core/utils/labels';
         </thead>
         <tbody>
           <tr *ngFor="let p of filtered()">
-            <td><strong>{{ p.name }}</strong><div class="note" *ngIf="p.note">{{ p.note }}</div></td>
+            <td>
+              <strong>{{ p.name }}</strong>
+              <div class="note" *ngIf="p.note">{{ p.note }}</div>
+            </td>
             <td dir="ltr">{{ p.code || '—' }}</td>
             <td>{{ p.age ?? '—' }}</td>
             <td dir="ltr">{{ p.phone || '—' }}</td>
             <td>{{ p.grade || '—' }}</td>
-            <td><span class="badge">{{ groupLabel(p.group) }}</span></td>
+            <td>
+              <span class="badge">{{ groupLabel(p.group) }}</span>
+            </td>
             <td>{{ p.joinDate || '—' }}</td>
             <td class="actions">
               <a [routerLink]="'/people/' + p.id" class="btn btn-secondary btn-sm">ویرایش</a>
@@ -94,7 +99,9 @@ export class PeopleComponent implements OnInit {
   applyFilter(): void {
     const q = this.search.trim();
     this.filtered.set(
-      q ? this.people().filter((p) => p.name.includes(q) || (p.phone ?? '').includes(q) || (p.code ?? '').includes(q)) : this.people()
+      q
+        ? this.people().filter((p) => p.name.includes(q) || (p.phone ?? '').includes(q) || (p.code ?? '').includes(q))
+        : this.people()
     );
   }
 

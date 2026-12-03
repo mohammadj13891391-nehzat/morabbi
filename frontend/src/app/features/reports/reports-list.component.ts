@@ -47,10 +47,18 @@ import { formatDate as formatDateFn, statusLabel as statusLabelFn } from '../../
             <td>{{ r.subject }}</td>
             <td>{{ r.instructor?.name ?? '—' }}</td>
             <td>{{ r.branch?.name ?? '—' }}</td>
-            <td><span class="badge badge-{{ r.status || 'draft' }}">{{ statusLabel(r.status) }}</span></td>
+            <td>
+              <span class="badge badge-{{ r.status || 'draft' }}">{{ statusLabel(r.status) }}</span>
+            </td>
             <td (click)="$event.stopPropagation()">
               <button class="btn btn-secondary btn-sm" (click)="open(r.id)">مشاهده</button>
-              <button *ngIf="canEdit(r)" class="btn btn-secondary btn-sm" (click)="router.navigate(['/reports', r.id, 'edit'])">ویرایش</button>
+              <button
+                *ngIf="canEdit(r)"
+                class="btn btn-secondary btn-sm"
+                (click)="router.navigate(['/reports', r.id, 'edit'])"
+              >
+                ویرایش
+              </button>
             </td>
           </tr>
         </tbody>
@@ -87,7 +95,7 @@ export class ReportsListComponent implements OnInit {
   }
 
   load(): void {
-    const branchId = this.auth.isStaff() ? this.branchFilter ?? undefined : undefined;
+    const branchId = this.auth.isStaff() ? (this.branchFilter ?? undefined) : undefined;
     this.auth.getReports(branchId).subscribe({
       next: (list) => {
         this.reports.set(list);

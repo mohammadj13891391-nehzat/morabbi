@@ -6,7 +6,7 @@ import { AuthService } from '../../core/services/api.service';
 import { MorabbiSession } from '../../core/models/morabbi.models';
 
 const session = (id: number, title: string): MorabbiSession =>
-  ({ id, title, date: '2026-01-01', place: null, attendees: null, agenda: null, instructor: null } as MorabbiSession);
+  ({ id, title, date: '2026-01-01', place: null, attendees: null, agenda: null, instructor: null }) as MorabbiSession;
 
 describe('SessionsComponent', () => {
   let component: SessionsComponent;
@@ -14,10 +14,7 @@ describe('SessionsComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [
-        RouterModule.forRoot([]),
-        SessionsComponent
-      ],
+      imports: [RouterModule.forRoot([]), SessionsComponent],
       providers: [
         {
           provide: AuthService,

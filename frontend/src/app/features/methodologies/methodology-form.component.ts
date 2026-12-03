@@ -79,7 +79,9 @@ export class MethodologyFormComponent implements OnInit {
       steps: this.form.steps?.trim() || null
     };
     const req =
-      this.isEdit() && this.editId ? this.auth.updateMethodology(this.editId, payload) : this.auth.createMethodology(payload);
+      this.isEdit() && this.editId
+        ? this.auth.updateMethodology(this.editId, payload)
+        : this.auth.createMethodology(payload);
     req.subscribe({
       next: () => {
         this.busy.set(false);

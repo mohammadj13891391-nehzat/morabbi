@@ -49,9 +49,7 @@ import { CreateBookPayload, UpdateBookPayload } from '../../core/models/morabbi.
       </div>
 
       <div class="field" *ngIf="isEdit()">
-        <label>
-          <input type="checkbox" [(ngModel)]="form.isActive" /> فعال
-        </label>
+        <label> <input type="checkbox" [(ngModel)]="form.isActive" /> فعال </label>
       </div>
 
       <button class="btn" [disabled]="busy()" (click)="save()">{{ isEdit() ? 'ذخیره' : 'افزودن' }}</button>

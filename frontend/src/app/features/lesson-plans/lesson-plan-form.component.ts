@@ -3,7 +3,13 @@ import { Component, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AuthService } from '../../core/services/api.service';
-import { BookSummary, Branch, CreateLessonPlanPayload, LessonPlan, TargetStatus } from '../../core/models/morabbi.models';
+import {
+  BookSummary,
+  Branch,
+  CreateLessonPlanPayload,
+  LessonPlan,
+  TargetStatus
+} from '../../core/models/morabbi.models';
 
 interface PlanForm {
   branchId: number | null;
@@ -177,7 +183,12 @@ const emptyForm = (): PlanForm => ({
           </div>
         </div>
         <div style="display: flex; justify-content: flex-start; margin-top: 4px">
-          <button type="button" class="btn btn-secondary btn-sm" [disabled]="aiBusy() || busy() || !form.subject.trim()" (click)="generateWithAi()">
+          <button
+            type="button"
+            class="btn btn-secondary btn-sm"
+            [disabled]="aiBusy() || busy() || !form.subject.trim()"
+            (click)="generateWithAi()"
+          >
             {{ aiBusy() ? 'در حال تدوین با AI...' : 'تدوین خودکار با AI' }}
           </button>
           <small style="color: var(--lp-muted); margin-right: 10px">با موضوع بالا، فیلدهای خالی را پر می‌کند</small>
@@ -203,7 +214,9 @@ const emptyForm = (): PlanForm => ({
 
       <div class="card" style="margin-top: 16px">
         <h3 class="card-title">کتابخانهٔ آموزشی (مطابق حلقهٔ تربیتی شما)</h3>
-        <p class="book-hint" *ngIf="userLoop()">حلقهٔ شما: <strong>{{ userLoop() }}</strong></p>
+        <p class="book-hint" *ngIf="userLoop()">
+          حلقهٔ شما: <strong>{{ userLoop() }}</strong>
+        </p>
         <div class="empty" *ngIf="!booksLoading() && books().length === 0">کتابی برای نمایش موجود نیست.</div>
         <div class="book-list" *ngFor="let b of books()">
           <div class="book-row">
@@ -213,11 +226,15 @@ const emptyForm = (): PlanForm => ({
               <span class="book-loops" *ngIf="b.loops.length"> [{{ b.loops.join('، ') }}]</span>
             </div>
             <div class="book-actions">
-              <button type="button" class="btn btn-secondary btn-sm" (click)="toggleBook(b)">{{ openBookId() === b.id ? 'بستن' : 'مشاهده محتوا' }}</button>
+              <button type="button" class="btn btn-secondary btn-sm" (click)="toggleBook(b)">
+                {{ openBookId() === b.id ? 'بستن' : 'مشاهده محتوا' }}
+              </button>
               <button type="button" class="btn btn-sm" (click)="addBookToSources(b)">افزودن به منابع</button>
             </div>
           </div>
-          <div class="book-content" *ngIf="openBookId() === b.id && bookContents()[b.id]">{{ bookContents()[b.id] }}</div>
+          <div class="book-content" *ngIf="openBookId() === b.id && bookContents()[b.id]">
+            {{ bookContents()[b.id] }}
+          </div>
         </div>
       </div>
 
@@ -365,7 +382,9 @@ export class LessonPlanFormComponent implements OnInit {
           return;
         }
         const filled = this.applyAiPlan(res.plan);
-        this.info.set(filled > 0 ? `${filled} فیلد با AI پر شد. پیش از ذخیره بررسی کنید.` : 'فیلد خالی برای پرکردن با AI یافت نشد.');
+        this.info.set(
+          filled > 0 ? `${filled} فیلد با AI پر شد. پیش از ذخیره بررسی کنید.` : 'فیلد خالی برای پرکردن با AI یافت نشد.'
+        );
       },
       error: (err) => {
         this.aiBusy.set(false);
@@ -380,7 +399,10 @@ export class LessonPlanFormComponent implements OnInit {
       const value = plan[key];
       if (value === null || value === undefined) continue;
       const text = Array.isArray(value)
-        ? value.map((x) => String(x).trim()).filter((x) => x.length > 0).join('، ')
+        ? value
+            .map((x) => String(x).trim())
+            .filter((x) => x.length > 0)
+            .join('، ')
         : String(value).trim();
       if (!text) continue;
       const current = this.form[key];
@@ -450,7 +472,9 @@ export class LessonPlanFormComponent implements OnInit {
 
     this.busy.set(true);
     this.error.set(null);
-    const obs = this.editId() ? this.auth.updateLessonPlan(this.editId()!, payload) : this.auth.createLessonPlan(payload);
+    const obs = this.editId()
+      ? this.auth.updateLessonPlan(this.editId()!, payload)
+      : this.auth.createLessonPlan(payload);
     obs.subscribe({
       next: (res) => this.router.navigate(['/lesson-plans', res.lessonPlan.id]),
       error: (err) => {

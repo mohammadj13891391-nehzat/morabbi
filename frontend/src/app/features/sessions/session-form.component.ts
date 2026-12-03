@@ -123,7 +123,8 @@ export class SessionFormComponent implements OnInit {
       followup: this.form.followup?.trim() || null,
       note: this.form.note?.trim() || null
     };
-    const req = this.isEdit() && this.editId ? this.auth.updateSession(this.editId, payload) : this.auth.createSession(payload);
+    const req =
+      this.isEdit() && this.editId ? this.auth.updateSession(this.editId, payload) : this.auth.createSession(payload);
     req.subscribe({
       next: () => {
         this.busy.set(false);

@@ -32,8 +32,12 @@ import { attendanceStatusLabel } from '../../core/utils/labels';
         </thead>
         <tbody>
           <tr *ngFor="let r of rows()">
-            <td><strong>{{ r.person?.name ?? '—' }}</strong></td>
-            <td><span class="badge">{{ r.person?.group || 'بدون گروه' }}</span></td>
+            <td>
+              <strong>{{ r.person?.name ?? '—' }}</strong>
+            </td>
+            <td>
+              <span class="badge">{{ r.person?.group || 'بدون گروه' }}</span>
+            </td>
             <td>
               <label class="choice">
                 <input type="radio" [name]="'att' + r.personId" [value]="'PRESENT'" [(ngModel)]="r.status" />
@@ -65,7 +69,11 @@ import { attendanceStatusLabel } from '../../core/utils/labels';
             <td>{{ h.date }}</td>
             <td>{{ h.person?.name ?? '—' }}</td>
             <td>
-              <span class="badge" [class.badge-approved]="h.status === 'PRESENT'" [class.badge-rejected]="h.status === 'ABSENT'">
+              <span
+                class="badge"
+                [class.badge-approved]="h.status === 'PRESENT'"
+                [class.badge-rejected]="h.status === 'ABSENT'"
+              >
                 {{ attendanceStatusLabel(h.status) }}
               </span>
             </td>

@@ -31,6 +31,10 @@ api-*.out
 *.log.err
 logs/
 
+# Test artifacts
+TestResults/
+coverage/
+
 # Session dumps
 ses_*.json
 

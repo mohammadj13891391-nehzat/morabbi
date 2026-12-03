@@ -68,7 +68,13 @@ export class HadithFormComponent implements OnInit {
             this.error.set('حدیث یافت نشد.');
             return;
           }
-          this.form = { source: h.source, narrator: h.narrator, textAr: h.textAr, textFa: h.textFa ?? null, topic: h.topic ?? null };
+          this.form = {
+            source: h.source,
+            narrator: h.narrator,
+            textAr: h.textAr,
+            textFa: h.textFa ?? null,
+            topic: h.topic ?? null
+          };
         },
         error: (err) => this.error.set(err?.error?.message ?? 'خطا در دریافت حدیث')
       });
@@ -89,7 +95,8 @@ export class HadithFormComponent implements OnInit {
       textFa: this.form.textFa?.trim() || null,
       topic: this.form.topic?.trim() || null
     };
-    const req = this.isEdit() && this.editId ? this.auth.updateHadith(this.editId, payload) : this.auth.createHadith(payload);
+    const req =
+      this.isEdit() && this.editId ? this.auth.updateHadith(this.editId, payload) : this.auth.createHadith(payload);
     req.subscribe({
       next: () => {
         this.busy.set(false);

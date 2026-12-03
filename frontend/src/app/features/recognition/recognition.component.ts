@@ -19,7 +19,9 @@ import { formatDate as formatDateFn, roleLabel as roleLabelFn } from '../../core
     <div class="tabs">
       <button [class.active]="tab() === 'board'" (click)="tab.set('board')">تابلو افتخارات</button>
       <button [class.active]="tab() === 'list'" (click)="tab.set('list')">فهرست تشویق‌ها</button>
-      <button [class.active]="tab() === 'award'" (click)="tab.set('award')" *ngIf="auth.canEvaluate()">اعطای تشویق</button>
+      <button [class.active]="tab() === 'award'" (click)="tab.set('award')" *ngIf="auth.canEvaluate()">
+        اعطای تشویق
+      </button>
       <button [class.active]="tab() === 'points'" (click)="tab.set('points')" *ngIf="auth.isStaff()">امتیازها</button>
     </div>
 
@@ -42,7 +44,9 @@ import { formatDate as formatDateFn, roleLabel as roleLabelFn } from '../../core
             <td>{{ e.name }}</td>
             <td>{{ roleLabel(e.role) }}</td>
             <td>{{ e.branchName || '—' }}</td>
-            <td><strong>{{ e.totalPoints }}</strong></td>
+            <td>
+              <strong>{{ e.totalPoints }}</strong>
+            </td>
             <td>{{ e.recognitionsCount }}</td>
           </tr>
         </tbody>
@@ -67,7 +71,9 @@ import { formatDate as formatDateFn, roleLabel as roleLabelFn } from '../../core
             <td>{{ formatDate(r.createdAt) }}</td>
             <td>{{ r.user?.name ?? '—' }}</td>
             <td>{{ r.title }}</td>
-            <td><span class="badge">{{ r.level }}</span></td>
+            <td>
+              <span class="badge">{{ r.level }}</span>
+            </td>
             <td>{{ r.description || '—' }}</td>
             <td>{{ r.awardedBy || '—' }}</td>
           </tr>
@@ -133,7 +139,9 @@ import { formatDate as formatDateFn, roleLabel as roleLabelFn } from '../../core
         <tbody>
           <tr *ngFor="let t of points()">
             <td>{{ formatDate(t.createdAt) }}</td>
-            <td><strong [style.color]="t.amount >= 0 ? 'var(--lp-success)' : 'var(--lp-danger)'">{{ t.amount }}</strong></td>
+            <td>
+              <strong [style.color]="t.amount >= 0 ? 'var(--lp-success)' : 'var(--lp-danger)'">{{ t.amount }}</strong>
+            </td>
             <td>{{ t.reason }}</td>
             <td>{{ t.description || '—' }}</td>
             <td>{{ t.awardedBy || '—' }}</td>

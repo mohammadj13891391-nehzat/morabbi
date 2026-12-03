@@ -211,7 +211,15 @@ const emptyForm = (): ReportForm => ({
           </div>
           <div class="field">
             <label>دقت ترانسکریپشن (۰ تا ۱)</label>
-            <input name="transcriptionConfidence" type="number" step="0.05" min="0" max="1" [(ngModel)]="form.transcriptionConfidence" dir="ltr" />
+            <input
+              name="transcriptionConfidence"
+              type="number"
+              step="0.05"
+              min="0"
+              max="1"
+              [(ngModel)]="form.transcriptionConfidence"
+              dir="ltr"
+            />
           </div>
         </div>
         <div class="grid-2">

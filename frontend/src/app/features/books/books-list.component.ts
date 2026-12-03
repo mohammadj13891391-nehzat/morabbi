@@ -12,7 +12,12 @@ import { BookSummary } from '../../core/models/morabbi.models';
     <div class="page-header">
       <h1 class="page-title">کتابخانه</h1>
       <div class="toolbar">
-        <input type="search" placeholder="جستجو در عنوان، نویسنده یا محتوا..." [(ngModel)]="search" (ngModelChange)="onSearch()" />
+        <input
+          type="search"
+          placeholder="جستجو در عنوان، نویسنده یا محتوا..."
+          [(ngModel)]="search"
+          (ngModelChange)="onSearch()"
+        />
         <select [(ngModel)]="loopFilter" (ngModelChange)="load()">
           <option value="">همهٔ حلقه‌ها</option>
           <option value="مبانی">مبانی</option>

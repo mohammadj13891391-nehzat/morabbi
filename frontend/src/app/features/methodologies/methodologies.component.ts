@@ -23,7 +23,9 @@ import { Methodology } from '../../core/models/morabbi.models';
       <div class="m-head">
         <h3 class="card-title" style="margin: 0">{{ m.name }}</h3>
         <div class="actions">
-          <a [routerLink]="'/methodologies/' + m.id" class="btn btn-secondary btn-sm" *ngIf="auth.isAdminManager()">ویرایش</a>
+          <a [routerLink]="'/methodologies/' + m.id" class="btn btn-secondary btn-sm" *ngIf="auth.isAdminManager()"
+            >ویرایش</a
+          >
           <button class="btn btn-danger btn-sm" (click)="remove(m)" *ngIf="auth.isAdminManager()">حذف</button>
         </div>
       </div>

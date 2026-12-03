@@ -31,7 +31,12 @@ interface GsGroup {
             (focus)="gsFocus.set(true)"
             (blur)="onGlobalBlur()"
           />
-          <div class="gs-panel" *ngIf="gsFocus() && gq.trim().length >= 2" (mouseenter)="gsFocus.set(true)" (mouseleave)="gsFocus.set(false)">
+          <div
+            class="gs-panel"
+            *ngIf="gsFocus() && gq.trim().length >= 2"
+            (mouseenter)="gsFocus.set(true)"
+            (mouseleave)="gsFocus.set(false)"
+          >
             <div class="gs-msg" *ngIf="gsBusy()">در حال جستجو...</div>
             <div class="gs-msg" *ngIf="!gsBusy() && !gsHasResults()">چیزی یافت نشد.</div>
             <ng-container *ngIf="!gsBusy()">
@@ -47,18 +52,10 @@ interface GsGroup {
         </div>
 
         <nav class="nav">
-          <a routerLink="/dashboard" routerLinkActive="active">
-            <span class="ico">◈</span> داشبورد
-          </a>
-          <a routerLink="/reports" routerLinkActive="active">
-            <span class="ico">✎</span> گزارش‌های روزانه
-          </a>
-          <a routerLink="/lesson-plans" routerLinkActive="active">
-            <span class="ico">▤</span> طرح‌های درس
-          </a>
-          <a routerLink="/recognition" routerLinkActive="active">
-            <span class="ico">★</span> تشویق‌ها و امتیازها
-          </a>
+          <a routerLink="/dashboard" routerLinkActive="active"> <span class="ico">◈</span> داشبورد </a>
+          <a routerLink="/reports" routerLinkActive="active"> <span class="ico">✎</span> گزارش‌های روزانه </a>
+          <a routerLink="/lesson-plans" routerLinkActive="active"> <span class="ico">▤</span> طرح‌های درس </a>
+          <a routerLink="/recognition" routerLinkActive="active"> <span class="ico">★</span> تشویق‌ها و امتیازها </a>
           <a routerLink="/approvals" routerLinkActive="active" *ngIf="auth.canApprove()">
             <span class="ico">✓</span> تأیید کاربران
           </a>
@@ -66,36 +63,16 @@ interface GsGroup {
             <span class="ico">⌂</span> مکتب‌ها و شعب
           </a>
           <div class="nav-section">نهضت تربیتی</div>
-          <a routerLink="/people" routerLinkActive="active">
-            <span class="ico">☷</span> افراد
-          </a>
-          <a routerLink="/attendance" routerLinkActive="active">
-            <span class="ico">✓</span> حضور و غیاب
-          </a>
-          <a routerLink="/sessions" routerLinkActive="active">
-            <span class="ico">◫</span> جلسات
-          </a>
-          <a routerLink="/tasks" routerLinkActive="active">
-            <span class="ico">☑</span> کارهای در پیش
-          </a>
-          <a routerLink="/daily-tracker" routerLinkActive="active">
-            <span class="ico">◔</span> ردیاب روزانه
-          </a>
-          <a routerLink="/methodologies" routerLinkActive="active">
-            <span class="ico">✦</span> روش‌های تربیتی
-          </a>
-          <a routerLink="/quran-verses" routerLinkActive="active">
-            <span class="ico">﴾﴿</span> آیات قرآن
-          </a>
-          <a routerLink="/hadiths" routerLinkActive="active">
-            <span class="ico">❝</span> احادیث
-          </a>
-          <a routerLink="/books" routerLinkActive="active">
-            <span class="ico">▤</span> کتاب‌ها
-          </a>
-          <a routerLink="/profile" routerLinkActive="active">
-            <span class="ico">☺</span> پروفایل
-          </a>
+          <a routerLink="/people" routerLinkActive="active"> <span class="ico">☷</span> افراد </a>
+          <a routerLink="/attendance" routerLinkActive="active"> <span class="ico">✓</span> حضور و غیاب </a>
+          <a routerLink="/sessions" routerLinkActive="active"> <span class="ico">◫</span> جلسات </a>
+          <a routerLink="/tasks" routerLinkActive="active"> <span class="ico">☑</span> کارهای در پیش </a>
+          <a routerLink="/daily-tracker" routerLinkActive="active"> <span class="ico">◔</span> ردیاب روزانه </a>
+          <a routerLink="/methodologies" routerLinkActive="active"> <span class="ico">✦</span> روش‌های تربیتی </a>
+          <a routerLink="/quran-verses" routerLinkActive="active"> <span class="ico">﴾﴿</span> آیات قرآن </a>
+          <a routerLink="/hadiths" routerLinkActive="active"> <span class="ico">❝</span> احادیث </a>
+          <a routerLink="/books" routerLinkActive="active"> <span class="ico">▤</span> کتاب‌ها </a>
+          <a routerLink="/profile" routerLinkActive="active"> <span class="ico">☺</span> پروفایل </a>
         </nav>
         <div class="sidebar-footer">
           <div class="user-chip" *ngIf="auth.user()">
