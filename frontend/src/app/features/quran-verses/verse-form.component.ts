@@ -68,7 +68,13 @@ export class VerseFormComponent implements OnInit {
             this.error.set('آیه یافت نشد.');
             return;
           }
-          this.form = { surah: v.surah, verseNo: v.verseNo, textAr: v.textAr, textFa: v.textFa ?? null, topic: v.topic ?? null };
+          this.form = {
+            surah: v.surah,
+            verseNo: v.verseNo,
+            textAr: v.textAr,
+            textFa: v.textFa ?? null,
+            topic: v.topic ?? null
+          };
         },
         error: (err) => this.error.set(err?.error?.message ?? 'خطا در دریافت آیه')
       });
@@ -89,7 +95,10 @@ export class VerseFormComponent implements OnInit {
       textFa: this.form.textFa?.trim() || null,
       topic: this.form.topic?.trim() || null
     };
-    const req = this.isEdit() && this.editId ? this.auth.updateQuranVerse(this.editId, payload) : this.auth.createQuranVerse(payload);
+    const req =
+      this.isEdit() && this.editId
+        ? this.auth.updateQuranVerse(this.editId, payload)
+        : this.auth.createQuranVerse(payload);
     req.subscribe({
       next: () => {
         this.busy.set(false);

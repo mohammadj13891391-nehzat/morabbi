@@ -5,12 +5,20 @@ import { AuthService } from '../../core/services/api.service';
 import { DailyTracker, UpsertTrackerPayload } from '../../core/models/morabbi.models';
 
 const emptyForm = {
-  salat_fajr: false, salat_zuhr: false, salat_asr: false, salat_maghrib: false, salat_isha: false,
-  dhikr_morning: false, dhikr_evening: false, quran: false, fasting: false, study: false
+  salat_fajr: false,
+  salat_zuhr: false,
+  salat_asr: false,
+  salat_maghrib: false,
+  salat_isha: false,
+  dhikr_morning: false,
+  dhikr_evening: false,
+  quran: false,
+  fasting: false,
+  study: false
 };
 
 const tracker = (date: string, flags: Partial<UpsertTrackerPayload>): DailyTracker =>
-  ({ date, ...emptyForm, ...flags } as DailyTracker);
+  ({ date, ...emptyForm, ...flags }) as DailyTracker;
 
 describe('DailyTrackerComponent', () => {
   let component: DailyTrackerComponent;
@@ -42,17 +50,27 @@ describe('DailyTrackerComponent', () => {
     expect(component.score(tracker('2026-01-01', { salat_fajr: true, salat_zuhr: true, salat_asr: false }))).toBe(2);
     expect(component.score(tracker('2026-01-01', {}))).toBe(0);
     const all = tracker('2026-01-01', {
-      salat_fajr: true, salat_zuhr: true, salat_asr: true, salat_maghrib: true, salat_isha: true,
-      dhikr_morning: true, dhikr_evening: true, quran: true, fasting: true, study: true
+      salat_fajr: true,
+      salat_zuhr: true,
+      salat_asr: true,
+      salat_maghrib: true,
+      salat_isha: true,
+      dhikr_morning: true,
+      dhikr_evening: true,
+      quran: true,
+      fasting: true,
+      study: true
     });
     expect(component.score(all)).toBe(10);
   });
 
   it('should fill form from history when date matches', () => {
-    authSpy.getTracker.mockReturnValue(of([
-      tracker('2026-01-01', { salat_fajr: true, quran: true }),
-      tracker('2026-01-02', { salat_zuhr: true })
-    ]) as never);
+    authSpy.getTracker.mockReturnValue(
+      of([
+        tracker('2026-01-01', { salat_fajr: true, quran: true }),
+        tracker('2026-01-02', { salat_zuhr: true })
+      ]) as never
+    );
     component.ngOnInit();
     expect(component.history().length).toBe(2);
     component.date = '2026-01-01';

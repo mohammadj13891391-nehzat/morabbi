@@ -105,7 +105,9 @@ import { notificationTypeLabel as notificationTypeLabelFn, roleLabel as roleLabe
         </thead>
         <tbody>
           <tr *ngFor="let n of data()!.recentNotifications">
-            <td><span class="badge">{{ notificationTypeLabel(n.type) }}</span></td>
+            <td>
+              <span class="badge">{{ notificationTypeLabel(n.type) }}</span>
+            </td>
             <td>{{ n.title }}</td>
             <td>{{ n.body || '—' }}</td>
           </tr>

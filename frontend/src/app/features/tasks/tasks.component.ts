@@ -56,15 +56,17 @@ import { taskPriorityLabel } from '../../core/utils/labels';
         <tbody>
           <tr *ngFor="let t of tasks()">
             <td>
-              <input
-                type="checkbox"
-                [checked]="t.done"
-                (change)="toggle(t)"
-                class="check"
-              />
+              <input type="checkbox" [checked]="t.done" (change)="toggle(t)" class="check" />
             </td>
             <td [class.done]="t.done">{{ t.text }}</td>
-            <td><span class="badge" [class.badge-rejected]="t.priority === 'HIGH'" [class.badge-approved]="t.priority === 'LOW'">{{ taskPriorityLabel(t.priority) }}</span></td>
+            <td>
+              <span
+                class="badge"
+                [class.badge-rejected]="t.priority === 'HIGH'"
+                [class.badge-approved]="t.priority === 'LOW'"
+                >{{ taskPriorityLabel(t.priority) }}</span
+              >
+            </td>
             <td>{{ t.due || '—' }}</td>
             <td>{{ t.instructor?.name ?? '—' }}</td>
             <td class="actions">

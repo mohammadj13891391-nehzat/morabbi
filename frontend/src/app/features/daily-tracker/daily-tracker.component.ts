@@ -62,7 +62,10 @@ const ITEMS: Array<{ key: BoolKey; label: string }> = [
             <td *ngFor="let it of items()">
               <span class="dot" [class.on]="d[it.key]">✓</span>
             </td>
-            <td><strong>{{ score(d) }}</strong>/۱۰</td>
+            <td>
+              <strong>{{ score(d) }}</strong
+              >/۱۰
+            </td>
           </tr>
         </tbody>
       </table>

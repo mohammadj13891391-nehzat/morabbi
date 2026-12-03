@@ -49,10 +49,18 @@ import { formatDate as formatDateFn, statusLabel as statusLabelFn } from '../../
             <td>{{ p.instructor?.name ?? '—' }}</td>
             <td>{{ p.branch?.name ?? '—' }}</td>
             <td>{{ p.sessionCount }}</td>
-            <td><span class="badge badge-{{ p.status || 'draft' }}">{{ statusLabel(p.status) }}</span></td>
+            <td>
+              <span class="badge badge-{{ p.status || 'draft' }}">{{ statusLabel(p.status) }}</span>
+            </td>
             <td (click)="$event.stopPropagation()">
               <button class="btn btn-secondary btn-sm" (click)="open(p.id)">مشاهده</button>
-              <button *ngIf="canEdit(p)" class="btn btn-secondary btn-sm" (click)="router.navigate(['/lesson-plans', p.id, 'edit'])">ویرایش</button>
+              <button
+                *ngIf="canEdit(p)"
+                class="btn btn-secondary btn-sm"
+                (click)="router.navigate(['/lesson-plans', p.id, 'edit'])"
+              >
+                ویرایش
+              </button>
             </td>
           </tr>
         </tbody>
@@ -89,7 +97,7 @@ export class LessonPlansListComponent implements OnInit {
   }
 
   load(): void {
-    const branchId = this.auth.isStaff() ? this.branchFilter ?? undefined : undefined;
+    const branchId = this.auth.isStaff() ? (this.branchFilter ?? undefined) : undefined;
     this.auth.getLessonPlans(branchId).subscribe({
       next: (list) => {
         this.plans.set(list);

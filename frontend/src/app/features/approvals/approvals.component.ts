@@ -35,7 +35,9 @@ import { roleLabel as roleLabelFn } from '../../core/utils/labels';
             <td><span class="badge badge-pending">در انتظار</span></td>
             <td>
               <button class="btn btn-sm" [disabled]="busyId() === u.id" (click)="decide(u, true)">تأیید</button>
-              <button class="btn btn-danger btn-sm" [disabled]="busyId() === u.id" (click)="decide(u, false)">رد</button>
+              <button class="btn btn-danger btn-sm" [disabled]="busyId() === u.id" (click)="decide(u, false)">
+                رد
+              </button>
             </td>
           </tr>
         </tbody>

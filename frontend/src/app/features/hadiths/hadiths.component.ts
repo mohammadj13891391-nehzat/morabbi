@@ -12,7 +12,13 @@ import { MorabbiHadith } from '../../core/models/morabbi.models';
     <div class="page-header">
       <h1 class="page-title">احادیث و روایات</h1>
       <div class="toolbar">
-        <input type="search" [disabled]="searching()" placeholder="جستجو در کتاب، راوی یا فصل..." [(ngModel)]="search" (ngModelChange)="onSearch()" />
+        <input
+          type="search"
+          [disabled]="searching()"
+          placeholder="جستجو در کتاب، راوی یا فصل..."
+          [(ngModel)]="search"
+          (ngModelChange)="onSearch()"
+        />
         <select [(ngModel)]="sourceFilter">
           <option value="">همهٔ کتاب‌ها</option>
           <option *ngFor="let s of sources()">{{ s }}</option>
@@ -27,7 +33,9 @@ import { MorabbiHadith } from '../../core/models/morabbi.models';
 
     <div class="alert alert-error" *ngIf="error()">{{ error() }}</div>
     <div class="hint" *ngIf="searching()">در حال جستجو{{ deep ? ' (عمیق — چند ثانیه طول می‌کشد)' : '' }}...</div>
-    <div class="hint" *ngIf="!search.trim()">نمایش: {{ displayed().length }} رکورد (هر رکورد یک جلد/بخش از یک کتاب است)</div>
+    <div class="hint" *ngIf="!search.trim()">
+      نمایش: {{ displayed().length }} رکورد (هر رکورد یک جلد/بخش از یک کتاب است)
+    </div>
     <div class="hint" *ngIf="search.trim()">
       <ng-container *ngIf="deep && totalCount()! > displayed().length">
         {{ displayed().length }} از {{ totalCount() }} رکورد (جستجوی عمیق — نمایش ۱۰۰ اول)
@@ -48,7 +56,9 @@ import { MorabbiHadith } from '../../core/models/morabbi.models';
           <button class="btn btn-danger btn-sm" (click)="remove(h)" *ngIf="auth.isAdminManager()">حذف</button>
         </div>
       </div>
-      <p class="text" *ngIf="!fullText()[h.id]">{{ (h.textFa && h.textFa.length > h.textAr.length ? h.textFa : h.textAr) || '—' }}</p>
+      <p class="text" *ngIf="!fullText()[h.id]">
+        {{ (h.textFa && h.textFa.length > h.textAr.length ? h.textFa : h.textAr) || '—' }}
+      </p>
       <div *ngIf="fullText()[h.id]">
         <p class="text" *ngIf="fullText()[h.id]!.textFa" dir="rtl">{{ fullText()[h.id]!.textFa }}</p>
         <p class="text arabic" dir="rtl">{{ fullText()[h.id]!.textAr }}</p>
@@ -99,11 +109,23 @@ import { MorabbiHadith } from '../../core/models/morabbi.models';
       font-size: 13px;
       margin: 8px 0;
     }
-    details { margin-top: 8px; }
-    summary { cursor: pointer; font-size: 13px; color: var(--lp-muted, #666); }
-    .full-btn { margin-top: 10px; }
-    .hint.loading { margin-top: 6px; }
-    .badge-ref { direction: ltr; }
+    details {
+      margin-top: 8px;
+    }
+    summary {
+      cursor: pointer;
+      font-size: 13px;
+      color: var(--lp-muted, #666);
+    }
+    .full-btn {
+      margin-top: 10px;
+    }
+    .hint.loading {
+      margin-top: 6px;
+    }
+    .badge-ref {
+      direction: ltr;
+    }
   `
 })
 export class HadithsComponent implements OnInit {
@@ -123,7 +145,13 @@ export class HadithsComponent implements OnInit {
   sourceFilter = '';
 
   sources(): string[] {
-    return Array.from(new Set(this.results().map((h) => h.source).filter((s) => s.length > 0))).sort((a, b) => a.localeCompare(b, 'fa'));
+    return Array.from(
+      new Set(
+        this.results()
+          .map((h) => h.source)
+          .filter((s) => s.length > 0)
+      )
+    ).sort((a, b) => a.localeCompare(b, 'fa'));
   }
 
   displayed(): MorabbiHadith[] {

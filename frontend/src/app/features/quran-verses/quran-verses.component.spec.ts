@@ -6,7 +6,7 @@ import { AuthService } from '../../core/services/api.service';
 import { QuranVerse } from '../../core/models/morabbi.models';
 
 const verse = (id: number, surah: string, verseNo: number, textAr: string): QuranVerse =>
-  ({ id, surah, verseNo, textAr, textFa: null, topic: null, createdAt: '2026-01-01T00:00:00Z' } as QuranVerse);
+  ({ id, surah, verseNo, textAr, textFa: null, topic: null, createdAt: '2026-01-01T00:00:00Z' }) as QuranVerse;
 
 describe('QuranVersesComponent', () => {
   let fixture: ComponentFixture<QuranVersesComponent>;
@@ -15,10 +15,7 @@ describe('QuranVersesComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [
-        RouterModule.forRoot([]),
-        QuranVersesComponent
-      ],
+      imports: [RouterModule.forRoot([]), QuranVersesComponent],
       providers: [
         {
           provide: AuthService,
@@ -38,17 +35,17 @@ describe('QuranVersesComponent', () => {
   });
 
   it('should load verses on init', () => {
-    authSpy.getQuranVerses.mockReturnValue(of([verse(1, 'الفاتحه', 1, 'بسم الله'), verse(2, 'الفاتحه', 2, 'الرحمن')]) as never);
+    authSpy.getQuranVerses.mockReturnValue(
+      of([verse(1, 'الفاتحه', 1, 'بسم الله'), verse(2, 'الفاتحه', 2, 'الرحمن')]) as never
+    );
     component.ngOnInit();
     expect(component.results().length).toBe(2);
   });
 
   it('should filter by surah', () => {
-    authSpy.getQuranVerses.mockReturnValue(of([
-      verse(1, 'الفاتحه', 1, 'بسم الله'),
-      verse(2, 'البقره', 1, 'الم'),
-      verse(3, 'الفاتحه', 2, 'الرحمن')
-    ]) as never);
+    authSpy.getQuranVerses.mockReturnValue(
+      of([verse(1, 'الفاتحه', 1, 'بسم الله'), verse(2, 'البقره', 1, 'الم'), verse(3, 'الفاتحه', 2, 'الرحمن')]) as never
+    );
     component.ngOnInit();
     component.surahFilter = 'الفاتحه';
     expect(component.displayed().length).toBe(2);
@@ -56,11 +53,9 @@ describe('QuranVersesComponent', () => {
   });
 
   it('should show surah options from results', () => {
-    authSpy.getQuranVerses.mockReturnValue(of([
-      verse(1, 'الفاتحه', 1, 'x'),
-      verse(2, 'البقره', 1, 'y'),
-      verse(3, 'الفاتحه', 2, 'z')
-    ]) as never);
+    authSpy.getQuranVerses.mockReturnValue(
+      of([verse(1, 'الفاتحه', 1, 'x'), verse(2, 'البقره', 1, 'y'), verse(3, 'الفاتحه', 2, 'z')]) as never
+    );
     component.ngOnInit();
     expect(component.surahs()).toEqual(['البقره', 'الفاتحه']);
   });

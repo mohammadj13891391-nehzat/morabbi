@@ -36,7 +36,9 @@ describe('LoginComponent', () => {
   });
 
   it('should navigate to /dashboard on successful login', () => {
-    authSpy.login.mockReturnValue(of({ token: 'tok', user: { id: 1, phone: '09120000001', name: 'admin', role: 'admin' } }));
+    authSpy.login.mockReturnValue(
+      of({ token: 'tok', user: { id: 1, phone: '09120000001', name: 'admin', role: 'admin' } })
+    );
     component.phone = '09120000001';
     component.password = 'password123';
     component.submit();

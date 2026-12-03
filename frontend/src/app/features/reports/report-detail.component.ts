@@ -4,7 +4,12 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AuthService } from '../../core/services/api.service';
 import { AiEvaluateResult, DailyReport, Evaluation, EvaluationCriteria } from '../../core/models/morabbi.models';
-import { formatDate as formatDateFn, parseJsonList, parseJsonRecord, statusLabel as statusLabelFn } from '../../core/utils/labels';
+import {
+  formatDate as formatDateFn,
+  parseJsonList,
+  parseJsonRecord,
+  statusLabel as statusLabelFn
+} from '../../core/utils/labels';
 
 @Component({
   selector: 'app-report-detail',
@@ -14,7 +19,13 @@ import { formatDate as formatDateFn, parseJsonList, parseJsonRecord, statusLabel
       <h1 class="page-title">گزارش: {{ report()?.subject ?? '...' }}</h1>
       <div class="toolbar">
         <span class="badge badge-{{ report()?.status || 'draft' }}">{{ statusLabel(report()?.status) }}</span>
-        <button *ngIf="canEdit()" class="btn btn-secondary btn-sm" (click)="router.navigate(['/reports', id(), 'edit'])">ویرایش</button>
+        <button
+          *ngIf="canEdit()"
+          class="btn btn-secondary btn-sm"
+          (click)="router.navigate(['/reports', id(), 'edit'])"
+        >
+          ویرایش
+        </button>
         <button *ngIf="canReturn()" class="btn btn-danger btn-sm" (click)="returnMode.set(!returnMode())">
           {{ returnMode() ? 'انصراف' : 'بازگردانی' }}
         </button>
@@ -35,35 +46,58 @@ import { formatDate as formatDateFn, parseJsonList, parseJsonRecord, statusLabel
 
     <div class="card" *ngIf="report()">
       <dl class="kv">
-        <dt>تاریخ</dt><dd>{{ formatDate(report()!.date) }}</dd>
-        <dt>مربی</dt><dd>{{ report()!.instructor?.name ?? '—' }}</dd>
-        <dt>شعبه</dt><dd>{{ report()!.branch?.name ?? '—' }}</dd>
-        <dt>مخاطبان</dt><dd>{{ report()!.audience || '—' }}</dd>
-        <dt>تعداد حاضرین</dt><dd>{{ report()!.attendeesCount }}</dd>
-        <dt>خلاصه</dt><dd>{{ report()!.summary || '—' }}</dd>
-        <dt>متن گزارش</dt><dd>{{ report()!.content || '—' }}</dd>
-        <dt>توصیه‌ها</dt><dd>{{ report()!.recommendations || '—' }}</dd>
-        <dt>چالش‌ها</dt><dd>{{ report()!.challenges || '—' }}</dd>
-        <dt>راه‌حل‌ها</dt><dd>{{ report()!.solutions || '—' }}</dd>
-        <dt>یادداشت‌های تربیتی</dt><dd>{{ report()!.pedagogicalNotes || '—' }}</dd>
-        <dt>ارجاعات قرآنی</dt><dd>{{ quranRefs().length ? quranRefs().join('، ') : '—' }}</dd>
-        <dt>ارجاعات حدیثی</dt><dd>{{ hadithRefs().length ? hadithRefs().join('، ') : '—' }}</dd>
-        <dt>نتیجه ارزیابی</dt><dd>{{ report()!.evaluationResult || '—' }}</dd>
-        <dt>تاریخ ارزیابی</dt><dd>{{ formatDate(report()!.evaluatedAt) }}</dd>
+        <dt>تاریخ</dt>
+        <dd>{{ formatDate(report()!.date) }}</dd>
+        <dt>مربی</dt>
+        <dd>{{ report()!.instructor?.name ?? '—' }}</dd>
+        <dt>شعبه</dt>
+        <dd>{{ report()!.branch?.name ?? '—' }}</dd>
+        <dt>مخاطبان</dt>
+        <dd>{{ report()!.audience || '—' }}</dd>
+        <dt>تعداد حاضرین</dt>
+        <dd>{{ report()!.attendeesCount }}</dd>
+        <dt>خلاصه</dt>
+        <dd>{{ report()!.summary || '—' }}</dd>
+        <dt>متن گزارش</dt>
+        <dd>{{ report()!.content || '—' }}</dd>
+        <dt>توصیه‌ها</dt>
+        <dd>{{ report()!.recommendations || '—' }}</dd>
+        <dt>چالش‌ها</dt>
+        <dd>{{ report()!.challenges || '—' }}</dd>
+        <dt>راه‌حل‌ها</dt>
+        <dd>{{ report()!.solutions || '—' }}</dd>
+        <dt>یادداشت‌های تربیتی</dt>
+        <dd>{{ report()!.pedagogicalNotes || '—' }}</dd>
+        <dt>ارجاعات قرآنی</dt>
+        <dd>{{ quranRefs().length ? quranRefs().join('، ') : '—' }}</dd>
+        <dt>ارجاعات حدیثی</dt>
+        <dd>{{ hadithRefs().length ? hadithRefs().join('، ') : '—' }}</dd>
+        <dt>نتیجه ارزیابی</dt>
+        <dd>{{ report()!.evaluationResult || '—' }}</dd>
+        <dt>تاریخ ارزیابی</dt>
+        <dd>{{ formatDate(report()!.evaluatedAt) }}</dd>
       </dl>
     </div>
 
     <div class="card" style="margin-top: 16px" *ngIf="report()">
       <div class="section-title">مراحل اجرا</div>
       <dl class="kv">
-        <dt>ارائه</dt><dd>{{ report()!.stagePresentation || '—' }}</dd>
-        <dt>تفکر</dt><dd>{{ report()!.stageThinking || '—' }}</dd>
-        <dt>بحث و گفت‌وگو</dt><dd>{{ report()!.stageDiscussion || '—' }}</dd>
-        <dt>گزارش‌گیری</dt><dd>{{ report()!.stageReporting || '—' }}</dd>
-        <dt>گروهی — استقامت</dt><dd>{{ report()!.groupEndurance || '—' }}</dd>
-        <dt>گروهی — نیم‌سریع</dt><dd>{{ report()!.groupSemiSpeed || '—' }}</dd>
-        <dt>گروهی — سریع</dt><dd>{{ report()!.groupSpeed || '—' }}</dd>
-        <dt>ارزیابی خود</dt><dd>{{ report()!.evaluationSelf || '—' }}</dd>
+        <dt>ارائه</dt>
+        <dd>{{ report()!.stagePresentation || '—' }}</dd>
+        <dt>تفکر</dt>
+        <dd>{{ report()!.stageThinking || '—' }}</dd>
+        <dt>بحث و گفت‌وگو</dt>
+        <dd>{{ report()!.stageDiscussion || '—' }}</dd>
+        <dt>گزارش‌گیری</dt>
+        <dd>{{ report()!.stageReporting || '—' }}</dd>
+        <dt>گروهی — استقامت</dt>
+        <dd>{{ report()!.groupEndurance || '—' }}</dd>
+        <dt>گروهی — نیم‌سریع</dt>
+        <dd>{{ report()!.groupSemiSpeed || '—' }}</dd>
+        <dt>گروهی — سریع</dt>
+        <dd>{{ report()!.groupSpeed || '—' }}</dd>
+        <dt>ارزیابی خود</dt>
+        <dd>{{ report()!.evaluationSelf || '—' }}</dd>
       </dl>
     </div>
 
@@ -88,7 +122,9 @@ import { formatDate as formatDateFn, parseJsonList, parseJsonRecord, statusLabel
         نمره هر معیار: ۰ تا ۱۰۰ (۱۰۰ = عالی، ۰ = بسیار ضعیف)
       </small>
       <div *ngFor="let c of criteria()" class="field" style="display: flex; align-items: center; gap: 10px">
-        <label style="flex: 1; margin: 0">{{ c.title }} <small>({{ c.weight }})</small></label>
+        <label style="flex: 1; margin: 0"
+          >{{ c.title }} <small>({{ c.weight }})</small></label
+        >
         <input
           style="width: 90px"
           type="number"
@@ -114,7 +150,9 @@ import { formatDate as formatDateFn, parseJsonList, parseJsonRecord, statusLabel
         <button class="btn btn-sm" [disabled]="busy()" (click)="saveEvaluation()">
           {{ editingEvalId() ? 'ذخیره ارزیابی' : 'ثبت ارزیابی' }}
         </button>
-        <button *ngIf="editingEvalId()" class="btn btn-secondary btn-sm" (click)="resetEvalForm()">آغاز ارزیابی جدید</button>
+        <button *ngIf="editingEvalId()" class="btn btn-secondary btn-sm" (click)="resetEvalForm()">
+          آغاز ارزیابی جدید
+        </button>
       </div>
     </div>
 
@@ -134,7 +172,9 @@ import { formatDate as formatDateFn, parseJsonList, parseJsonRecord, statusLabel
           <tr *ngFor="let e of evaluations()">
             <td>{{ e.evaluator?.name ?? '—' }}</td>
             <td>{{ formatDate(e.updatedAt) }}</td>
-            <td><span class="badge">{{ e.status }}</span></td>
+            <td>
+              <span class="badge">{{ e.status }}</span>
+            </td>
             <td>{{ e.overallComment || '—' }}</td>
             <td>
               <button *ngIf="canEvaluate()" class="btn btn-secondary btn-sm" (click)="editEvaluation(e)">ویرایش</button>
@@ -278,25 +318,29 @@ export class ReportDetailComponent implements OnInit {
     this.busy.set(true);
     this.error.set(null);
     if (this.editingEvalId()) {
-      this.auth.updateEvaluation(this.editingEvalId()!, {
-        scores: scoresJson,
-        overallComment: this.overallComment || null,
-        status: this.evalStatus as 'DRAFT' | 'FINAL' | 'REVISED'
-      }).subscribe({
-        next: () => this.onSaved(),
-        error: (err) => this.fail(err)
-      });
+      this.auth
+        .updateEvaluation(this.editingEvalId()!, {
+          scores: scoresJson,
+          overallComment: this.overallComment || null,
+          status: this.evalStatus as 'DRAFT' | 'FINAL' | 'REVISED'
+        })
+        .subscribe({
+          next: () => this.onSaved(),
+          error: (err) => this.fail(err)
+        });
     } else {
-      this.auth.createEvaluation({
-        targetType: 'report',
-        targetId: id,
-        scores: scoresJson,
-        overallComment: this.overallComment || null,
-        status: this.evalStatus
-      }).subscribe({
-        next: () => this.onSaved(),
-        error: (err) => this.fail(err)
-      });
+      this.auth
+        .createEvaluation({
+          targetType: 'report',
+          targetId: id,
+          scores: scoresJson,
+          overallComment: this.overallComment || null,
+          status: this.evalStatus
+        })
+        .subscribe({
+          next: () => this.onSaved(),
+          error: (err) => this.fail(err)
+        });
     }
   }
 

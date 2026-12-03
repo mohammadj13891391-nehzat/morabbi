@@ -79,16 +79,14 @@ export class AuthService {
   }
 
   login(phone: string, password: string): Observable<LoginResponse> {
-    return this.http
-      .post<LoginResponse>(`${this.base}/api/auth/local`, { phone, password })
-      .pipe(
-        tap((res) => {
-          localStorage.setItem(TOKEN_KEY, res.token);
-          localStorage.setItem(USER_KEY, JSON.stringify(res.user));
-          this.user.set(res.user);
-          this.isAuthenticated.set(true);
-        })
-      );
+    return this.http.post<LoginResponse>(`${this.base}/api/auth/local`, { phone, password }).pipe(
+      tap((res) => {
+        localStorage.setItem(TOKEN_KEY, res.token);
+        localStorage.setItem(USER_KEY, JSON.stringify(res.user));
+        this.user.set(res.user);
+        this.isAuthenticated.set(true);
+      })
+    );
   }
 
   register(payload: RegisterPayload): Observable<{ message: string; user: AuthUserDto }> {
@@ -402,7 +400,11 @@ export class AuthService {
   }
 
   aiLessonPlan(subject: string, grade?: string | null, sessionCount?: number): Observable<AiLessonPlanResult> {
-    return this.http.post<AiLessonPlanResult>(`${this.base}/api/ai/lesson-plan`, { subject, grade: grade ?? null, sessionCount: sessionCount ?? 1 });
+    return this.http.post<AiLessonPlanResult>(`${this.base}/api/ai/lesson-plan`, {
+      subject,
+      grade: grade ?? null,
+      sessionCount: sessionCount ?? 1
+    });
   }
 
   // ===== Book =====
@@ -452,7 +454,14 @@ export class AuthService {
   }
 
   isStaff(): boolean {
-    return this.hasRole('admin', 'manager', 'branch_manager', 'evaluator', 'brothers_skills_supervisor', 'sisters_skills_supervisor');
+    return this.hasRole(
+      'admin',
+      'manager',
+      'branch_manager',
+      'evaluator',
+      'brothers_skills_supervisor',
+      'sisters_skills_supervisor'
+    );
   }
 
   canEvaluate(): boolean {

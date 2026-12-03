@@ -4,7 +4,12 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AuthService } from '../../core/services/api.service';
 import { Evaluation, EvaluationCriteria, LessonPlan } from '../../core/models/morabbi.models';
-import { formatDate as formatDateFn, parseJsonList, parseJsonRecord, statusLabel as statusLabelFn } from '../../core/utils/labels';
+import {
+  formatDate as formatDateFn,
+  parseJsonList,
+  parseJsonRecord,
+  statusLabel as statusLabelFn
+} from '../../core/utils/labels';
 
 @Component({
   selector: 'app-lesson-plan-detail',
@@ -14,7 +19,13 @@ import { formatDate as formatDateFn, parseJsonList, parseJsonRecord, statusLabel
       <h1 class="page-title">طرح درس: {{ plan()?.title ?? '...' }}</h1>
       <div class="toolbar">
         <span class="badge badge-{{ plan()?.status || 'draft' }}">{{ statusLabel(plan()?.status) }}</span>
-        <button *ngIf="canEdit()" class="btn btn-secondary btn-sm" (click)="router.navigate(['/lesson-plans', id(), 'edit'])">ویرایش</button>
+        <button
+          *ngIf="canEdit()"
+          class="btn btn-secondary btn-sm"
+          (click)="router.navigate(['/lesson-plans', id(), 'edit'])"
+        >
+          ویرایش
+        </button>
         <button *ngIf="canReturn()" class="btn btn-danger btn-sm" (click)="returnMode.set(!returnMode())">
           {{ returnMode() ? 'انصراف' : 'بازگردانی' }}
         </button>
@@ -35,53 +46,88 @@ import { formatDate as formatDateFn, parseJsonList, parseJsonRecord, statusLabel
 
     <div class="card" *ngIf="plan()">
       <dl class="kv">
-        <dt>موضوع</dt><dd>{{ plan()!.subject || '—' }}</dd>
-        <dt>پایه / سطح</dt><dd>{{ plan()!.grade || '—' }}</dd>
-        <dt>تعداد جلسات</dt><dd>{{ plan()!.sessionCount }}</dd>
-        <dt>مربی</dt><dd>{{ plan()!.instructor?.name ?? '—' }}</dd>
-        <dt>شعبه</dt><dd>{{ plan()!.branch?.name ?? '—' }}</dd>
-        <dt>هدف کلی</dt><dd>{{ plan()!.generalObjective || '—' }}</dd>
-        <dt>اهداف</dt><dd>{{ objectives().length ? objectives().join('، ') : '—' }}</dd>
-        <dt>اهداف رفتاری</dt><dd>{{ plan()!.behavioralObjectives || '—' }}</dd>
-        <dt>زیرمباحث</dt><dd>{{ plan()!.subHeadings || '—' }}</dd>
-        <dt>پیش‌نیازها</dt><dd>{{ plan()!.prerequisites || '—' }}</dd>
-        <dt>ارزیابی تشخیصی</dt><dd>{{ plan()!.diagnosticEvaluation || '—' }}</dd>
-        <dt>روش تدریس</dt><dd>{{ plan()!.teachingMethod || '—' }}</dd>
-        <dt>وسایل کمک‌آموزشی</dt><dd>{{ plan()!.teachingAids || '—' }}</dd>
-        <dt>روش ارزشیابی</dt><dd>{{ plan()!.evaluationMethod || '—' }}</dd>
-        <dt>ارجاعات قرآنی</dt><dd>{{ quranRefs().length ? quranRefs().join('، ') : '—' }}</dd>
-        <dt>ارجاعات حدیثی</dt><dd>{{ hadithRefs().length ? hadithRefs().join('، ') : '—' }}</dd>
-        <dt>منابع</dt><dd>{{ sources().length ? sources().join('، ') : '—' }}</dd>
-        <dt>نتیجه ارزیابی</dt><dd>{{ plan()!.evaluationResult || '—' }}</dd>
-        <dt>تاریخ ارزیابی</dt><dd>{{ formatDate(plan()!.evaluatedAt) }}</dd>
+        <dt>موضوع</dt>
+        <dd>{{ plan()!.subject || '—' }}</dd>
+        <dt>پایه / سطح</dt>
+        <dd>{{ plan()!.grade || '—' }}</dd>
+        <dt>تعداد جلسات</dt>
+        <dd>{{ plan()!.sessionCount }}</dd>
+        <dt>مربی</dt>
+        <dd>{{ plan()!.instructor?.name ?? '—' }}</dd>
+        <dt>شعبه</dt>
+        <dd>{{ plan()!.branch?.name ?? '—' }}</dd>
+        <dt>هدف کلی</dt>
+        <dd>{{ plan()!.generalObjective || '—' }}</dd>
+        <dt>اهداف</dt>
+        <dd>{{ objectives().length ? objectives().join('، ') : '—' }}</dd>
+        <dt>اهداف رفتاری</dt>
+        <dd>{{ plan()!.behavioralObjectives || '—' }}</dd>
+        <dt>زیرمباحث</dt>
+        <dd>{{ plan()!.subHeadings || '—' }}</dd>
+        <dt>پیش‌نیازها</dt>
+        <dd>{{ plan()!.prerequisites || '—' }}</dd>
+        <dt>ارزیابی تشخیصی</dt>
+        <dd>{{ plan()!.diagnosticEvaluation || '—' }}</dd>
+        <dt>روش تدریس</dt>
+        <dd>{{ plan()!.teachingMethod || '—' }}</dd>
+        <dt>وسایل کمک‌آموزشی</dt>
+        <dd>{{ plan()!.teachingAids || '—' }}</dd>
+        <dt>روش ارزشیابی</dt>
+        <dd>{{ plan()!.evaluationMethod || '—' }}</dd>
+        <dt>ارجاعات قرآنی</dt>
+        <dd>{{ quranRefs().length ? quranRefs().join('، ') : '—' }}</dd>
+        <dt>ارجاعات حدیثی</dt>
+        <dd>{{ hadithRefs().length ? hadithRefs().join('، ') : '—' }}</dd>
+        <dt>منابع</dt>
+        <dd>{{ sources().length ? sources().join('، ') : '—' }}</dd>
+        <dt>نتیجه ارزیابی</dt>
+        <dd>{{ plan()!.evaluationResult || '—' }}</dd>
+        <dt>تاریخ ارزیابی</dt>
+        <dd>{{ formatDate(plan()!.evaluatedAt) }}</dd>
       </dl>
     </div>
 
     <div class="card" style="margin-top: 16px" *ngIf="plan()">
       <div class="section-title">حوزه‌های اجرایی</div>
       <dl class="kv">
-        <dt>مرحله آمادگی</dt><dd>{{ plan()!.preparationPhase || '—' }}</dd>
-        <dt>مرحله مقدمه‌سازی</dt><dd>{{ plan()!.introductionPhase || '—' }}</dd>
-        <dt>مرحله ارائه</dt><dd>{{ plan()!.presentationPhase || '—' }}</dd>
-        <dt>مرحله جمع‌بندی</dt><dd>{{ plan()!.summaryPhase || '—' }}</dd>
-        <dt>مرحله ارزشیابی</dt><dd>{{ plan()!.evaluationPhase || '—' }}</dd>
-        <dt>فعالیت‌های تکمیلی</dt><dd>{{ plan()!.supplementaryActivities || '—' }}</dd>
-        <dt>سؤالات ارزشیابی</dt><dd>{{ plan()!.evaluationQuestions || '—' }}</dd>
-        <dt>طرح محتوا</dt><dd>{{ plan()!.contentOutline || '—' }}</dd>
+        <dt>مرحله آمادگی</dt>
+        <dd>{{ plan()!.preparationPhase || '—' }}</dd>
+        <dt>مرحله مقدمه‌سازی</dt>
+        <dd>{{ plan()!.introductionPhase || '—' }}</dd>
+        <dt>مرحله ارائه</dt>
+        <dd>{{ plan()!.presentationPhase || '—' }}</dd>
+        <dt>مرحله جمع‌بندی</dt>
+        <dd>{{ plan()!.summaryPhase || '—' }}</dd>
+        <dt>مرحله ارزشیابی</dt>
+        <dd>{{ plan()!.evaluationPhase || '—' }}</dd>
+        <dt>فعالیت‌های تکمیلی</dt>
+        <dd>{{ plan()!.supplementaryActivities || '—' }}</dd>
+        <dt>سؤالات ارزشیابی</dt>
+        <dd>{{ plan()!.evaluationQuestions || '—' }}</dd>
+        <dt>طرح محتوا</dt>
+        <dd>{{ plan()!.contentOutline || '—' }}</dd>
       </dl>
     </div>
 
     <div class="card" style="margin-top: 16px" *ngIf="plan()">
       <div class="section-title">مراحل اجرا</div>
       <dl class="kv">
-        <dt>ارائه</dt><dd>{{ plan()!.stagePresentation || '—' }}</dd>
-        <dt>تفکر</dt><dd>{{ plan()!.stageThinking || '—' }}</dd>
-        <dt>بحث و گفت‌وگو</dt><dd>{{ plan()!.stageDiscussion || '—' }}</dd>
-        <dt>گزارش‌گیری</dt><dd>{{ plan()!.stageReporting || '—' }}</dd>
-        <dt>گروهی — استقامت</dt><dd>{{ plan()!.groupEndurance || '—' }}</dd>
-        <dt>گروهی — نیم‌سریع</dt><dd>{{ plan()!.groupSemiSpeed || '—' }}</dd>
-        <dt>گروهی — سریع</dt><dd>{{ plan()!.groupSpeed || '—' }}</dd>
-        <dt>ارزیابی خود</dt><dd>{{ plan()!.evaluationSelf || '—' }}</dd>
+        <dt>ارائه</dt>
+        <dd>{{ plan()!.stagePresentation || '—' }}</dd>
+        <dt>تفکر</dt>
+        <dd>{{ plan()!.stageThinking || '—' }}</dd>
+        <dt>بحث و گفت‌وگو</dt>
+        <dd>{{ plan()!.stageDiscussion || '—' }}</dd>
+        <dt>گزارش‌گیری</dt>
+        <dd>{{ plan()!.stageReporting || '—' }}</dd>
+        <dt>گروهی — استقامت</dt>
+        <dd>{{ plan()!.groupEndurance || '—' }}</dd>
+        <dt>گروهی — نیم‌سریع</dt>
+        <dd>{{ plan()!.groupSemiSpeed || '—' }}</dd>
+        <dt>گروهی — سریع</dt>
+        <dd>{{ plan()!.groupSpeed || '—' }}</dd>
+        <dt>ارزیابی خود</dt>
+        <dd>{{ plan()!.evaluationSelf || '—' }}</dd>
       </dl>
     </div>
 
@@ -89,7 +135,9 @@ import { formatDate as formatDateFn, parseJsonList, parseJsonRecord, statusLabel
       <h3 class="card-title">{{ editingEvalId() ? 'ویرایش ارزیابی' : 'ارزیابی جدید' }}</h3>
       <div *ngIf="criteria().length === 0" class="empty">معیار ارزیابی تعریف نشده است.</div>
       <div *ngFor="let c of criteria()" class="field" style="display: flex; align-items: center; gap: 10px">
-        <label style="flex: 1; margin: 0">{{ c.title }} <small>({{ c.weight }})</small></label>
+        <label style="flex: 1; margin: 0"
+          >{{ c.title }} <small>({{ c.weight }})</small></label
+        >
         <input
           style="width: 90px"
           type="number"
@@ -115,7 +163,9 @@ import { formatDate as formatDateFn, parseJsonList, parseJsonRecord, statusLabel
         <button class="btn btn-sm" [disabled]="busy()" (click)="saveEvaluation()">
           {{ editingEvalId() ? 'ذخیره ارزیابی' : 'ثبت ارزیابی' }}
         </button>
-        <button *ngIf="editingEvalId()" class="btn btn-secondary btn-sm" (click)="resetEvalForm()">آغاز ارزیابی جدید</button>
+        <button *ngIf="editingEvalId()" class="btn btn-secondary btn-sm" (click)="resetEvalForm()">
+          آغاز ارزیابی جدید
+        </button>
       </div>
     </div>
 
@@ -135,7 +185,9 @@ import { formatDate as formatDateFn, parseJsonList, parseJsonRecord, statusLabel
           <tr *ngFor="let e of evaluations()">
             <td>{{ e.evaluator?.name ?? '—' }}</td>
             <td>{{ formatDate(e.updatedAt) }}</td>
-            <td><span class="badge">{{ e.status }}</span></td>
+            <td>
+              <span class="badge">{{ e.status }}</span>
+            </td>
             <td>{{ e.overallComment || '—' }}</td>
             <td>
               <button *ngIf="canEvaluate()" class="btn btn-secondary btn-sm" (click)="editEvaluation(e)">ویرایش</button>
@@ -244,25 +296,29 @@ export class LessonPlanDetailComponent implements OnInit {
     this.busy.set(true);
     this.error.set(null);
     if (this.editingEvalId()) {
-      this.auth.updateEvaluation(this.editingEvalId()!, {
-        scores: scoresJson,
-        overallComment: this.overallComment || null,
-        status: this.evalStatus as 'DRAFT' | 'FINAL' | 'REVISED'
-      }).subscribe({
-        next: () => this.onSaved(),
-        error: (err) => this.fail(err)
-      });
+      this.auth
+        .updateEvaluation(this.editingEvalId()!, {
+          scores: scoresJson,
+          overallComment: this.overallComment || null,
+          status: this.evalStatus as 'DRAFT' | 'FINAL' | 'REVISED'
+        })
+        .subscribe({
+          next: () => this.onSaved(),
+          error: (err) => this.fail(err)
+        });
     } else {
-      this.auth.createEvaluation({
-        targetType: 'lesson_plan',
-        targetId: id,
-        scores: scoresJson,
-        overallComment: this.overallComment || null,
-        status: this.evalStatus
-      }).subscribe({
-        next: () => this.onSaved(),
-        error: (err) => this.fail(err)
-      });
+      this.auth
+        .createEvaluation({
+          targetType: 'lesson_plan',
+          targetId: id,
+          scores: scoresJson,
+          overallComment: this.overallComment || null,
+          status: this.evalStatus
+        })
+        .subscribe({
+          next: () => this.onSaved(),
+          error: (err) => this.fail(err)
+        });
     }
   }
 

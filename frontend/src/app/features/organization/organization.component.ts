@@ -2,7 +2,13 @@ import { CommonModule } from '@angular/common';
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AuthService } from '../../core/services/api.service';
-import { AuthUserDto, Branch, CreateBranchPayload, CreateMaktabPayload, Maktab } from '../../core/models/morabbi.models';
+import {
+  AuthUserDto,
+  Branch,
+  CreateBranchPayload,
+  CreateMaktabPayload,
+  Maktab
+} from '../../core/models/morabbi.models';
 import { roleLabel as roleLabelFn } from '../../core/utils/labels';
 
 interface MaktabForm {
@@ -74,7 +80,11 @@ interface BranchForm {
             <tr *ngFor="let m of maktabs()">
               <td>{{ m.name }}</td>
               <td>{{ m.code }}</td>
-              <td><span class="badge" [class]="m.active ? 'badge-approved' : 'badge-returned'">{{ m.active ? 'فعال' : 'غیرفعال' }}</span></td>
+              <td>
+                <span class="badge" [class]="m.active ? 'badge-approved' : 'badge-returned'">{{
+                  m.active ? 'فعال' : 'غیرفعال'
+                }}</span>
+              </td>
               <td>
                 <button class="btn btn-secondary btn-sm" (click)="startMaktab(m)">ویرایش</button>
                 <button class="btn btn-danger btn-sm" (click)="deleteMaktab(m.id)">حذف</button>
@@ -176,11 +186,7 @@ interface BranchForm {
             <td dir="ltr">{{ u.phone }}</td>
             <td>{{ roleLabel(u.role) }}</td>
             <td>
-              <select
-                style="width: 160px"
-                [ngModel]="u.trainingLoop ?? ''"
-                (ngModelChange)="setLoop(u, $event)"
-              >
+              <select style="width: 160px" [ngModel]="u.trainingLoop ?? ''" (ngModelChange)="setLoop(u, $event)">
                 <option value="">— بدون حلقه —</option>
                 <option value="مبانی">مبانی</option>
                 <option value="تأسیس">تأسیس</option>

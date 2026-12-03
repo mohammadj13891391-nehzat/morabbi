@@ -32,7 +32,10 @@ import { MorabbiSession } from '../../core/models/morabbi.models';
         </thead>
         <tbody>
           <tr *ngFor="let s of sessions()">
-            <td><strong>{{ s.title }}</strong><div class="note" *ngIf="s.agenda">{{ s.agenda | slice:0:80 }}</div></td>
+            <td>
+              <strong>{{ s.title }}</strong>
+              <div class="note" *ngIf="s.agenda">{{ s.agenda | slice: 0 : 80 }}</div>
+            </td>
             <td>{{ s.date || '—' }}</td>
             <td>{{ s.place || '—' }}</td>
             <td>{{ s.instructor?.name ?? '—' }}</td>

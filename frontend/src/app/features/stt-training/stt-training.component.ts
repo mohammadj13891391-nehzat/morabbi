@@ -25,7 +25,11 @@ interface TrainingSample {
 
     <div class="card">
       <h3 class="card-title">ط«ط¨طھ ظ†ظ…ظˆظ†ظ‡ طµظˆطھغŒ</h3>
-      <p class="hint">طµط¯ط§ ط±ط§ ط¶ط¨ط· ع©ظ†غŒط¯ غŒط§ ظپط§غŒظ„ طµظˆطھغŒ ط§ظ†طھط®ط§ط¨ ع©ظ†غŒط¯. ط³غŒط³طھظ… ط¨ظ‡â€Œطµظˆط±طھ ط®ظˆط¯ع©ط§ط± ظ…طھظ† ط±ط§ طھط±ظ†ط³ع©ط±ط§غŒط¨ ظ…غŒâ€Œع©ظ†ط¯ ظˆ ط´ظ…ط§ ظ…غŒâ€Œطھظˆط§ظ†غŒط¯ ط¢ظ† ط±ط§ ظˆغŒط±ط§غŒط´ ع©ظ†غŒط¯.</p>
+      <p class="hint">
+        طµط¯ط§ ط±ط§ ط¶ط¨ط· ع©ظ†غŒط¯ غŒط§ ظپط§غŒظ„ طµظˆطھغŒ ط§ظ†طھط®ط§ط¨ ع©ظ†غŒط¯. ط³غŒط³طھظ… ط¨ظ‡â€Œطµظˆط±طھ
+        ط®ظˆط¯ع©ط§ط± ظ…طھظ† ط±ط§ طھط±ظ†ط³ع©ط±ط§غŒط¨ ظ…غŒâ€Œع©ظ†ط¯ ظˆ ط´ظ…ط§ ظ…غŒâ€Œطھظˆط§ظ†غŒط¯ ط¢ظ† ط±ط§ ظˆغŒط±ط§غŒط´
+        ع©ظ†غŒط¯.
+      </p>
 
       <div class="toolbar-row">
         <button class="btn btn-record" [class.recording]="recording()" [disabled]="busy()" (click)="toggleRecording()">
@@ -38,13 +42,19 @@ interface TrainingSample {
       </div>
 
       <div class="transcribe-hint" *ngIf="transcribing()">
-        <span class="spinner"></span> ط¯ط± ط­ط§ظ„ طھط±ظ†ط³ع©ط±ط§غŒط¨... (ظ…ظ…ع©ظ† ط§ط³طھ طھط§ غ± ط¯ظ‚غŒظ‚ظ‡ ط·ظˆظ„ ط¨ع©ط´ط¯)
+        <span class="spinner"></span> ط¯ط± ط­ط§ظ„ طھط±ظ†ط³ع©ط±ط§غŒط¨... (ظ…ظ…ع©ظ† ط§ط³طھ طھط§ غ± ط¯ظ‚غŒظ‚ظ‡ ط·ظˆظ„
+        ط¨ع©ط´ط¯)
       </div>
 
       <label class="field-label" for="stt-text">ظ…طھظ† طھطµط­غŒط­â€Œط´ط¯ظ‡:</label>
-      <textarea id="stt-text" class="field-textarea" [(ngModel)]="text" rows="6"
+      <textarea
+        id="stt-text"
+        class="field-textarea"
+        [(ngModel)]="text"
+        rows="6"
         placeholder="ظ¾ط³ ط§ط² ط§ظ†طھط®ط§ط¨ غŒط§ ط¶ط¨ط· طµط¯ط§طŒ ط¨ظ‡â€Œطµظˆط±طھ ط®ظˆط¯ع©ط§ط± ظ¾ط± ظ…غŒâ€Œط´ظˆط¯ â€” ظ„ط·ظپط§ظ‹ ظˆغŒط±ط§غŒط´ ظˆ طھطµط­غŒط­ ع©ظ†غŒط¯"
-        [disabled]="busy()"></textarea>
+        [disabled]="busy()"
+      ></textarea>
 
       <button class="btn btn-primary" [disabled]="busy() || !audioFile()" (click)="save()">
         ط«ط¨طھ ظ†ظ…ظˆظ†ظ‡ ط¢ظ…ظˆط²ط´
@@ -111,7 +121,9 @@ interface TrainingSample {
       animation: spin 0.8s linear infinite;
     }
     @keyframes spin {
-      to { transform: rotate(360deg); }
+      to {
+        transform: rotate(360deg);
+      }
     }
     .field-label {
       display: block;
@@ -162,8 +174,9 @@ export class SttTrainingComponent implements OnInit {
   }
 
   private loadSamples(): void {
-    this.http.get(`${this.base}/api/training/samples`, { params: { limit: '10' } })
-      
+    this.http
+      .get(`${this.base}/api/training/samples`, { params: { limit: '10' } })
+
       .subscribe({
         next: (data) => this.samples.set((data as TrainingSample[]) ?? []),
         error: () => {}
@@ -177,27 +190,30 @@ export class SttTrainingComponent implements OnInit {
       return;
     }
 
-    navigator.mediaDevices.getUserMedia({ audio: true }).then((stream) => {
-      const recorder = new MediaRecorder(stream);
-      this.audioChunks = [];
-      recorder.ondataavailable = (e) => {
-        if (e.data.size > 0) this.audioChunks.push(e.data);
-      };
-      recorder.onstop = () => {
-        stream.getTracks().forEach((t) => t.stop());
-        const blob = new Blob(this.audioChunks, { type: 'audio/webm' });
-        if (blob.size > 0) {
-          const file = new File([blob], `recording-${Date.now()}.webm`, { type: 'audio/webm' });
-          this.audioFile.set(file);
-          this.transcribe(file);
-        }
-      };
-      this.mediaRecorder = recorder;
-      recorder.start();
-      this.recording.set(true);
-    }).catch(() => {
-      this.error.set('ط¯ط³طھط±ط³غŒ ط¨ظ‡ ظ…غŒع©ط±ظˆظپظˆظ† ظ…ظ…ع©ظ† ظ†ط´ط¯.');
-    });
+    navigator.mediaDevices
+      .getUserMedia({ audio: true })
+      .then((stream) => {
+        const recorder = new MediaRecorder(stream);
+        this.audioChunks = [];
+        recorder.ondataavailable = (e) => {
+          if (e.data.size > 0) this.audioChunks.push(e.data);
+        };
+        recorder.onstop = () => {
+          stream.getTracks().forEach((t) => t.stop());
+          const blob = new Blob(this.audioChunks, { type: 'audio/webm' });
+          if (blob.size > 0) {
+            const file = new File([blob], `recording-${Date.now()}.webm`, { type: 'audio/webm' });
+            this.audioFile.set(file);
+            this.transcribe(file);
+          }
+        };
+        this.mediaRecorder = recorder;
+        recorder.start();
+        this.recording.set(true);
+      })
+      .catch(() => {
+        this.error.set('ط¯ط³طھط±ط³غŒ ط¨ظ‡ ظ…غŒع©ط±ظˆظپظˆظ† ظ…ظ…ع©ظ† ظ†ط´ط¯.');
+      });
   }
 
   onFilePicked(event: Event): void {
@@ -216,8 +232,9 @@ export class SttTrainingComponent implements OnInit {
     form.append('file', file);
     form.append('language', 'fa');
 
-    this.http.post(`${this.base}/api/training/local-transcribe`, form)
-      
+    this.http
+      .post(`${this.base}/api/training/local-transcribe`, form)
+
       .subscribe({
         next: (res) => {
           const r = res as { text: string };
@@ -241,8 +258,9 @@ export class SttTrainingComponent implements OnInit {
     form.append('file', file);
     form.append('text', this.text);
 
-    this.http.post(`${this.base}/api/training/samples`, form)
-      
+    this.http
+      .post(`${this.base}/api/training/samples`, form)
+
       .subscribe({
         next: () => {
           this.busy.set(false);

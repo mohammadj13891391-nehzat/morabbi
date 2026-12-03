@@ -17,13 +17,20 @@ import { roleLabel as roleLabelFn } from '../../core/utils/labels';
       <div class="card" *ngIf="auth.user()">
         <h3 class="card-title">مشخصات حساب</h3>
         <dl class="kv">
-          <dt>نام</dt><dd>{{ auth.user()!.name }}</dd>
-          <dt>تلفن</dt><dd dir="ltr">{{ auth.user()!.phone }}</dd>
-          <dt>کد ملی</dt><dd dir="ltr">{{ auth.user()!.nationalId || '—' }}</dd>
-          <dt>نقش</dt><dd>{{ roleLabel(auth.user()!.role) }}</dd>
-          <dt>وضعیت تأیید</dt><dd>{{ auth.user()!.approvalStatus }}</dd>
-          <dt>امتیاز کل</dt><dd>{{ auth.user()!.totalPoints }}</dd>
-          <dt>تشویق‌ها</dt><dd>{{ auth.user()!.recognitionsCount }}</dd>
+          <dt>نام</dt>
+          <dd>{{ auth.user()!.name }}</dd>
+          <dt>تلفن</dt>
+          <dd dir="ltr">{{ auth.user()!.phone }}</dd>
+          <dt>کد ملی</dt>
+          <dd dir="ltr">{{ auth.user()!.nationalId || '—' }}</dd>
+          <dt>نقش</dt>
+          <dd>{{ roleLabel(auth.user()!.role) }}</dd>
+          <dt>وضعیت تأیید</dt>
+          <dd>{{ auth.user()!.approvalStatus }}</dd>
+          <dt>امتیاز کل</dt>
+          <dd>{{ auth.user()!.totalPoints }}</dd>
+          <dt>تشویق‌ها</dt>
+          <dd>{{ auth.user()!.recognitionsCount }}</dd>
         </dl>
       </div>
 

@@ -6,7 +6,15 @@ import { AuthService } from '../../core/services/api.service';
 import { MorabbiHadith } from '../../core/models/morabbi.models';
 
 const hadith = (id: number, source: string, textAr: string): MorabbiHadith =>
-  ({ id, source, narrator: null, textAr, textFa: null, topic: null, createdAt: '2026-01-01T00:00:00Z' } as MorabbiHadith);
+  ({
+    id,
+    source,
+    narrator: null,
+    textAr,
+    textFa: null,
+    topic: null,
+    createdAt: '2026-01-01T00:00:00Z'
+  }) as MorabbiHadith;
 
 describe('HadithsComponent', () => {
   let fixture: ComponentFixture<HadithsComponent>;
@@ -15,10 +23,7 @@ describe('HadithsComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [
-        RouterModule.forRoot([]),
-        HadithsComponent
-      ],
+      imports: [RouterModule.forRoot([]), HadithsComponent],
       providers: [
         {
           provide: AuthService,
@@ -35,7 +40,9 @@ describe('HadithsComponent', () => {
 
     fixture = TestBed.createComponent(HadithsComponent);
     component = fixture.componentInstance;
-    authSpy = TestBed.inject(AuthService) as jest.Mocked<Pick<AuthService, 'getHadiths' | 'searchHadiths' | 'getHadith'>>;
+    authSpy = TestBed.inject(AuthService) as jest.Mocked<
+      Pick<AuthService, 'getHadiths' | 'searchHadiths' | 'getHadith'>
+    >;
   });
 
   it('should create', () => {
@@ -49,11 +56,9 @@ describe('HadithsComponent', () => {
   });
 
   it('should filter displayed by source', () => {
-    authSpy.getHadiths.mockReturnValue(of([
-      hadith(1, 'الکافی', 'a'),
-      hadith(2, 'نهج‌البلاغه', 'b'),
-      hadith(3, 'الکافی', 'c')
-    ]) as never);
+    authSpy.getHadiths.mockReturnValue(
+      of([hadith(1, 'الکافی', 'a'), hadith(2, 'نهج‌البلاغه', 'b'), hadith(3, 'الکافی', 'c')]) as never
+    );
     component.ngOnInit();
     component.sourceFilter = 'الکافی';
     expect(component.displayed().length).toBe(2);
@@ -61,11 +66,9 @@ describe('HadithsComponent', () => {
   });
 
   it('should show unique sorted sources', () => {
-    authSpy.getHadiths.mockReturnValue(of([
-      hadith(1, 'الکافی', 'a'),
-      hadith(2, 'نهج‌البلاغه', 'b'),
-      hadith(3, 'الکافی', 'c')
-    ]) as never);
+    authSpy.getHadiths.mockReturnValue(
+      of([hadith(1, 'الکافی', 'a'), hadith(2, 'نهج‌البلاغه', 'b'), hadith(3, 'الکافی', 'c')]) as never
+    );
     component.ngOnInit();
     expect(component.sources()).toEqual(['الکافی', 'نهج‌البلاغه']);
   });
