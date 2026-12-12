@@ -38,6 +38,7 @@
           },
           "configurations": {
             "production": {
+              "baseHref": "/morabi/",
               "fileReplacements": [
                 {
                   "replace": "src/environments/environment.ts",

@@ -143,7 +143,13 @@ public class SampleDataSeeder
 
         if (!await _db.QuranVerses.AnyAsync())
         {
-            _db.QuranVerses.AddRange(
+            if (await SeedQuranFromResourceAsync())
+            {
+                _logger.LogInformation("📕 {Count} آیهٔ قرآن از ریسورس تعبیه‌شده seed شد", await _db.QuranVerses.CountAsync());
+            }
+            else
+            {
+                _db.QuranVerses.AddRange(
                 new QuranVerse { Surah = "بقره", VerseNo = 153, TextAr = "يَا أَيُّهَا الَّذِينَ آمَنُوا اسْتَعِينُوا بِالصَّبْرِ وَالصَّلَاةِ ۚ إِنَّ اللَّهَ مَعَ الصَّابِرِينَ", Topic = "صبر و استقامت" },
                 new QuranVerse { Surah = "عصر", VerseNo = 1, TextAr = "وَالْعَصْرِ ۝ إِنَّ الْإِنسَانَ لَفِي خُسْرٍ", Topic = "زمان و سرمایه" },
                 new QuranVerse { Surah = "فاتحه", VerseNo = 5, TextAr = "إِيَّاكَ نَعْبُدُ وَإِيَّاكَ نَسْتَعِينُ", Topic = "عبادت و استعانت" },
@@ -174,7 +180,8 @@ public class SampleDataSeeder
                 new QuranVerse { Surah = "تغابن", VerseNo = 15, TextAr = "إِنَّمَا أَمْوَالُكُمْ وَأَوْلَادُكُمْ فِتْنَةٌ ۚ وَاللَّهُ عِندَهُ أَجْرٌ عَظِيمٌ", Topic = "آزمایش مال و فرزند" },
                 new QuranVerse { Surah = "بقره", VerseNo = 286, TextAr = "لَا يُكَلِّفُ اللَّهُ نَفْسًا إِلَّا وُسْعَهَا", Topic = "تکلیف به اندازه توان" },
                 new QuranVerse { Surah = "رعد", VerseNo = 28, TextAr = "الَّذِينَ آمَنُوا وَتَطْمَئِنُّ قُلُوبُهُم بِذِكْرِ اللَّهِ", Topic = "آرامش با ذکر خدا" });
-            await _db.SaveChangesAsync();
+                await _db.SaveChangesAsync();
+            }
         }
 
         if (!await _db.Hadiths.AnyAsync())
@@ -204,6 +211,28 @@ public class SampleDataSeeder
         }
 
         _logger.LogInformation("📚 کاتالوگ‌های مرجعی (روش‌ها، آیات، احادیث) seed شد");
+    }
+
+    private async Task<bool> SeedQuranFromResourceAsync()
+    {
+        var asm = typeof(SampleDataSeeder).Assembly;
+        var resourceName = "EducationalPlatform.Morabbi.Infrastructure.Resources.quran-verses.json";
+        using var stream = asm.GetManifestResourceStream(resourceName);
+        if (stream == null)
+        {
+            _logger.LogWarning("ریسورس قرآن ({ResourceName}) یافت نشد؛ آیات نمونه جایگزین می‌شوند", resourceName);
+            return false;
+        }
+
+        using var reader = new StreamReader(stream);
+        var json = await reader.ReadToEndAsync();
+        var verses = System.Text.Json.JsonSerializer.Deserialize<List<QuranVerse>>(json,
+            new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+        if (verses == null || verses.Count == 0) return false;
+
+        _db.QuranVerses.AddRange(verses);
+        await _db.SaveChangesAsync();
+        return true;
     }
 
     private async Task SeedHadithChunksAsync()

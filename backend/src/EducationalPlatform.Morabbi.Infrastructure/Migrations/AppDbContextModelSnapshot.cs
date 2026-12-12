@@ -17,6 +17,7 @@ namespace EducationalPlatform.Morabbi.Infrastructure.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
+                .HasDefaultSchema("morabbi")
                 .HasAnnotation("ProductVersion", "10.0.10")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
@@ -49,7 +50,7 @@ namespace EducationalPlatform.Morabbi.Infrastructure.Migrations
                     b.HasIndex("PersonId", "Date")
                         .IsUnique();
 
-                    b.ToTable("Morabbi_attendance");
+                    b.ToTable("Morabbi_attendance", "morabbi");
                 });
 
             modelBuilder.Entity("EducationalPlatform.Morabbi.Domain.Entities.Book", b =>
@@ -92,7 +93,7 @@ namespace EducationalPlatform.Morabbi.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("Morabbi_books");
+                    b.ToTable("Morabbi_books", "morabbi");
                 });
 
             modelBuilder.Entity("EducationalPlatform.Morabbi.Domain.Entities.Branch", b =>
@@ -136,7 +137,7 @@ namespace EducationalPlatform.Morabbi.Infrastructure.Migrations
 
                     b.HasIndex("MaktabId");
 
-                    b.ToTable("Morabbi_branches");
+                    b.ToTable("Morabbi_branches", "morabbi");
                 });
 
             modelBuilder.Entity("EducationalPlatform.Morabbi.Domain.Entities.Comment", b =>
@@ -178,7 +179,7 @@ namespace EducationalPlatform.Morabbi.Infrastructure.Migrations
 
                     b.HasIndex("TargetType", "TargetId");
 
-                    b.ToTable("Morabbi_comments");
+                    b.ToTable("Morabbi_comments", "morabbi");
                 });
 
             modelBuilder.Entity("EducationalPlatform.Morabbi.Domain.Entities.DailyReport", b =>
@@ -313,7 +314,7 @@ namespace EducationalPlatform.Morabbi.Infrastructure.Migrations
 
                     b.HasIndex("InstructorId");
 
-                    b.ToTable("Morabbi_daily_reports");
+                    b.ToTable("Morabbi_daily_reports", "morabbi");
                 });
 
             modelBuilder.Entity("EducationalPlatform.Morabbi.Domain.Entities.DailyTracker", b =>
@@ -379,7 +380,7 @@ namespace EducationalPlatform.Morabbi.Infrastructure.Migrations
                     b.HasIndex("InstructorId", "Date")
                         .IsUnique();
 
-                    b.ToTable("Morabbi_daily_trackers");
+                    b.ToTable("Morabbi_daily_trackers", "morabbi");
                 });
 
             modelBuilder.Entity("EducationalPlatform.Morabbi.Domain.Entities.Evaluation", b =>
@@ -423,7 +424,7 @@ namespace EducationalPlatform.Morabbi.Infrastructure.Migrations
 
                     b.HasIndex("TargetType", "TargetId");
 
-                    b.ToTable("Morabbi_evaluations");
+                    b.ToTable("Morabbi_evaluations", "morabbi");
                 });
 
             modelBuilder.Entity("EducationalPlatform.Morabbi.Domain.Entities.EvaluationCriteria", b =>
@@ -469,7 +470,7 @@ namespace EducationalPlatform.Morabbi.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("Morabbi_evaluation_criteria");
+                    b.ToTable("Morabbi_evaluation_criteria", "morabbi");
                 });
 
             modelBuilder.Entity("EducationalPlatform.Morabbi.Domain.Entities.Hadith", b =>
@@ -505,7 +506,7 @@ namespace EducationalPlatform.Morabbi.Infrastructure.Migrations
 
                     b.HasIndex("Source");
 
-                    b.ToTable("Morabbi_hadiths");
+                    b.ToTable("Morabbi_hadiths", "morabbi");
                 });
 
             modelBuilder.Entity("EducationalPlatform.Morabbi.Domain.Entities.HadithChunk", b =>
@@ -534,7 +535,7 @@ namespace EducationalPlatform.Morabbi.Infrastructure.Migrations
                     b.HasIndex("HadithId", "ChunkIndex")
                         .IsUnique();
 
-                    b.ToTable("Morabbi_hadith_chunks");
+                    b.ToTable("Morabbi_hadith_chunks", "morabbi");
                 });
 
             modelBuilder.Entity("EducationalPlatform.Morabbi.Domain.Entities.LessonPlan", b =>
@@ -690,7 +691,7 @@ namespace EducationalPlatform.Morabbi.Infrastructure.Migrations
 
                     b.HasIndex("InstructorId");
 
-                    b.ToTable("Morabbi_lesson_plans");
+                    b.ToTable("Morabbi_lesson_plans", "morabbi");
                 });
 
             modelBuilder.Entity("EducationalPlatform.Morabbi.Domain.Entities.Maktab", b =>
@@ -729,7 +730,7 @@ namespace EducationalPlatform.Morabbi.Infrastructure.Migrations
                     b.HasIndex("Name")
                         .IsUnique();
 
-                    b.ToTable("Morabbi_maktabs");
+                    b.ToTable("Morabbi_maktabs", "morabbi");
                 });
 
             modelBuilder.Entity("EducationalPlatform.Morabbi.Domain.Entities.Methodology", b =>
@@ -758,7 +759,7 @@ namespace EducationalPlatform.Morabbi.Infrastructure.Migrations
                     b.HasIndex("Name")
                         .IsUnique();
 
-                    b.ToTable("Morabbi_methodologies");
+                    b.ToTable("Morabbi_methodologies", "morabbi");
                 });
 
             modelBuilder.Entity("EducationalPlatform.Morabbi.Domain.Entities.MorabbiUser", b =>
@@ -840,7 +841,7 @@ namespace EducationalPlatform.Morabbi.Infrastructure.Migrations
                     b.HasIndex("Phone")
                         .IsUnique();
 
-                    b.ToTable("Morabbi_users");
+                    b.ToTable("Morabbi_users", "morabbi");
                 });
 
             modelBuilder.Entity("EducationalPlatform.Morabbi.Domain.Entities.Notification", b =>
@@ -878,7 +879,7 @@ namespace EducationalPlatform.Morabbi.Infrastructure.Migrations
 
                     b.HasIndex("UserId");
 
-                    b.ToTable("Morabbi_notifications");
+                    b.ToTable("Morabbi_notifications", "morabbi");
                 });
 
             modelBuilder.Entity("EducationalPlatform.Morabbi.Domain.Entities.Person", b =>
@@ -922,7 +923,7 @@ namespace EducationalPlatform.Morabbi.Infrastructure.Migrations
 
                     b.HasIndex("Name");
 
-                    b.ToTable("Morabbi_people");
+                    b.ToTable("Morabbi_people", "morabbi");
                 });
 
             modelBuilder.Entity("EducationalPlatform.Morabbi.Domain.Entities.PointTransaction", b =>
@@ -967,7 +968,7 @@ namespace EducationalPlatform.Morabbi.Infrastructure.Migrations
 
                     b.HasIndex("UserId");
 
-                    b.ToTable("Morabbi_point_transactions");
+                    b.ToTable("Morabbi_point_transactions", "morabbi");
                 });
 
             modelBuilder.Entity("EducationalPlatform.Morabbi.Domain.Entities.PushSubscription", b =>
@@ -1009,7 +1010,7 @@ namespace EducationalPlatform.Morabbi.Infrastructure.Migrations
 
                     b.HasIndex("UserId");
 
-                    b.ToTable("Morabbi_push_subscriptions");
+                    b.ToTable("Morabbi_push_subscriptions", "morabbi");
                 });
 
             modelBuilder.Entity("EducationalPlatform.Morabbi.Domain.Entities.QuranVerse", b =>
@@ -1044,7 +1045,7 @@ namespace EducationalPlatform.Morabbi.Infrastructure.Migrations
 
                     b.HasIndex("Surah");
 
-                    b.ToTable("Morabbi_quran_verses");
+                    b.ToTable("Morabbi_quran_verses", "morabbi");
                 });
 
             modelBuilder.Entity("EducationalPlatform.Morabbi.Domain.Entities.Recognition", b =>
@@ -1090,7 +1091,7 @@ namespace EducationalPlatform.Morabbi.Infrastructure.Migrations
 
                     b.HasIndex("UserId");
 
-                    b.ToTable("Morabbi_recognitions");
+                    b.ToTable("Morabbi_recognitions", "morabbi");
                 });
 
             modelBuilder.Entity("EducationalPlatform.Morabbi.Domain.Entities.Session", b =>
@@ -1140,7 +1141,7 @@ namespace EducationalPlatform.Morabbi.Infrastructure.Migrations
 
                     b.HasIndex("InstructorId");
 
-                    b.ToTable("Morabbi_sessions");
+                    b.ToTable("Morabbi_sessions", "morabbi");
                 });
 
             modelBuilder.Entity("EducationalPlatform.Morabbi.Domain.Entities.TaskItem", b =>
@@ -1175,7 +1176,7 @@ namespace EducationalPlatform.Morabbi.Infrastructure.Migrations
 
                     b.HasIndex("InstructorId");
 
-                    b.ToTable("Morabbi_tasks");
+                    b.ToTable("Morabbi_tasks", "morabbi");
                 });
 
             modelBuilder.Entity("EducationalPlatform.Morabbi.Domain.Entities.Attendance", b =>

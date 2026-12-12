@@ -23,4 +23,9 @@
     <ProjectReference Include="..\EducationalPlatform.Morabbi.Application\EducationalPlatform.Morabbi.Application.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Full Quran corpus (6236 verses) seeded on first run; keeps shared-hosting DBs complete. -->
+    <EmbeddedResource Include="Resources\quran-verses.json" />
+  </ItemGroup>
+
 </Project>
