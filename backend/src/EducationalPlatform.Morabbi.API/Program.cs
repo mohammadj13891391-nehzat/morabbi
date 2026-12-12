@@ -26,7 +26,8 @@ builder.Services.AddControllers()
     });
 
 builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
+    options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection"),
+        sql => sql.MigrationsHistoryTable("__MorabbiMigrations", "morabbi")));
 
 var oidcConfig = builder.Configuration.GetSection("Oidc");
 var localAuthConfig = builder.Configuration.GetSection("LocalAuth");
@@ -72,8 +73,18 @@ builder.Services.AddAuthentication(options =>
     }
     else
     {
-        options.Authority = oidcConfig["Authority"];
         options.RequireHttpsMetadata = oidcConfig.GetValue<bool>("RequireHttpsMetadata");
+        var authority = oidcConfig["Authority"];
+
+        if (string.IsNullOrWhiteSpace(authority))
+        {
+            // No external OIDC configured (standalone deployment): tokens are
+            // issued and validated locally with LocalAuth:Secret.
+            options.TokenValidationParameters = localValidationParams;
+        }
+        else
+        {
+            options.Authority = authority;
         options.TokenValidationParameters = new TokenValidationParameters
         {
             ValidateAudience = true,
@@ -114,6 +125,7 @@ builder.Services.AddAuthentication(options =>
                 return Task.CompletedTask;
             }
         };
+        }
     }
 });
 
@@ -195,6 +207,15 @@ builder.Services.AddCors(options =>
 
 var app = builder.Build();
 
+// Sub-path hosting (e.g. IIS sub-application under /morabi): strip the prefix so
+// controllers keep their /api/... routes. Configure via the PathBase config key or
+// the ASPNETCORE_PATHBASE env var; leave empty for root hosting (dev).
+var pathBase = builder.Configuration["PathBase"] ?? Environment.GetEnvironmentVariable("ASPNETCORE_PATHBASE");
+if (!string.IsNullOrWhiteSpace(pathBase))
+{
+    app.UsePathBase(pathBase);
+}
+
 app.UseMiddleware<GlobalExceptionMiddleware>();
 app.UseRateLimiter();
 
@@ -228,9 +249,18 @@ using (var scope = app.Services.CreateScope())
 
     if (args.Contains("--seed"))
     {
-        db.Database.EnsureDeleted();
-        if (db.Database.GetMigrations().Any()) db.Database.Migrate();
-        else db.Database.EnsureCreated();
+        if (app.Environment.IsProduction())
+        {
+            // EnsureDeleted would DROP the whole database — on shared hosting the
+            // same database may contain other applications' tables. Never wipe in Production.
+            logger.LogError("--seed deletion is disabled in Production (it would drop the entire database). Run without --seed to migrate + seed.");
+        }
+        else
+        {
+            db.Database.EnsureDeleted();
+            if (db.Database.GetMigrations().Any()) db.Database.Migrate();
+            else db.Database.EnsureCreated();
+        }
     }
     else
     {
@@ -253,6 +283,12 @@ using (var scope = app.Services.CreateScope())
             {
                 if (db.Database.GetMigrations().Any()) db.Database.Migrate();
                 else db.Database.EnsureCreated();
+            }
+            else
+            {
+                // Shared database: other applications' tables exist but our isolated
+                // schema has no migration history yet — apply pending migrations.
+                if (db.Database.GetPendingMigrations().Any()) db.Database.Migrate();
             }
         }
         catch (Microsoft.Data.SqlClient.SqlException ex) when (ex.Number is 918 or 4060)

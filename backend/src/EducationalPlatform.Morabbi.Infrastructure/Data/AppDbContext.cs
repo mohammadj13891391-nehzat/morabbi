@@ -34,6 +34,11 @@ public class AppDbContext : DbContext
     {
         base.OnModelCreating(modelBuilder);
 
+        // All Morabbi tables live in their own schema so the app can share a
+        // single SQL Server database (e.g. "lesson-planner" on shared hosting)
+        // without touching the other application's dbo tables.
+        modelBuilder.HasDefaultSchema("morabbi");
+
         modelBuilder.Entity<Maktab>(entity =>
         {
             entity.HasIndex(e => e.Name).IsUnique();
