@@ -29,6 +29,7 @@ import {
   CreateSessionPayload,
   CreateTaskPayload,
   DashboardData,
+  BranchTeamSummary,
   DailyReport,
   DailyTracker,
   Evaluation,
@@ -111,6 +112,12 @@ export class AuthService {
 
   getDashboard(): Observable<DashboardData> {
     return this.http.get<DashboardData>(`${this.base}/api/dashboard`);
+  }
+
+  getBranchTeam(branchId?: number): Observable<BranchTeamSummary> {
+    let params = new HttpParams();
+    if (branchId != null) params = params.set('branchId', branchId.toString());
+    return this.http.get<BranchTeamSummary>(`${this.base}/api/dashboard/branch-team`, { params });
   }
 
   getReports(branchId?: number): Observable<DailyReport[]> {
