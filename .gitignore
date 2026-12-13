@@ -48,3 +48,21 @@ docs/BOOK_DOWNLOAD_GUIDE.md
 docs/arabic-books-translated.csv
 docs/math-books-classified.csv
 
+# Guardian system
+backups/
+
+# Database backups
+*.bak
+
+# Publish output
+backend/publish/
+
+# Opencode config
+opencode.json
+
+# FTP scripts (local only)
+scripts/ftp-*.ps1
+
+# Deploy artifacts
+deploy/
+
