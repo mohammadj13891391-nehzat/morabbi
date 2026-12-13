@@ -489,3 +489,24 @@
 | ۳ | یادآوری هوشمند | ✅ | `e794c85` |
 
 **راستی‌آزمایی نهایی فاز ۲:** تست‌ها 34/34 ✅ | build فرانت 0 warning ✅ | build بکند 0 warning ✅ | تست دستی API و UI مرورگر ✅
+
+---
+
+## 🗓 فاز ۳ — سیستم مدیریت استراتژیک (ترکیبی)
+
+### ۱. نمای استراتژیک سازمان (داشبورد کلان + روند) — commit `f5ed1b0`
+- **بکند:** endpoint جدید `GET /api/dashboard/strategic-overview` (فقط staff — coach 403 ✅)
+  - `GetStrategicOverviewAsync()` در `DashboardService` با ۴ بخش:
+    1. **جمعیت سازمان:** شعبه‌ها / مربیان فعال / شاگردان / کاربران / جلسه‌ها / recognisedها
+    2. **مقایسه ماهانه:** گزارش + ارزیابی + جلسه این ماه vs ماه قبل + `deltaPercent`
+    3. **روند هفتگی ۸ هفته:** تعداد گزارش + ردیاب هر هفته (کلید `yyyy-MM-dd` شروع هفته)
+    4. **رتبه‌بندی شعب ۳۰ روزه:** `activityRatePercent = فعال/کل مربیان` + هشدارها
+       (مربی بدون گزارش ۷ روز / بدون ردیاب ۳ روز / تأییدهای معوق)
+  - **رفع باگ داده:** شمارش «مربی فعال» بر اساس `BranchId` فعلی کاربر (نه `BranchId`
+    گزارش) تا `active ≤ coaches` همیشه معتبر بماند
+  - **رفع warning CS8714:** کلید `int?` در `ToDictionaryAsync` با فیلتر `BranchId != null` + کست
+- **فرانت:** مدل `StrategicOverview` (+ `StrategicWeekPoint`/`StrategicBranchRank`) +
+  `getStrategicOverview()` + کارت «نمای استراتژیک سازمان» در داشبورد
+  (KPIها، نمودار میله‌ای روند ۸ هفته، جدول رتبه‌بندی شعب، بنر هشدارها)
+- تست: build بکند ۰ warning جدید ✅ + `npx ng build` موفق ✅ + `dotnet test` 34/34 ✅
+  + API دستی admin (داده کامل) ✅ / coach 403 ✅ + UI مرورگر (کارت کامل، ۰ خطای کنسول) ✅
