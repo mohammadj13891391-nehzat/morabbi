@@ -3,8 +3,8 @@ import { Component, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/services/api.service';
-import { Person } from '../../core/models/morabbi.models';
-import { groupLabel } from '../../core/utils/labels';
+import { AuthUserDto, Branch, Person } from '../../core/models/morabbi.models';
+import { groupLabel, roleLabel as roleLabelFn } from '../../core/utils/labels';
 
 @Component({
   selector: 'app-people',
@@ -14,13 +14,18 @@ import { groupLabel } from '../../core/utils/labels';
       <h1 class="page-title">افراد</h1>
       <div class="toolbar">
         <input type="search" placeholder="جستجو..." [(ngModel)]="search" (ngModelChange)="applyFilter()" />
-        <button routerLink="/people/new" class="btn">افزودن فرد</button>
+        <button routerLink="/people/new" class="btn" *ngIf="tab() === 'people'">افزودن فرد</button>
       </div>
     </div>
 
     <div class="alert alert-error" *ngIf="error()">{{ error() }}</div>
 
-    <div class="card">
+    <div class="tabs" *ngIf="auth.isAdminManager()">
+      <button class="tab" [class.tab-on]="tab() === 'people'" (click)="setTab('people')">شاگردان</button>
+      <button class="tab" [class.tab-on]="tab() === 'coaches'" (click)="setTab('coaches')">مربیان</button>
+    </div>
+
+    <div class="card" *ngIf="tab() === 'people'">
       <div class="empty" *ngIf="filtered().length === 0">فردی یافت نشد.</div>
       <table class="lp-table" *ngIf="filtered().length > 0">
         <thead>
@@ -57,8 +62,59 @@ import { groupLabel } from '../../core/utils/labels';
         </tbody>
       </table>
     </div>
+
+    <div class="card" *ngIf="tab() === 'coaches'">
+      <div class="empty" *ngIf="filteredCoaches().length === 0">مربی‌ای یافت نشد.</div>
+      <table class="lp-table" *ngIf="filteredCoaches().length > 0">
+        <thead>
+          <tr>
+            <th>نام</th>
+            <th>تلفن</th>
+            <th>نقش</th>
+            <th>شعبه</th>
+            <th>حلقهٔ تربیتی</th>
+            <th>وضعیت</th>
+            <th>امتیاز</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let c of filteredCoaches()">
+            <td><strong>{{ c.name }}</strong></td>
+            <td dir="ltr">{{ c.phone }}</td>
+            <td>{{ roleLabel(c.role) }}</td>
+            <td>{{ branchName(c.branchId) }}</td>
+            <td>{{ c.trainingLoop || '—' }}</td>
+            <td>
+              <span class="badge" [class.badge-ok]="c.approvalStatus === 'approved'">
+                {{ approvalLabel(c.approvalStatus) }}
+              </span>
+            </td>
+            <td dir="ltr">{{ c.totalPoints }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
   `,
   styles: `
+    .tabs {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+    .tab {
+      border: 1px solid #d7e0da;
+      background: #fff;
+      border-radius: 20px;
+      padding: 5px 16px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .tab-on {
+      background: var(--lp-primary, #2f855a);
+      color: #fff;
+      border-color: var(--lp-primary, #2f855a);
+    }
+    .badge-ok { background: #e6f4ea; color: #2f855a; }
     .note {
       font-size: 11px;
       color: var(--lp-muted);
@@ -74,16 +130,58 @@ import { groupLabel } from '../../core/utils/labels';
 export class PeopleComponent implements OnInit {
   readonly auth = inject(AuthService);
   readonly groupLabel = groupLabel;
+  readonly roleLabel = roleLabelFn;
   private readonly router = inject(Router);
 
   readonly people = signal<Person[]>([]);
   readonly filtered = signal<Person[]>([]);
+  readonly tab = signal<'people' | 'coaches'>('people');
+  readonly coaches = signal<AuthUserDto[]>([]);
+  readonly branchNames = signal<Record<number, string>>({});
   readonly error = signal<string | null>(null);
   readonly info = signal<string | null>(null);
   search = '';
 
   ngOnInit(): void {
     this.load();
+    if (this.auth.isAdminManager()) {
+      this.loadCoaches();
+    }
+  }
+
+  setTab(t: 'people' | 'coaches'): void {
+    this.tab.set(t);
+  }
+
+  private loadCoaches(): void {
+    this.auth.getUsers().subscribe({
+      next: (users) => this.coaches.set(users.filter((u) => u.role === 'coach' || u.role === 'instructor_assistant')),
+      error: (err) => this.error.set(err?.error?.message ?? 'خطا در دریافت مربیان')
+    });
+    this.auth.getBranches().subscribe({
+      next: (branches: Branch[]) => {
+        const map: Record<number, string> = {};
+        for (const b of branches) map[b.id] = b.name;
+        this.branchNames.set(map);
+      },
+      error: () => {}
+    });
+  }
+
+  filteredCoaches(): AuthUserDto[] {
+    const q = this.search.trim();
+    if (!q) return this.coaches();
+    return this.coaches().filter(
+      (c) => c.name.includes(q) || c.phone.includes(q) || (this.branchName(c.branchId) ?? '').includes(q)
+    );
+  }
+
+  branchName(branchId: number | null): string {
+    return branchId ? (this.branchNames()[branchId] ?? '—') : '—';
+  }
+
+  approvalLabel(status: string): string {
+    return status === 'approved' ? 'تأییدشده' : status === 'pending' ? 'در انتظار' : status === 'rejected' ? 'ردشده' : status;
   }
 
   load(): void {
