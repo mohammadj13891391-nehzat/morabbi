@@ -528,6 +528,50 @@ export interface SmartReminderResult {
   reminded: SmartReminderItem[];
 }
 
+// ===== Strategic Overview (phase 3 — admin/manager) =====
+export interface StrategicWeekPoint {
+  week: string;
+  reports: number;
+  trackers: number;
+}
+
+export interface StrategicBranchRank {
+  branchId: number;
+  branchName: string;
+  coaches: number;
+  reports30d: number;
+  activeCoaches: number;
+  activityRatePercent: number;
+}
+
+export interface StrategicOverview {
+  generatedAt: string;
+  organization: {
+    branches: number;
+    activeUsers: number;
+    coaches: number;
+    students: number;
+    totalSessions: number;
+    pendingApprovals: number;
+    recognitions: number;
+  };
+  monthly: {
+    from: string;
+    reports: number;
+    prevMonthReports: number;
+    deltaPercent: number;
+    evaluations: number;
+    sessions: number;
+  };
+  weeklyTrend: StrategicWeekPoint[];
+  branchRanking: StrategicBranchRank[];
+  alerts: {
+    coachesNoReport7d: number;
+    coachesNoTracker3d: number;
+    pendingApprovals: number;
+  };
+}
+
 export interface ApproveUserPayload {
   userId: number;
   approved: boolean;

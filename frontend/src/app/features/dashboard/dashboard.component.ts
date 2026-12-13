@@ -2,7 +2,7 @@ import { CommonModule } from '@angular/common';
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/services/api.service';
-import { DailyTracker, BranchTeamSummary, DashboardData, MorabbiTask, WeeklyKpis, EvaluationMetrics, BranchComparison, SmartReminderResult } from '../../core/models/morabbi.models';
+import { DailyTracker, BranchTeamSummary, DashboardData, MorabbiTask, WeeklyKpis, EvaluationMetrics, BranchComparison, SmartReminderResult, StrategicOverview } from '../../core/models/morabbi.models';
 import { notificationTypeLabel as notificationTypeLabelFn, roleLabel as roleLabelFn } from '../../core/utils/labels';
 
 @Component({
@@ -202,6 +202,90 @@ import { notificationTypeLabel as notificationTypeLabelFn, roleLabel as roleLabe
         </span>
         <span *ngIf="reminderResult()!.sent === 0">یادآوری جدیدی ارسال نشد — همه مربیان فعال یا اخیراً یادآوری‌شده هستند.</span>
         <span *ngFor="let r of reminderResult()!.reminded"> • {{ r.coachName }} ({{ r.kind === 'report' ? 'گزارش' : 'ردیاب' }})</span>
+      </div>
+    </div>
+
+    <!-- Strategic overview (staff only, phase 3) -->
+    <div class="card" style="margin-top: 16px" *ngIf="auth.isStaff() && strategy()">
+      <h3 class="card-title">نمای استراتژیک سازمان</h3>
+      <div class="today-row">
+        <div class="today-metric">
+          <div class="today-num">{{ strategy()!.organization.branches }}</div>
+          <div class="today-label">شعبه‌ها</div>
+        </div>
+        <div class="today-metric">
+          <div class="today-num">{{ strategy()!.organization.coaches }}</div>
+          <div class="today-label">مربیان فعال</div>
+        </div>
+        <div class="today-metric">
+          <div class="today-num">{{ strategy()!.organization.students }}</div>
+          <div class="today-label">شاگردان</div>
+        </div>
+        <div class="today-metric">
+          <div class="today-num">{{ strategy()!.monthly.reports }}</div>
+          <div class="today-label">گزارش این ماه</div>
+        </div>
+        <div class="today-metric">
+          <div class="today-num" [class.warn-num]="strategy()!.monthly.deltaPercent < 0">
+            {{ strategy()!.monthly.deltaPercent > 0 ? '+' : '' }}{{ strategy()!.monthly.deltaPercent }}%
+          </div>
+          <div class="today-label">روند ماهانه گزارش</div>
+        </div>
+        <div class="today-metric">
+          <div class="today-num">{{ strategy()!.monthly.evaluations }}</div>
+          <div class="today-label">ارزیابی این ماه</div>
+        </div>
+      </div>
+
+      <div class="trend-wrap" *ngIf="strategy()!.weeklyTrend.length > 0">
+        <div class="trend-title">روند ۸ هفته اخیر (گزارش‌ها)</div>
+        <div class="trend-bars">
+          <div class="trend-col" *ngFor="let w of strategy()!.weeklyTrend" [title]="w.week + ' — ' + w.reports + ' گزارش / ' + w.trackers + ' ردیاب'">
+            <div class="trend-num">{{ w.reports }}</div>
+            <div class="trend-bar-track">
+              <div class="trend-bar-fill" [style.height.%]="trendBarHeight(w.reports)"></div>
+            </div>
+            <div class="trend-week" dir="ltr">{{ w.week.slice(5) }}</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="table-wrap" *ngIf="strategy()!.branchRanking.length > 0" style="margin-top: 12px">
+        <table class="lp-table">
+          <thead>
+            <tr>
+              <th>رتبه</th>
+              <th>شعبه</th>
+              <th>مربیان</th>
+              <th>فعال (۳۰ روز)</th>
+              <th>گزارش (۳۰ روز)</th>
+              <th>نرخ فعالیت</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let b of strategy()!.branchRanking; let i = index">
+              <td>{{ i + 1 }}</td>
+              <td>{{ b.branchName }}</td>
+              <td>{{ b.coaches }}</td>
+              <td>{{ b.activeCoaches }}</td>
+              <td>{{ b.reports30d }}</td>
+              <td>
+                <span class="badge" [class.badge-warn]="b.activityRatePercent < 50">
+                  {{ b.activityRatePercent }}%
+                </span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="kpi-note" *ngIf="strategy()!.alerts.coachesNoReport7d === 0 && strategy()!.alerts.pendingApprovals === 0">
+        ✅ وضعیت کلی مطلوب است — همه مربیان گزارش‌دهی دارند.
+      </div>
+      <div class="kpi-note warn" *ngIf="strategy()!.alerts.coachesNoReport7d > 0 || strategy()!.alerts.pendingApprovals > 0">
+        <span *ngIf="strategy()!.alerts.coachesNoReport7d > 0">⚠ {{ strategy()!.alerts.coachesNoReport7d }} مربی بدون گزارش در ۷ روز اخیر</span>
+        <span *ngIf="strategy()!.alerts.coachesNoTracker3d > 0"> • {{ strategy()!.alerts.coachesNoTracker3d }} مربی بدون ردیاب در ۳ روز اخیر</span>
+        <span *ngIf="strategy()!.alerts.pendingApprovals > 0"> • {{ strategy()!.alerts.pendingApprovals }} درخواست تأیید معوق</span>
       </div>
     </div>
 
@@ -505,6 +589,54 @@ import { notificationTypeLabel as notificationTypeLabelFn, roleLabel as roleLabe
       background: #fff8e8;
       color: #8a5a00;
     }
+    .trend-wrap {
+      margin-top: 4px;
+    }
+    .trend-title {
+      font-size: 12px;
+      color: var(--lp-muted);
+      margin-bottom: 8px;
+    }
+    .trend-bars {
+      display: flex;
+      align-items: flex-end;
+      gap: 8px;
+      height: 120px;
+    }
+    .trend-col {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      height: 100%;
+    }
+    .trend-num {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--lp-primary);
+    }
+    .trend-bar-track {
+      flex: 1;
+      width: 70%;
+      max-width: 34px;
+      background: #e9efec;
+      border-radius: 6px 6px 0 0;
+      display: flex;
+      align-items: flex-end;
+      overflow: hidden;
+    }
+    .trend-bar-fill {
+      width: 100%;
+      min-height: 3px;
+      background: linear-gradient(180deg, #4aa37a, #2f855a);
+      border-radius: 6px 6px 0 0;
+    }
+    .trend-week {
+      font-size: 10px;
+      color: var(--lp-muted);
+      direction: ltr;
+    }
   `
 })
 export class DashboardComponent implements OnInit {
@@ -520,6 +652,7 @@ export class DashboardComponent implements OnInit {
   readonly branchCompare = signal<BranchComparison | null>(null);
   readonly reminderResult = signal<SmartReminderResult | null>(null);
   readonly reminderBusy = signal(false);
+  readonly strategy = signal<StrategicOverview | null>(null);
   readonly error = signal<string | null>(null);
 
   private readonly today = new Date().toISOString().slice(0, 10);
@@ -569,7 +702,19 @@ export class DashboardComponent implements OnInit {
           // Branch comparison card is optional.
         }
       });
+      this.auth.getStrategicOverview().subscribe({
+        next: (s) => this.strategy.set(s),
+        error: () => {
+          // Strategic overview card is optional.
+        }
+      });
     }
+  }
+
+  trendBarHeight(reports: number): number {
+    const trend = this.strategy()?.weeklyTrend ?? [];
+    const max = Math.max(1, ...trend.map((w) => w.reports));
+    return Math.round((reports / max) * 100);
   }
 
   sendReminders(): void {
