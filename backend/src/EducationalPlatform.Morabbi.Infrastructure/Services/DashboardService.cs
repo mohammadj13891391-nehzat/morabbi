@@ -241,7 +241,7 @@ public class DashboardService : IDashboardService
                     }
                     catch { return null; }
                 })
-                .Where(v => v.HasValue).Select(v => v.Value).ToList();
+                .Where(v => v.HasValue).Select(v => v!.Value).ToList();
             if (parsed.Count > 0) avgScore = Math.Round(parsed.Average(), 2);
         }
 
@@ -285,6 +285,68 @@ public class DashboardService : IDashboardService
             studentsThisMonth = totalStudents,
             attendanceRecords = recentAttendance.Count,
             attendanceRatePercent = attendanceRate
+        };
+    }
+
+    public async Task<object> GetBranchComparisonAsync()
+    {
+        var now = DateTime.UtcNow;
+        var since30 = now.AddDays(-30);
+        var since7 = now.AddDays(-7);
+
+        var branches = await _db.Branches
+            .OrderBy(b => b.Name)
+            .Select(b => new { b.Id, b.Name })
+            .ToListAsync();
+
+        var rows = new List<object>();
+        foreach (var b in branches)
+        {
+            var userIds = await _db.Users
+                .Where(u => u.BranchId == b.Id && u.Active)
+                .Select(u => u.Id)
+                .ToListAsync();
+
+            var coachCount = await _db.Users
+                .CountAsync(u => u.BranchId == b.Id && u.Active &&
+                    (u.Role == "coach" || u.Role == "instructor_assistant"));
+
+            var reports30d = await _db.DailyReports
+                .CountAsync(r => r.BranchId == b.Id && r.Date >= since30);
+
+            var tracker7d = await _db.DailyTrackers
+                .CountAsync(t => userIds.Contains(t.InstructorId) && t.CreatedAt >= since7);
+
+            var sessionsCount = await _db.Sessions
+                .CountAsync(s => userIds.Contains(s.InstructorId));
+
+            var activeCoachIds = await _db.DailyReports
+                .Where(r => r.BranchId == b.Id && r.Date >= since30)
+                .Select(r => r.InstructorId)
+                .Distinct()
+                .ToListAsync();
+
+            var trackerCoverage = coachCount > 0
+                ? Math.Round(100.0 * tracker7d / (coachCount * 7), 1)
+                : 0;
+
+            rows.Add(new
+            {
+                branchId = b.Id,
+                branchName = b.Name,
+                coachCount,
+                activeCoaches = activeCoachIds.Count,
+                reports30d,
+                tracker7d,
+                trackerCoveragePercent = trackerCoverage,
+                sessionsCount
+            });
+        }
+
+        return new
+        {
+            generatedAt = now,
+            branches = rows
         };
     }
 }

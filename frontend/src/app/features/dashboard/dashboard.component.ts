@@ -2,7 +2,7 @@ import { CommonModule } from '@angular/common';
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/services/api.service';
-import { DailyTracker, BranchTeamSummary, DashboardData, MorabbiTask, WeeklyKpis, EvaluationMetrics } from '../../core/models/morabbi.models';
+import { DailyTracker, BranchTeamSummary, DashboardData, MorabbiTask, WeeklyKpis, EvaluationMetrics, BranchComparison } from '../../core/models/morabbi.models';
 import { notificationTypeLabel as notificationTypeLabelFn, roleLabel as roleLabelFn } from '../../core/utils/labels';
 
 @Component({
@@ -154,6 +154,42 @@ import { notificationTypeLabel as notificationTypeLabelFn, roleLabel as roleLabe
         <span *ngIf="evalMetrics()!.attendanceRatePercent < 70">⚠ نرخ حضور زیر ۷۰٪ است — پیگیری شاگردان توصیه می‌شود.</span>
         <span *ngIf="evalMetrics()!.evaluationsThisMonth === 0">هیچ ارزیابی این ماه انجام نشده است.</span>
       </div>
+    </div>
+
+    <!-- Branch comparison (staff only) -->
+    <div class="card" style="margin-top: 16px" *ngIf="auth.isStaff() && branchCompare()">
+      <h3 class="card-title">مقایسه شعبه‌ها</h3>
+      <div class="table-wrap" *ngIf="branchCompare()!.branches.length > 0">
+        <table class="lp-table">
+          <thead>
+            <tr>
+              <th>شعبه</th>
+              <th>مربیان</th>
+              <th>فعال (۳۰ روز)</th>
+              <th>گزارش (۳۰ روز)</th>
+              <th>ردیاب (۷ روز)</th>
+              <th>پوشش ردیاب</th>
+              <th>جلسات</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let b of branchCompare()!.branches">
+              <td>{{ b.branchName }}</td>
+              <td>{{ b.coachCount }}</td>
+              <td>{{ b.activeCoaches }}</td>
+              <td>{{ b.reports30d }}</td>
+              <td>{{ b.tracker7d }}</td>
+              <td>
+                <span class="badge" [class.badge-warn]="b.trackerCoveragePercent < 50">
+                  {{ b.trackerCoveragePercent }}%
+                </span>
+              </td>
+              <td>{{ b.sessionsCount }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="empty" *ngIf="branchCompare()!.branches.length === 0">شعبه‌ای ثبت نشده است.</div>
     </div>
 
     <div class="grid-2" style="margin-top: 16px">
@@ -468,6 +504,7 @@ export class DashboardComponent implements OnInit {
   readonly team = signal<BranchTeamSummary | null>(null);
   readonly kpis = signal<WeeklyKpis | null>(null);
   readonly evalMetrics = signal<EvaluationMetrics | null>(null);
+  readonly branchCompare = signal<BranchComparison | null>(null);
   readonly error = signal<string | null>(null);
 
   private readonly today = new Date().toISOString().slice(0, 10);
@@ -509,6 +546,12 @@ export class DashboardComponent implements OnInit {
         next: (e) => this.evalMetrics.set(e),
         error: () => {
           // Evaluation metrics card is optional.
+        }
+      });
+      this.auth.getBranchComparison().subscribe({
+        next: (c) => this.branchCompare.set(c),
+        error: () => {
+          // Branch comparison card is optional.
         }
       });
     }

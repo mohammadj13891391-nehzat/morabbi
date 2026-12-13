@@ -85,4 +85,19 @@ public class DashboardController : MorabbiControllerBase
         var evaluatorId = current.Id;
         return Ok(await _dashboardService.GetEvaluationMetricsAsync(evaluatorId, resolved));
     }
+
+    [HttpGet("branch-comparison")]
+    public async Task<IActionResult> GetBranchComparison()
+    {
+        var current = await GetCurrentUserAsync();
+        if (current is null)
+        {
+            return Unauthorized(GenericErrorMessages.Unauthorized);
+        }
+        if (!IsStaff)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, GenericErrorMessages.Forbidden);
+        }
+        return Ok(await _dashboardService.GetBranchComparisonAsync());
+    }
 }
