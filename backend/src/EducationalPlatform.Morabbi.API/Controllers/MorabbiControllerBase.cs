@@ -1,4 +1,5 @@
 using EducationalPlatform.Morabbi.Application.Interfaces;
+using EducationalPlatform.Morabbi.Application.Constants;
 using EducationalPlatform.Morabbi.Domain.Entities;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -24,13 +25,30 @@ public abstract class MorabbiControllerBase : ControllerBase
             ?? await _userService.FindByOidcSubjectAsync(sub);
     }
 
-    protected string CurrentRole => User.FindFirst("role")?.Value ?? string.Empty;
+    /// <summary>همۀ نقش‌های توکن (نقش اصلی + نقش دوم تأییدشده). JWT می‌تواند چند claim «role» داشته باشد.</summary>
+    protected string[] CurrentRoles => User.FindAll("role").Select(c => c.Value)
+        .Where(r => !string.IsNullOrWhiteSpace(r)).Distinct().ToArray();
 
-    protected bool IsStaff => CurrentRole is "admin" or "manager" or "branch_manager" or "evaluator"
-        or "brothers_skills_supervisor" or "sisters_skills_supervisor";
+    /// <summary>نقش مؤثر = بالاترین دسترسی؛ برای لاگ، فیلتر و رفتارهای تک‌نقشی.</summary>
+    protected string CurrentRole
+    {
+        get
+        {
+            var roles = CurrentRoles;
+            if (roles.Length == 0) return string.Empty;
+            if (roles.Length == 1) return roles[0];
+            return RoleNames.Highest(CurrentRoles);
+        }
+    }
+
+    /// <summary>آیا کاربر حداقل یکی از نقش‌های خواسته‌شده را دارد (چندنقشی‌آگاه).</summary>
+    protected bool HasRole(params string[] roles) => roles.Any(r => CurrentRoles.Contains(r));
+
+    protected bool IsStaff => HasRole(RoleNames.Staff);
 
     // نقش‌های مجاز به تغییر وضعیت تأیید/ارزیابی (همان canEvaluate در فرانت و Roles مسیر return)
-    protected bool CanEvaluate => CurrentRole is "evaluator" or "branch_manager" or "manager" or "admin";
+    protected bool CanEvaluate => HasRole(RoleNames.Evaluator, RoleNames.BranchManager,
+        RoleNames.Manager, RoleNames.Admin);
 
     // «ب» — جلوگیری از خودتأییدی مربی: غیرارزیاب فقط می‌تواند وضعیت را DRAFT/SUBMITTED بگذارد
     // یا بدون تغییر (no-op) بفرستد؛ تغییر به APPROVED/UNDER_REVIEW/RETURNED مجاز نیست.

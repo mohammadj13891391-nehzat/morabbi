@@ -1,9 +1,10 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, signal, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { AuthService } from '../../core/services/api.service';
 import { RegisterPayload } from '../../core/models/morabbi.models';
+import { roleLabel, REQUESTABLE_ROLES, BRANCH_REQUIRED_ROLES } from '../../core/utils/labels';
 
 @Component({
   selector: 'app-login',
@@ -53,14 +54,18 @@ import { RegisterPayload } from '../../core/models/morabbi.models';
           </div>
           <div class="field">
             <label>نقش مورد درخواست</label>
-            <select name="role" [(ngModel)]="reg.requestedRole">
-              <option value="coach">مربی</option>
-              <option value="instructor_assistant">دستیار مربی</option>
-              <option value="evaluator">ارزیاب</option>
-              <option value="branch_manager">مسئول شعبه</option>
+            <select name="role" [(ngModel)]="reg.requestedRole" (ngModelChange)="onRoleChange()">
+              <option *ngFor="let r of requestableRoles" [value]="r">{{ roleLabel(r) }}</option>
             </select>
           </div>
-          <button class="btn" style="width: 100%" [disabled]="busy()">ثبت‌نام</button>
+          <div class="field" *ngIf="needsBranch()">
+            <label>شعبه <span class="req">(ضروری)</span></label>
+            <select name="branch" [(ngModel)]="reg.branchId" required>
+              <option [ngValue]="null">— انتخاب شعبه —</option>
+              <option *ngFor="let b of branches()" [value]="b.id">{{ b.name }}</option>
+            </select>
+          </div>
+          <button class="btn" style="width: 100%" [disabled]="busy() || (needsBranch() && !reg.branchId)">ثبت‌نام</button>
           <div class="login-switch">
             قبلاً ثبت‌نام کرده‌اید؟
             <a (click)="mode.set('login')">وارد شوید</a>
@@ -104,9 +109,13 @@ import { RegisterPayload } from '../../core/models/morabbi.models';
       font-size: 13px;
       color: var(--lp-muted);
     }
+    .req {
+      color: #d33;
+      font-size: 12px;
+    }
   `
 })
-export class LoginComponent {
+export class LoginComponent implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
 
@@ -114,10 +123,28 @@ export class LoginComponent {
   readonly busy = signal(false);
   readonly error = signal<string | null>(null);
   readonly info = signal<string | null>(null);
+  readonly branches = signal<{ id: number; name: string }[]>([]);
+  readonly needsBranch = signal(true);
+
+  readonly requestableRoles = REQUESTABLE_ROLES;
 
   phone = '';
   password = '';
-  reg: RegisterPayload = { phone: '', name: '', password: '', requestedRole: 'coach' };
+  reg: RegisterPayload = { phone: '', name: '', password: '', requestedRole: 'coach', branchId: null };
+
+  ngOnInit(): void {
+    this.auth.publicBranches().subscribe({
+      next: (list) => this.branches.set(list ?? []),
+      error: () => this.branches.set([])
+    });
+    this.onRoleChange();
+  }
+
+  onRoleChange(): void {
+    const role = this.reg.requestedRole ?? 'coach';
+    this.needsBranch.set(BRANCH_REQUIRED_ROLES.includes(role));
+    if (!this.needsBranch()) this.reg.branchId = null;
+  }
 
   submit(): void {
     this.error.set(null);
@@ -153,4 +180,6 @@ export class LoginComponent {
     const body = (err as { error?: { message?: string } })?.error;
     return body?.message ?? null;
   }
+
+  protected readonly roleLabel = roleLabel;
 }

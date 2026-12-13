@@ -1,3 +1,5 @@
+using EducationalPlatform.Morabbi.Application.Constants;
+
 namespace EducationalPlatform.Morabbi.Application.DTOs;
 
 public record AuthUserDto(
@@ -11,8 +13,16 @@ public record AuthUserDto(
     string ApprovalStatus,
     int TotalPoints,
     int RecognitionsCount,
-    string? TrainingLoop
-);
+    string? TrainingLoop,
+    string? RequestedRole = null,
+    string? SecondRole = null,
+    string? SecondRoleStatus = null,
+    string? BranchName = null
+)
+{
+    /// <summary>نقش‌های واقعی کاربر (نقش اصلی + نقش دوم تأییدشده).</summary>
+    public string[] Roles => RoleNames.ActiveRoles(Role, SecondRole, SecondRoleStatus);
+}
 
 public record LocalLoginRequest(string Phone, string Password);
 
@@ -31,3 +41,9 @@ public record RegisterRequest(
 public record ApproveUserRequest(int UserId, bool Approved);
 
 public record ChangePasswordRequest(string OldPassword, string NewPassword);
+
+/// <summary>درخواست نقش دوم از سوی خود کاربر (منتهی به تأیید مدیر).</summary>
+public record RequestSecondRoleRequest(string Role, int? BranchId, string? Reason);
+
+/// <summary>تأیید یا رد نقش دوم توسط مدیر.</summary>
+public record ReviewSecondRoleRequest(int UserId, bool Approved, string? Note);

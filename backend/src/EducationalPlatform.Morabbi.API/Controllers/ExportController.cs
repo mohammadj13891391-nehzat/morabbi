@@ -1,4 +1,5 @@
 ﻿using EducationalPlatform.Morabbi.Application.Constants;
+using EducationalPlatform.Morabbi.Application.Extensions;
 using EducationalPlatform.Morabbi.Application.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -30,7 +31,7 @@ public class ExportController : MorabbiControllerBase
     {
         var current = await GetCurrentUserAsync();
         if (current is null) return Unauthorized(GenericErrorMessages.Unauthorized);
-        var file = await _exportService.GetCsvAsync(type, current.Id, current.Role, CurrentBranchId);
+        var file = await _exportService.GetCsvAsync(type, current.Id, current.EffectiveRole(), CurrentBranchId);
         return File(file.Content, file.ContentType, file.FileName);
     }
 
@@ -80,7 +81,7 @@ public class ExportController : MorabbiControllerBase
     {
         var current = await GetCurrentUserAsync();
         if (current is null) return Unauthorized(GenericErrorMessages.Unauthorized);
-        var branchId = current.Role == "branch_manager" ? CurrentBranchId : null;
+        var branchId = current.HasRole(RoleNames.BranchManager) ? CurrentBranchId : null;
         var file = await _exportService.GetMonthlyPdfAsync(year, month, branchId, IsStaff);
         return File(file.Content, file.ContentType, file.FileName);
     }

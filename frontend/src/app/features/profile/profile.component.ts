@@ -3,7 +3,8 @@ import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AuthService } from '../../core/services/api.service';
 import { PushService } from '../../core/services/push.service';
-import { roleLabel as roleLabelFn } from '../../core/utils/labels';
+import { Branch } from '../../core/models/morabbi.models';
+import { BRANCH_REQUIRED_ROLES, REQUESTABLE_ROLES, roleLabel as roleLabelFn } from '../../core/utils/labels';
 
 @Component({
   selector: 'app-profile',
@@ -53,6 +54,42 @@ import { roleLabel as roleLabelFn } from '../../core/utils/labels';
     </div>
 
     <div class="card">
+      <h3 class="card-title">نقش دوم (با تأیید مدیر)</h3>
+      <p class="hint">
+        اگر در کنار نقش اصلی، مسئولیت دیگری دارید (مثلاً مربی هستید و مسئول شعبه هم شده‌اید)،
+        نقش دوم را درخواست کنید؛ پس از تأیید مدیر، دسترسی آن برای شما فعال می‌شود.
+      </p>
+
+      <div class="alert alert-success" *ngIf="secondRoleText()">نقش دوم فعلی: {{ secondRoleText() }}</div>
+
+      <div class="grid-2">
+        <div class="field">
+          <label>نقش دوم مورد نظر</label>
+          <select name="secondRole" [(ngModel)]="secondRole" (ngModelChange)="onSecondRoleChange()">
+            <option *ngFor="let r of secondRoleOptions" [value]="r">{{ roleLabel(r) }}</option>
+          </select>
+        </div>
+        <div class="field" *ngIf="secondNeedsBranch()">
+          <label>شعبه <span class="req">(ضروری)</span></label>
+          <select name="secondBranch" [(ngModel)]="secondBranchId">
+            <option [ngValue]="null">— انتخاب شعبه —</option>
+            <option *ngFor="let b of branches()" [ngValue]="b.id">{{ b.name }}</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>توضیح برای مدیر (اختیاری)</label>
+        <input name="secondReason" [(ngModel)]="secondReason" placeholder="مثلاً: در حلقۀ خواهران به مربی یار نیاز است" />
+      </div>
+
+      <button class="btn" [disabled]="secondBusy() || (secondNeedsBranch() && secondBranchId === null)" (click)="requestSecond()">
+        {{ auth.user()?.secondRole ? 'به‌روزرسانی درخواست نقش دوم' : 'ثبت درخواست نقش دوم' }}
+      </button>
+      <p class="hint" *ngIf="secondInfo()">{{ secondInfo() }}</p>
+    </div>
+
+    <div class="card">
       <h3 class="card-title">اعلان‌های فوری</h3>
       <div class="alert" *ngIf="!push.supported">مرورگر شما از اعلان‌های فوری پشتیبانی نمی‌کند.</div>
       <div *ngIf="push.supported">
@@ -66,6 +103,17 @@ import { roleLabel as roleLabelFn } from '../../core/utils/labels';
         </button>
       </div>
     </div>
+  `,
+  styles: `
+    .hint {
+      margin: 6px 0 0;
+      font-size: 12px;
+      color: var(--lp-muted);
+    }
+    .req {
+      color: #c53030;
+      font-size: 12px;
+    }
   `
 })
 export class ProfileComponent {
@@ -76,11 +124,83 @@ export class ProfileComponent {
   readonly error = signal<string | null>(null);
   readonly info = signal<string | null>(null);
 
+  readonly branches = signal<Branch[]>([]);
+  readonly secondBusy = signal(false);
+  readonly secondInfo = signal<string | null>(null);
+  readonly secondRoleText = signal<string | null>(null);
+  readonly secondNeedsBranch = signal(false);
+  secondRole = '';
+  secondBranchId: number | null = null;
+  secondReason = '';
+
   oldPassword = '';
   newPassword = '';
 
+  get secondRoleOptions(): string[] {
+    const current = this.auth.user()?.role;
+    return REQUESTABLE_ROLES.filter((r) => r !== current);
+  }
+
   ngOnInit(): void {
     this.push.refresh();
+    this.auth.publicBranches().subscribe({
+      next: (list) => this.branches.set(list as Branch[]),
+      error: () => {}
+    });
+    const user = this.auth.user();
+    this.secondRole = user?.secondRole ?? '';
+    this.secondBranchId = user?.branchId ?? null;
+    this.onSecondRoleChange();
+    this.refreshSecondRoleText();
+  }
+
+  onSecondRoleChange(): void {
+    this.secondNeedsBranch.set(BRANCH_REQUIRED_ROLES.includes(this.secondRole));
+  }
+
+  requestSecond(): void {
+    const user = this.auth.user();
+    if (!user) return;
+    if (this.secondNeedsBranch() && this.secondBranchId === null) {
+      this.secondInfo.set('برای این نقش شعبه را انتخاب کنید.');
+      return;
+    }
+    this.secondBusy.set(true);
+    this.secondInfo.set(null);
+    this.auth
+      .requestSecondRole({ role: this.secondRole, branchId: this.secondBranchId, reason: this.secondReason || null })
+      .subscribe({
+        next: (res) => {
+          this.secondBusy.set(false);
+          this.secondReason = '';
+          this.auth.refreshUser().subscribe({
+            next: () => {
+              this.refreshSecondRoleText();
+              this.secondInfo.set(res.message);
+            },
+            error: () => {
+              this.refreshSecondRoleText();
+              this.secondInfo.set(res.message);
+            }
+          });
+        },
+        error: (err) => {
+          this.secondBusy.set(false);
+          this.secondInfo.set(err?.error?.message ?? 'خطا در ثبت درخواست نقش دوم');
+        }
+      });
+  }
+
+  private refreshSecondRoleText(): void {
+    const user = this.auth.user();
+    if (!user?.secondRole) {
+      this.secondRoleText.set(null);
+      return;
+    }
+    const label = roleLabelFn(user.secondRole);
+    const status =
+      user.secondRoleStatus === 'approved' ? 'تأییدشده' : user.secondRoleStatus === 'pending' ? 'در انتظار تأیید مدیر' : 'ردشده';
+    this.secondRoleText.set(`${label} — ${status}`);
   }
 
   togglePush(): void {

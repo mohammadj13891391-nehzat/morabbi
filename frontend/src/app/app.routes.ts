@@ -61,6 +61,11 @@ export const appRoutes: Routes = [
         loadComponent: () => import('./features/approvals/approvals.component').then((m) => m.ApprovalsComponent)
       },
       {
+        path: 'users',
+        canActivate: [roleGuard('admin', 'manager', 'branch_manager')],
+        loadComponent: () => import('./features/users/users-admin.component').then((m) => m.UsersAdminComponent)
+      },
+      {
         path: 'organization',
         canActivate: [roleGuard('admin', 'manager')],
         loadComponent: () =>

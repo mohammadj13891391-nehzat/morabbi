@@ -1,0 +1,587 @@
+import { CommonModule } from '@angular/common';
+import { Component, inject, OnInit, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
+import { AuthService } from '../../core/services/api.service';
+import { Branch, Maktab, UpdateUserPayload, UserListItem, UserListResult } from '../../core/models/morabbi.models';
+import { ALL_ROLES, BRANCH_REQUIRED_ROLES, roleLabel as roleLabelFn, userSecondRole } from '../../core/utils/labels';
+
+const LOOPS = ['مبانی', 'تأسیس', 'تعالی'];
+const SECOND_ROLE_STATUS = [
+  { value: 'approved', label: 'تأییدشده' },
+  { value: 'pending', label: 'در انتظار تأیید' },
+  { value: 'rejected', label: 'ردشده' }
+];
+
+interface EditForm {
+  name: string;
+  role: string;
+  secondRole: string;
+  secondRoleStatus: string;
+  branchId: number | null;
+  maktabId: number | null;
+  trainingLoop: string;
+  approvalStatus: string;
+  active: boolean;
+}
+
+@Component({
+  selector: 'app-users-admin',
+  imports: [CommonModule, FormsModule],
+  template: `
+    <div class="page-header">
+      <h1 class="page-title">مدیریت کاربران</h1>
+      <p class="page-sub">نقش‌ها، شعبه‌ها و دسترسی افراد را اینجا تعیین تکلیف کنید.</p>
+    </div>
+
+    <div class="alert alert-error" *ngIf="error()">{{ error() }}</div>
+    <div class="alert alert-success" *ngIf="info()">{{ info() }}</div>
+
+    <div class="stats">
+      <button class="stat" type="button" (click)="filterByApproval('pending')">
+        <span class="stat-num">{{ stats().pendingCount }}</span>
+        <span class="stat-cap">در انتظار تأیید حساب</span>
+      </button>
+      <button class="stat" type="button" (click)="showMissingBranch()">
+        <span class="stat-num">{{ stats().missingBranchCount }}</span>
+        <span class="stat-cap">بدون شعبه</span>
+      </button>
+      <button class="stat" type="button" (click)="filterByApproval('')">
+        <span class="stat-num">{{ stats().inactiveCount }}</span>
+        <span class="stat-cap">غیرفعال</span>
+      </button>
+      <button class="stat" type="button" (click)="goApprovals()">
+        <span class="stat-num">{{ stats().pendingSecondRoleCount }}</span>
+        <span class="stat-cap">نقش دوم در انتظار</span>
+      </button>
+    </div>
+
+    <div class="card">
+      <div class="filters">
+        <div class="field">
+          <label>جستجو</label>
+          <input name="q" [(ngModel)]="q" (ngModelChange)="applySearch()" placeholder="نام، تلفن یا کد ملی" />
+        </div>
+        <div class="field">
+          <label>نقش</label>
+          <select name="role" [(ngModel)]="roleFilter" (ngModelChange)="load()">
+            <option value="">همه</option>
+            <option *ngFor="let r of allRoles" [value]="r">{{ roleLabel(r) }}</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>شعبه</label>
+          <select name="branch" [(ngModel)]="branchFilter" (ngModelChange)="load()">
+            <option [ngValue]="null">همه</option>
+            <option *ngFor="let b of branches()" [ngValue]="b.id">{{ b.name }}</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>وضعیت حساب</label>
+          <select name="status" [(ngModel)]="statusFilter" (ngModelChange)="load()">
+            <option value="">همه</option>
+            <option value="pending">در انتظار</option>
+            <option value="approved">تأییدشده</option>
+            <option value="rejected">ردشده</option>
+          </select>
+        </div>
+        <label class="check">
+          <input type="checkbox" [(ngModel)]="onlyMissingBranch" (ngModelChange)="load()" />
+          فقط بدون شعبه
+        </label>
+        <label class="check">
+          <input type="checkbox" [ngModel]="includeInactive" (ngModelChange)="toggleInactive($event)" />
+          نمایش غیرفعال‌ها
+        </label>
+      </div>
+
+      <div class="empty" *ngIf="loading()">در حال بارگذاری…</div>
+      <div class="empty" *ngIf="!loading() && rows().length === 0">کاربری با این فیلترها یافت نشد.</div>
+
+      <table class="lp-table" *ngIf="rows().length > 0">
+        <thead>
+          <tr>
+            <th>نام</th>
+            <th>تلفن</th>
+            <th>نقش</th>
+            <th>شعبه</th>
+            <th>حلقه</th>
+            <th>وضعیت</th>
+            <th>دسترسی</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let u of rows()">
+            <td>
+              <strong>{{ u.name }}</strong>
+              <div class="note" *ngIf="u.nationalId">کد ملی {{ u.nationalId }}</div>
+            </td>
+            <td dir="ltr">{{ u.phone }}</td>
+            <td>
+              {{ roleLabel(u.role) }}
+              <span class="chip" *ngIf="secondOf(u)"> + {{ secondOf(u) }}</span>
+            </td>
+            <td>
+              <span *ngIf="u.branchName || u.branchId">{{ u.branchName || '#' + u.branchId }}</span>
+              <span class="warn" *ngIf="!u.branchId && needsBranch(u.role)">بدون شعبه</span>
+            </td>
+            <td>{{ u.trainingLoop || '—' }}</td>
+            <td>
+              <span class="badge" [class]="approvalClass(u.approvalStatus)">{{ approvalLabel(u.approvalStatus) }}</span>
+            </td>
+            <td>
+              <span class="badge" [class]="u.active ? 'badge-approved' : 'badge-returned'">
+                {{ u.active ? 'فعال' : 'غیرفعال' }}
+              </span>
+            </td>
+            <td class="actions">
+              <ng-container *ngIf="canManage; else viewOnly">
+                <button class="btn btn-secondary btn-sm" (click)="openEdit(u)">ویرایش</button>
+                <button class="btn btn-sm" [disabled]="busyId() === u.id" (click)="toggleActive(u)">
+                  {{ u.active ? 'غیرفعال' : 'فعال' }}
+                </button>
+                <button class="btn btn-danger btn-sm" [disabled]="busyId() === u.id" (click)="remove(u)">حذف</button>
+              </ng-container>
+              <ng-template #viewOnly>
+                <span class="note">فقط نمایش (تغییر با مدیر سامانه)</span>
+              </ng-template>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="pager" *ngIf="total() > pageSize">
+        <button class="btn btn-secondary btn-sm" [disabled]="page() === 1" (click)="goPage(page() - 1)">قبلی</button>
+        <span class="pager-info">
+          صفحۀ {{ page() }} از {{ pageCount() }} — مجموع {{ total() }} نفر
+        </span>
+        <button class="btn btn-secondary btn-sm" [disabled]="page() >= pageCount()" (click)="goPage(page() + 1)">بعدی</button>
+      </div>
+    </div>
+
+    <div class="card edit-card" *ngIf="editing()">
+      <h3 class="card-title">ویرایش «{{ editing()?.name }}»</h3>
+      <div class="alert alert-error" *ngIf="editError()">{{ editError() }}</div>
+
+      <div class="grid-2">
+        <div class="field">
+          <label>نام و نام خانوادگی</label>
+          <input name="eName" [(ngModel)]="form.name" />
+        </div>
+        <div class="field">
+          <label>نقش اصلی</label>
+          <select name="eRole" [(ngModel)]="form.role" (ngModelChange)="onFormRoleChange()">
+            <option *ngFor="let r of allRoles" [value]="r">{{ roleLabel(r) }}</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>شعبه <span class="req" *ngIf="formNeedsBranch()"> (ضروری)</span></label>
+          <select name="eBranch" [(ngModel)]="form.branchId">
+            <option [ngValue]="null">— بدون شعبه —</option>
+            <option *ngFor="let b of branches()" [ngValue]="b.id">{{ b.name }}</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>مکتب</label>
+          <select name="eMaktab" [(ngModel)]="form.maktabId">
+            <option [ngValue]="null">— انتخاب —</option>
+            <option *ngFor="let m of maktabs()" [ngValue]="m.id">{{ m.name }}</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>حلقۀ تربیتی</label>
+          <select name="eLoop" [(ngModel)]="form.trainingLoop">
+            <option value="">— بدون حلقه —</option>
+            <option *ngFor="let l of loops" [value]="l">{{ l }}</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>وضعیت حساب</label>
+          <select name="eStatus" [(ngModel)]="form.approvalStatus">
+            <option value="pending">در انتظار تأیید</option>
+            <option value="approved">تأییدشده</option>
+            <option value="rejected">ردشده</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>نقش دوم (با تأیید مدیر)</label>
+          <select name="eSecond" [(ngModel)]="form.secondRole">
+            <option value="">— بدون نقش دوم —</option>
+            <option *ngFor="let r of allRoles" [value]="r">{{ roleLabel(r) }}</option>
+          </select>
+        </div>
+        <div class="field" *ngIf="form.secondRole">
+          <label>وضعیت نقش دوم</label>
+          <select name="eSecondStatus" [(ngModel)]="form.secondRoleStatus">
+            <option *ngFor="let s of secondRoleStatuses" [value]="s.value">{{ s.label }}</option>
+          </select>
+        </div>
+      </div>
+
+      <label class="check">
+        <input type="checkbox" [(ngModel)]="form.active" />
+        حساب فعال باشد (با غیرفعال کردن، فرد وارد سامانه نمی‌شود اما سوابقش می‌ماند)
+      </label>
+
+      <div class="edit-actions">
+        <button class="btn" [disabled]="saving()" (click)="saveEdit()">ذخیرۀ تغییرات</button>
+        <button class="btn btn-secondary" (click)="cancelEdit()">انصراف</button>
+      </div>
+    </div>
+  `,
+  styles: `
+    .page-sub {
+      margin: 4px 0 0;
+      font-size: 13px;
+      color: var(--lp-muted);
+    }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .stat {
+      background: #fff;
+      border: 1px solid #d7e0da;
+      border-radius: 12px;
+      padding: 12px;
+      text-align: right;
+      cursor: pointer;
+      font: inherit;
+    }
+    .stat-num {
+      display: block;
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--lp-primary, #2f855a);
+    }
+    .stat-cap {
+      font-size: 12px;
+      color: var(--lp-muted);
+    }
+    .filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: flex-end;
+      margin-bottom: 12px;
+    }
+    .filters .field {
+      min-width: 160px;
+      margin: 0;
+    }
+    .check {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      margin-bottom: 6px;
+    }
+    .check input {
+      width: auto;
+    }
+    .note {
+      font-size: 11px;
+      color: var(--lp-muted);
+    }
+    .chip {
+      display: inline-block;
+      background: #eef4ff;
+      color: #2b5cad;
+      border-radius: 10px;
+      padding: 1px 7px;
+      font-size: 11px;
+    }
+    .warn {
+      color: #b45309;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .badge-approved { background: #e6f4ea; color: #2f855a; }
+    .badge-pending { background: #fff7e6; color: #b45309; }
+    .badge-returned { background: #fde8e8; color: #c53030; }
+    .actions {
+      display: flex;
+      gap: 5px;
+      justify-content: flex-end;
+      flex-wrap: wrap;
+    }
+    .pager {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 12px;
+    }
+    .pager-info {
+      font-size: 12px;
+      color: var(--lp-muted);
+    }
+    .edit-card {
+      margin-top: 16px;
+      border: 1px solid var(--lp-primary, #2f855a);
+    }
+    .req {
+      color: #c53030;
+      font-size: 12px;
+    }
+    .edit-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 12px;
+    }
+  `
+})
+export class UsersAdminComponent implements OnInit {
+  private readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
+  readonly canManage = this.auth.isAdminManager();
+
+  readonly allRoles = ALL_ROLES;
+  readonly loops = LOOPS;
+  readonly secondRoleStatuses = SECOND_ROLE_STATUS;
+  readonly roleLabel = roleLabelFn;
+
+  readonly rows = signal<UserListItem[]>([]);
+  readonly total = signal(0);
+  readonly stats = signal<Pick<UserListResult, 'pendingCount' | 'missingBranchCount' | 'inactiveCount' | 'pendingSecondRoleCount'>>({
+    pendingCount: 0,
+    missingBranchCount: 0,
+    inactiveCount: 0,
+    pendingSecondRoleCount: 0
+  });
+  readonly branches = signal<Branch[]>([]);
+  readonly maktabs = signal<Maktab[]>([]);
+  readonly loading = signal(false);
+  readonly saving = signal(false);
+  readonly busyId = signal<number | null>(null);
+  readonly error = signal<string | null>(null);
+  readonly info = signal<string | null>(null);
+
+  readonly editing = signal<UserListItem | null>(null);
+  readonly editError = signal<string | null>(null);
+  readonly formNeedsBranch = signal(false);
+  form: EditForm = this.emptyForm();
+
+  q = '';
+  roleFilter = '';
+  branchFilter: number | null = null;
+  statusFilter = '';
+  onlyMissingBranch = false;
+  includeInactive = true;
+  page = signal(1);
+  readonly pageSize = 25;
+
+  ngOnInit(): void {
+    this.load();
+    this.auth.getBranches().subscribe({ next: (b) => this.branches.set(b), error: () => {} });
+    this.auth.getMaktabs().subscribe({ next: (m) => this.maktabs.set(m), error: () => {} });
+  }
+
+  pageCount(): number {
+    return Math.max(1, Math.ceil(this.total() / this.pageSize));
+  }
+
+  load(): void {
+    this.loading.set(true);
+    this.error.set(null);
+    this.auth
+      .adminListUsers({
+        search: this.q.trim() || undefined,
+        role: this.roleFilter || undefined,
+        branchId: this.branchFilter,
+        approvalStatus: this.statusFilter || undefined,
+        onlyMissingBranch: this.onlyMissingBranch,
+        includeInactive: this.includeInactive,
+        page: this.page(),
+        pageSize: this.pageSize
+      })
+      .subscribe({
+        next: (res) => {
+          this.rows.set(res.items ?? []);
+          this.total.set(res.total ?? 0);
+          this.stats.set({
+            pendingCount: res.pendingCount,
+            missingBranchCount: res.missingBranchCount,
+            inactiveCount: res.inactiveCount,
+            pendingSecondRoleCount: res.pendingSecondRoleCount
+          });
+          this.loading.set(false);
+        },
+        error: (err) => {
+          this.loading.set(false);
+          this.error.set(err?.error?.message ?? 'خطا در دریافت فهرست کاربران');
+        }
+      });
+  }
+
+  /** با هر تغییر در باجستجو، صفحه به اول برمی‌گردد و فهرست تازه می‌شود. */
+  applySearch(): void {
+    this.page.set(1);
+    this.load();
+  }
+
+  onFormRoleChange(): void {
+    this.formNeedsBranch.set(this.needsBranch(this.form.role));
+  }
+
+  goPage(p: number): void {
+    this.page.set(p < 1 ? 1 : p);
+    this.load();
+  }
+
+  toggleInactive(value: boolean): void {
+    this.includeInactive = value;
+    this.load();
+  }
+
+  filterByApproval(status: string): void {
+    this.statusFilter = status;
+    this.onlyMissingBranch = false;
+    this.page.set(1);
+    this.load();
+  }
+
+  showMissingBranch(): void {
+    this.onlyMissingBranch = true;
+    this.statusFilter = '';
+    this.includeInactive = true;
+    this.page.set(1);
+    this.load();
+  }
+
+  goApprovals(): void {
+    this.router.navigate(['/approvals']);
+  }
+
+  needsBranch(role: string): boolean {
+    return BRANCH_REQUIRED_ROLES.includes(role);
+  }
+
+  secondOf(user: UserListItem): string {
+    return userSecondRole(user) ?? '';
+  }
+
+  approvalLabel(status: string): string {
+    return status === 'approved' ? 'تأییدشده' : status === 'pending' ? 'در انتظار' : status === 'rejected' ? 'ردشده' : status;
+  }
+
+  approvalClass(status: string): string {
+    return status === 'approved' ? 'badge badge-approved' : status === 'pending' ? 'badge badge-pending' : 'badge badge-returned';
+  }
+
+  openEdit(user: UserListItem): void {
+    this.editError.set(null);
+    this.editing.set(user);
+    this.form = {
+      name: user.name,
+      role: user.role,
+      secondRole: user.secondRole ?? '',
+      secondRoleStatus: user.secondRoleStatus ?? 'approved',
+      branchId: user.branchId,
+      maktabId: null,
+      trainingLoop: user.trainingLoop ?? '',
+      approvalStatus: user.approvalStatus,
+      active: user.active
+    };
+    this.formNeedsBranch.set(this.needsBranch(this.form.role));
+  }
+
+  cancelEdit(): void {
+    this.editing.set(null);
+    this.editError.set(null);
+  }
+
+  private emptyForm(): EditForm {
+    return {
+      name: '',
+      role: 'coach',
+      secondRole: '',
+      secondRoleStatus: 'approved',
+      branchId: null,
+      maktabId: null,
+      trainingLoop: '',
+      approvalStatus: 'approved',
+      active: true
+    };
+  }
+
+  saveEdit(): void {
+    const user = this.editing();
+    if (!user) return;
+    this.editError.set(null);
+
+    if (this.needsBranch(this.form.role) && !this.form.branchId) {
+      this.editError.set('برای این نقش باید شعبه انتخاب شود.');
+      return;
+    }
+    this.formNeedsBranch.set(this.needsBranch(this.form.role));
+
+    const payload: UpdateUserPayload = {
+      name: this.form.name.trim(),
+      role: this.form.role,
+      branchId: this.form.branchId,
+      trainingLoop: this.form.trainingLoop || null,
+      approvalStatus: this.form.approvalStatus,
+      active: this.form.active,
+      secondRole: this.form.secondRole || null,
+      secondRoleStatus: this.form.secondRole ? this.form.secondRoleStatus : null
+    };
+    if (this.form.maktabId) payload.maktabId = this.form.maktabId;
+
+    this.saving.set(true);
+    this.auth.adminUpdateUser(user.id, payload).subscribe({
+      next: (updated) => {
+        this.saving.set(false);
+        this.info.set(`تغییرات «${updated.name}» ذخیره شد.`);
+        this.editing.set(null);
+        this.load();
+      },
+      error: (err) => {
+        this.saving.set(false);
+        this.editError.set(err?.error?.message ?? 'خطا در ذخیرۀ تغییرات');
+      }
+    });
+  }
+
+  toggleActive(user: UserListItem): void {
+    this.busyId.set(user.id);
+    this.error.set(null);
+    this.auth.adminSetUserActive(user.id, !user.active).subscribe({
+      next: () => {
+        this.busyId.set(null);
+        this.info.set(user.active ? `دسترسی «${user.name}» غیرفعال شد.` : `دسترسی «${user.name}» دوباره فعال شد.`);
+        this.load();
+      },
+      error: (err) => {
+        this.busyId.set(null);
+        this.error.set(err?.error?.message ?? 'خطا در تغییر وضعیت');
+      }
+    });
+  }
+
+  remove(user: UserListItem): void {
+    const sure = window.confirm(
+      `حذف کامل «${user.name}»؟` +
+        '\n\nاگر این فرد سابقۀ تربیتی (گزارش، طرح درس، ارزیابی…) داشته باشد، حذف انجام نمی‌شود و سامانه پیشنهاد می‌دهد که حساب را غیرفعال کنید.'
+    );
+    if (!sure) return;
+    this.busyId.set(user.id);
+    this.error.set(null);
+    this.info.set(null);
+    this.auth.adminDeleteUser(user.id).subscribe({
+      next: (res) => {
+        this.busyId.set(null);
+        this.info.set(res.message);
+        this.load();
+      },
+      error: (err) => {
+        this.busyId.set(null);
+        const body = err?.error as { message?: string } | undefined;
+        this.error.set(body?.message ?? 'خطا در حذف کاربر');
+      }
+    });
+  }
+}

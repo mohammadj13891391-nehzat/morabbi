@@ -1,4 +1,5 @@
 ﻿using EducationalPlatform.Morabbi.Application.Constants;
+using EducationalPlatform.Morabbi.Application.Extensions;
 using EducationalPlatform.Morabbi.Application.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -22,7 +23,7 @@ public class AnalyticsController : MorabbiControllerBase
     {
         var current = await GetCurrentUserAsync();
         if (current is null) return Unauthorized(GenericErrorMessages.Unauthorized);
-        return Ok(await _analyticsService.GetAnalysisAsync(current.Id, current.Role, CurrentBranchId, scope, maktabId));
+        return Ok(await _analyticsService.GetAnalysisAsync(current.Id, current.EffectiveRole(), CurrentBranchId, scope, maktabId));
     }
 
     [HttpGet("charts")]
@@ -30,7 +31,7 @@ public class AnalyticsController : MorabbiControllerBase
     {
         var current = await GetCurrentUserAsync();
         if (current is null) return Unauthorized(GenericErrorMessages.Unauthorized);
-        return Ok(await _analyticsService.GetChartsAsync(current.Id, current.Role, CurrentBranchId));
+        return Ok(await _analyticsService.GetChartsAsync(current.Id, current.EffectiveRole(), CurrentBranchId));
     }
 
     [HttpGet("instructors")]
@@ -39,7 +40,7 @@ public class AnalyticsController : MorabbiControllerBase
     {
         var current = await GetCurrentUserAsync();
         if (current is null) return Unauthorized(GenericErrorMessages.Unauthorized);
-        if (current.Role == "branch_manager")
+        if (current.HasRole(RoleNames.BranchManager))
         {
             return Ok(await _analyticsService.GetInstructorsAsync(CurrentBranchId, null));
         }

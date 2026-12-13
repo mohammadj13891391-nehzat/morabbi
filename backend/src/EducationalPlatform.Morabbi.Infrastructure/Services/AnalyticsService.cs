@@ -1,3 +1,4 @@
+using EducationalPlatform.Morabbi.Application.Constants;
 using System.Linq.Expressions;
 using System.Globalization;
 using System.Text.Json.Nodes;
@@ -121,7 +122,7 @@ public class AnalyticsService : IAnalyticsService
         {
             var query = _db.Users
                 .Include(u => u.Branch)
-                .Where(u => u.Role == "coach" && u.Active && u.ApprovalStatus == "approved")
+                .Where(u => (u.Role == "coach" || u.SecondRole == "coach" && u.SecondRoleStatus == "approved") && u.Active && u.ApprovalStatus == "approved")
                 .AsQueryable();
             if (role == "branch_manager" && branchId is not null)
             {
@@ -163,7 +164,7 @@ public class AnalyticsService : IAnalyticsService
 
         var instructors = await _db.Users
             .Include(u => u.Branch)
-            .Where(u => u.Role == "coach" && u.Active && u.ApprovalStatus == "approved"
+            .Where(u => (u.Role == "coach" || u.SecondRole == "coach" && u.SecondRoleStatus == "approved") && u.Active && u.ApprovalStatus == "approved"
                 && (branchIds.Count == 0 || (u.BranchId != null && branchIds.Contains(u.BranchId.Value))))
             .OrderBy(u => u.Name)
             .ToListAsync();

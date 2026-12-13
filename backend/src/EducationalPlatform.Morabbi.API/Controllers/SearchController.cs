@@ -1,4 +1,5 @@
 ﻿using EducationalPlatform.Morabbi.Application.Constants;
+using EducationalPlatform.Morabbi.Application.Extensions;
 using EducationalPlatform.Morabbi.Application.Interfaces;
 using Microsoft.AspNetCore.Mvc;
 
@@ -21,6 +22,6 @@ public class SearchController : MorabbiControllerBase
     {
         var current = await GetCurrentUserAsync();
         if (current is null) return Unauthorized(GenericErrorMessages.Unauthorized);
-        return Ok(await _searchService.SearchAsync(q, current.Id, current.Role, CurrentBranchId, perType ?? 10));
+        return Ok(await _searchService.SearchAsync(q, current.Id, current.EffectiveRole(), CurrentBranchId, perType ?? 10));
     }
 }

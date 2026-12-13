@@ -48,6 +48,21 @@ public class MorabbiUserService : IMorabbiUserService
         }
 
         var role = RoleNames.All.Contains(request.RequestedRole) ? request.RequestedRole : RoleNames.Coach;
+
+        // مربی، مربی یار، دستیار مربی و مسئول شعبه حتماً باید شعبه داشته باشند؛
+        // بدون شعبه نیمی از دسترسی‌ها و گزارش‌های شعبه‌ای از کار می‌افتد.
+        if (RoleNames.RequiresBranch.Contains(role))
+        {
+            if (request.BranchId is null)
+            {
+                throw new InvalidOperationException($"انتخاب شعبه برای نقش «{RoleNames.Label(role)}» الزامی است.");
+            }
+            if (!await _db.Branches.AnyAsync(b => b.Id == request.BranchId))
+            {
+                throw new InvalidOperationException("شعبۀ انتخابی در سامانه وجود ندارد.");
+            }
+        }
+
         var user = new MorabbiUser
         {
             Name = request.Name,
@@ -77,15 +92,114 @@ public class MorabbiUserService : IMorabbiUserService
 
     public async Task<AuthUserDto> ApproveUserAsync(int userId, bool approved, string approvedByName)
     {
-        var user = await _db.Users.FindAsync(userId)
+        var user = await _db.Users
+            .Include(u => u.Branch)
+            .FirstOrDefaultAsync(u => u.Id == userId)
             ?? throw new KeyNotFoundException("User not found");
-        user.ApprovalStatus = approved ? "approved" : "rejected";
-        if (approved && user.RequestedRole is not null && RoleNames.All.Contains(user.RequestedRole))
+
+        if (approved)
         {
-            user.Role = user.RequestedRole;
+            var role = RoleNames.IsKnown(user.RequestedRole) ? user.RequestedRole! : user.Role;
+            if (RoleNames.RequiresBranch.Contains(role) && !user.BranchId.HasValue)
+            {
+                throw new InvalidOperationException(
+                    $"نقش «{RoleNames.Label(role)}» نیازمند شعبه است؛ پیش از تأیید، شعبۀ این فرد را انتخاب کنید.");
+            }
+            user.ApprovalStatus = RoleNames.Approved;
+            user.Role = role;
         }
+        else
+        {
+            user.ApprovalStatus = RoleNames.Rejected;
+        }
+
         user.ApprovedBy = approvedByName;
         user.ApprovedAt = DateTime.UtcNow;
+        user.UpdatedAt = DateTime.UtcNow;
+        await _db.SaveChangesAsync();
+        return ToDto(user);
+    }
+
+    public async Task<List<AuthUserDto>> GetPendingSecondRoleRequestsAsync()
+    {
+        var users = await _db.Users
+            .Include(u => u.Branch)
+            .Where(u => u.SecondRoleStatus == RoleNames.Pending)
+            .OrderByDescending(u => u.SecondRoleRequestedAt)
+            .ToListAsync();
+        return users.Select(ToDto).ToList();
+    }
+
+    /// <summary>کاربر می‌تواند برای خود نقش دوم درخواست بدهد (تأیید با مدیر).</summary>
+    public async Task<AuthUserDto> RequestSecondRoleAsync(int userId, RequestSecondRoleRequest request)
+    {
+        var user = await _db.Users.FindAsync(userId)
+            ?? throw new KeyNotFoundException("User not found");
+
+        var requested = request.Role?.Trim() ?? string.Empty;
+        if (!RoleNames.All.Contains(requested))
+        {
+            throw new InvalidOperationException("نقش درخواستی معتبر نیست.");
+        }
+        if (requested == user.Role)
+        {
+            throw new InvalidOperationException("این نقش، همان نقش اصلی شماست.");
+        }
+        if (user.SecondRole == requested && user.SecondRoleStatus == RoleNames.Pending)
+        {
+            throw new InvalidOperationException("درخواست شما برای این نقش قبلاً ثبت شده و در انتظار تأیید است.");
+        }
+        if (user.SecondRole == requested && user.SecondRoleStatus == RoleNames.Approved)
+        {
+            throw new InvalidOperationException("این نقش از پیش برای شما فعال است.");
+        }
+
+        user.SecondRole = requested;
+        user.SecondRoleStatus = RoleNames.Pending;
+        user.SecondRoleRequestedAt = DateTime.UtcNow;
+
+        // اگر نقش دوم به شعبه نیاز دارد، شعبه هم باید مشخص باشد (یا از قبل، یا در همین درخواست).
+        if (RoleNames.RequiresBranch.Contains(requested))
+        {
+            if (request.BranchId is not null)
+            {
+                if (!await _db.Branches.AnyAsync(b => b.Id == request.BranchId))
+                {
+                    throw new InvalidOperationException("شعبۀ انتخابی در سامانه وجود ندارد.");
+                }
+                user.BranchId = request.BranchId;
+            }
+            else if (!user.BranchId.HasValue)
+            {
+                throw new InvalidOperationException(
+                    $"نقش «{RoleNames.Label(requested)}» نیازمند شعبه است؛ شعبه را هم انتخاب کنید.");
+            }
+        }
+
+        user.UpdatedAt = DateTime.UtcNow;
+        await _db.SaveChangesAsync();
+        return ToDto(user);
+    }
+
+    public async Task<AuthUserDto> ReviewSecondRoleAsync(int userId, bool approved, string approvedByName)
+    {
+        var user = await _db.Users
+            .Include(u => u.Branch)
+            .FirstOrDefaultAsync(u => u.Id == userId)
+            ?? throw new KeyNotFoundException("User not found");
+        if (user.SecondRoleStatus != RoleNames.Pending)
+        {
+            throw new InvalidOperationException("درخواست نقش دومی در انتظار تأیید نیست.");
+        }
+
+        if (approved && RoleNames.RequiresBranchFor(user.SecondRole) && !user.BranchId.HasValue)
+        {
+            throw new InvalidOperationException(
+                $"نقش «{RoleNames.Label(user.SecondRole)}» نیازمند شعبه است؛ پیش از تأیید، شعبۀ این فرد را تعیین کنید.");
+        }
+
+        user.SecondRoleStatus = approved ? RoleNames.Approved : RoleNames.Rejected;
+        user.SecondRoleApprovedBy = approvedByName;
         user.UpdatedAt = DateTime.UtcNow;
         await _db.SaveChangesAsync();
         return ToDto(user);
@@ -106,7 +220,9 @@ public class MorabbiUserService : IMorabbiUserService
 
     public async Task<AuthUserDto?> FindByIdAsync(int id)
     {
-        var user = await _db.Users.FindAsync(id);
+        var user = await _db.Users
+            .Include(u => u.Branch)
+            .FirstOrDefaultAsync(u => u.Id == id);
         return user is null ? null : ToDto(user);
     }
 
@@ -156,6 +272,6 @@ public class MorabbiUserService : IMorabbiUserService
     private static AuthUserDto ToDto(MorabbiUser u) => new(
         u.Id, u.Name, u.Phone, u.NationalId, u.Role,
         u.BranchId, u.MaktabId, u.ApprovalStatus, u.TotalPoints, u.RecognitionsCount,
-        u.TrainingLoop
+        u.TrainingLoop, u.RequestedRole, u.SecondRole, u.SecondRoleStatus, u.Branch?.Name
     );
 }

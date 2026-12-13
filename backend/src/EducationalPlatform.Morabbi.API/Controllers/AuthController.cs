@@ -91,4 +91,50 @@ public class AuthController : MorabbiControllerBase
             return BadRequest(new { message = ex.Message });
         }
     }
+
+    /// <summary>درخواست نقش دوم از سوی خود کاربر (مدیر تأیید می‌کند).</summary>
+    [HttpPost("second-role")]
+    public async Task<IActionResult> RequestSecondRole([FromBody] RequestSecondRoleRequest request)
+    {
+        var current = await GetCurrentUserAsync();
+        if (current is null)
+        {
+            return Unauthorized(GenericErrorMessages.Unauthorized);
+        }
+        try
+        {
+            var updated = await _userService.RequestSecondRoleAsync(current.Id, request);
+            return Ok(new { message = "درخواست نقش دوم ثبت شد و در انتظار تأیید مدیر است.", user = updated });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+        catch (KeyNotFoundException)
+        {
+            return NotFound(GenericErrorMessages.NotFound);
+        }
+    }
+
+    /// <summary>تأیید یا رد نقش دوم (فقط مدیر).</summary>
+    [HttpPost("second-role/review")]
+    [Authorize(Roles = RoleNames.AdminManager)]
+    public async Task<IActionResult> ReviewSecondRole([FromBody] ReviewSecondRoleRequest request)
+    {
+        var current = await GetCurrentUserAsync();
+        try
+        {
+            var updated = await _userService.ReviewSecondRoleAsync(
+                request.UserId, request.Approved, current?.Name ?? "system");
+            return Ok(updated);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+        catch (KeyNotFoundException)
+        {
+            return NotFound(GenericErrorMessages.NotFound);
+        }
+    }
 }

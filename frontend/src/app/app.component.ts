@@ -65,6 +65,9 @@ interface GsGroup {
           <a routerLink="/organization" routerLinkActive="active" *ngIf="auth.isAdminManager()">
             <span class="ico">⌂</span> مکتب‌ها و شعب
           </a>
+          <a routerLink="/users" routerLinkActive="active" *ngIf="auth.canApprove()">
+            <span class="ico">☰</span> مدیریت کاربران
+          </a>
           <div class="nav-section">نهضت تربیتی</div>
           <a routerLink="/people" routerLinkActive="active"> <span class="ico">☷</span> افراد </a>
           <a routerLink="/attendance" routerLinkActive="active"> <span class="ico">✓</span> حضور و غیاب </a>

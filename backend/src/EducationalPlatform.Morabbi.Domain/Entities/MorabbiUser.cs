@@ -36,6 +36,19 @@ public class MorabbiUser
     [Column(TypeName = "nvarchar(50)")]
     public string? RequestedRole { get; set; }
 
+    /// <summary>نقش دوم (با تأیید مدیر فعال می‌شود).</summary>
+    [Column(TypeName = "nvarchar(50)")]
+    public string? SecondRole { get; set; }
+
+    /// <summary>pending | approved | rejected — وضعیت همان نقش دوم.</summary>
+    [Column(TypeName = "nvarchar(20)")]
+    public string? SecondRoleStatus { get; set; }
+
+    public DateTime? SecondRoleRequestedAt { get; set; }
+
+    [Column(TypeName = "nvarchar(200)")]
+    public string? SecondRoleApprovedBy { get; set; }
+
     public int? BranchId { get; set; }
 
     [ForeignKey(nameof(BranchId))]

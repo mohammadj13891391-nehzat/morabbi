@@ -1,3 +1,4 @@
+using EducationalPlatform.Morabbi.Application.Constants;
 using EducationalPlatform.Morabbi.Application.Interfaces;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 
@@ -35,10 +36,15 @@ public class MorabbiSyncMiddleware
                         _logger.LogInformation("👤 کاربر جدید از OTUH2 ایجاد شد: {Subject}", sub);
                     }
 
-                    var tokenRole = context.User.FindAll("role").FirstOrDefault()?.Value;
-                    if (tokenRole is not null && user.Role != tokenRole)
+                    // همگام‌سازی یک‌طرفه فقط برای توکن‌های تک‌نقشیِ کاربران نهضت‌پلاس (OTUH2).
+                    // توکن خودمان چند claim نقش دارد و از روی دیتابیس ساخته می‌شود؛ نوشتن
+                    // مجدد آن باعث می‌شد تغییر نقشِ مدیر (یا نقش دوم) در دیتابیس پاک شود.
+                    var tokenRoles = context.User.FindAll("role").Select(c => c.Value)
+                        .Where(r => !string.IsNullOrWhiteSpace(r)).Distinct().ToList();
+                    if (tokenRoles.Count == 1 && user.OidcSubject is not null
+                        && RoleNames.IsKnown(tokenRoles[0]) && user.Role != tokenRoles[0])
                     {
-                        await userService.UpdateRoleFromClaimsAsync(user.Id, tokenRole);
+                        await userService.UpdateRoleFromClaimsAsync(user.Id, tokenRoles[0]);
                     }
 
                     context.Items["MorabbiUserId"] = user.Id;

@@ -1,4 +1,5 @@
 ﻿using EducationalPlatform.Morabbi.Application.Constants;
+using EducationalPlatform.Morabbi.Application.Extensions;
 using EducationalPlatform.Morabbi.Application.Interfaces;
 using Microsoft.AspNetCore.Mvc;
 
@@ -45,7 +46,7 @@ public class CommentsController : MorabbiControllerBase
         if (current is null) return Unauthorized(GenericErrorMessages.Unauthorized);
         try
         {
-            await _commentService.DeleteAsync(id, current.Id, current.Role);
+            await _commentService.DeleteAsync(id, current.Id, current.EffectiveRole());
             return NoContent();
         }
         catch (KeyNotFoundException)
