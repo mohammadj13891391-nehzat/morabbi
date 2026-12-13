@@ -7,4 +7,5 @@ public interface IDashboardService
     Task<object> GetWeeklyKpisAsync(int? branchId);
     Task<object> GetEvaluationMetricsAsync(int evaluatorId, int? branchId);
     Task<object> GetBranchComparisonAsync();
+    Task<object> SendSmartRemindersAsync(int? branchId);
 }

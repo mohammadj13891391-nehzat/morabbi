@@ -2,7 +2,7 @@ import { CommonModule } from '@angular/common';
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/services/api.service';
-import { DailyTracker, BranchTeamSummary, DashboardData, MorabbiTask, WeeklyKpis, EvaluationMetrics, BranchComparison } from '../../core/models/morabbi.models';
+import { DailyTracker, BranchTeamSummary, DashboardData, MorabbiTask, WeeklyKpis, EvaluationMetrics, BranchComparison, SmartReminderResult } from '../../core/models/morabbi.models';
 import { notificationTypeLabel as notificationTypeLabelFn, roleLabel as roleLabelFn } from '../../core/utils/labels';
 
 @Component({
@@ -158,7 +158,12 @@ import { notificationTypeLabel as notificationTypeLabelFn, roleLabel as roleLabe
 
     <!-- Branch comparison (staff only) -->
     <div class="card" style="margin-top: 16px" *ngIf="auth.isStaff() && branchCompare()">
-      <h3 class="card-title">مقایسه شعبه‌ها</h3>
+      <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap">
+        <h3 class="card-title">مقایسه شعبه‌ها</h3>
+        <button class="btn btn-sm" (click)="sendReminders()" [disabled]="reminderBusy()">
+          {{ reminderBusy() ? 'در حال ارسال…' : 'ارسال یادآوری هوشمند' }}
+        </button>
+      </div>
       <div class="table-wrap" *ngIf="branchCompare()!.branches.length > 0">
         <table class="lp-table">
           <thead>
@@ -190,6 +195,14 @@ import { notificationTypeLabel as notificationTypeLabelFn, roleLabel as roleLabe
         </table>
       </div>
       <div class="empty" *ngIf="branchCompare()!.branches.length === 0">شعبه‌ای ثبت نشده است.</div>
+      <div class="kpi-note" *ngIf="reminderResult()" [class.warn]="reminderResult()!.sent === 0">
+        <span *ngIf="reminderResult()!.sent > 0">
+          ✅ {{ reminderResult()!.sent }} یادآوری ارسال شد
+          <span *ngIf="reminderResult()!.skipped > 0">({{ reminderResult()!.skipped }} مربی فعال یا اخیراً یادآوری‌شده رد شد)</span>
+        </span>
+        <span *ngIf="reminderResult()!.sent === 0">یادآوری جدیدی ارسال نشد — همه مربیان فعال یا اخیراً یادآوری‌شده هستند.</span>
+        <span *ngFor="let r of reminderResult()!.reminded"> • {{ r.coachName }} ({{ r.kind === 'report' ? 'گزارش' : 'ردیاب' }})</span>
+      </div>
     </div>
 
     <div class="grid-2" style="margin-top: 16px">
@@ -505,6 +518,8 @@ export class DashboardComponent implements OnInit {
   readonly kpis = signal<WeeklyKpis | null>(null);
   readonly evalMetrics = signal<EvaluationMetrics | null>(null);
   readonly branchCompare = signal<BranchComparison | null>(null);
+  readonly reminderResult = signal<SmartReminderResult | null>(null);
+  readonly reminderBusy = signal(false);
   readonly error = signal<string | null>(null);
 
   private readonly today = new Date().toISOString().slice(0, 10);
@@ -555,6 +570,20 @@ export class DashboardComponent implements OnInit {
         }
       });
     }
+  }
+
+  sendReminders(): void {
+    if (this.reminderBusy()) return;
+    this.reminderBusy.set(true);
+    this.auth.sendSmartReminders().subscribe({
+      next: (r) => {
+        this.reminderResult.set(r);
+        this.reminderBusy.set(false);
+      },
+      error: () => {
+        this.reminderBusy.set(false);
+      }
+    });
   }
 
   todayTracker(): DailyTracker | undefined {
