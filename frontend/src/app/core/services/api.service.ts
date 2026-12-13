@@ -32,6 +32,7 @@ import {
   BranchTeamSummary,
   WeeklyKpis,
   EvaluationMetrics,
+  BranchComparison,
   DailyReport,
   DailyTracker,
   Evaluation,
@@ -132,6 +133,10 @@ export class AuthService {
     let params = new HttpParams();
     if (branchId != null) params = params.set('branchId', branchId.toString());
     return this.http.get<EvaluationMetrics>(`${this.base}/api/dashboard/evaluation-metrics`, { params });
+  }
+
+  getBranchComparison(): Observable<BranchComparison> {
+    return this.http.get<BranchComparison>(`${this.base}/api/dashboard/branch-comparison`);
   }
 
   getReports(branchId?: number): Observable<DailyReport[]> {

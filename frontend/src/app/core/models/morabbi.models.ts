@@ -495,6 +495,23 @@ export interface EvaluationMetrics {
   attendanceRatePercent: number;
 }
 
+// ===== Branch Comparison (admin/manager) =====
+export interface BranchComparisonRow {
+  branchId: number;
+  branchName: string;
+  coachCount: number;
+  activeCoaches: number;
+  reports30d: number;
+  tracker7d: number;
+  trackerCoveragePercent: number;
+  sessionsCount: number;
+}
+
+export interface BranchComparison {
+  generatedAt: string;
+  branches: BranchComparisonRow[];
+}
+
 export interface ApproveUserPayload {
   userId: number;
   approved: boolean;
