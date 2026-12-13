@@ -209,7 +209,7 @@ export class LessonPlanDetailComponent implements OnInit {
   readonly plan = signal<LessonPlan | null>(null);
   readonly criteria = signal<EvaluationCriteria[]>([]);
   readonly evaluations = signal<Evaluation[]>([]);
-  readonly scores = signal<Record<number, number>>({});
+  readonly scores = signal<Record<number, number | undefined>>({});
   readonly editingEvalId = signal<number | null>(null);
   readonly returnMode = signal(false);
   readonly busy = signal(false);

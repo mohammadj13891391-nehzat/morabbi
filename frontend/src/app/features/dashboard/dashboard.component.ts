@@ -1,4 +1,4 @@
-import { AsyncPipe, CommonModule } from '@angular/common';
+import { CommonModule } from '@angular/common';
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/services/api.service';
@@ -7,7 +7,7 @@ import { notificationTypeLabel as notificationTypeLabelFn, roleLabel as roleLabe
 
 @Component({
   selector: 'app-dashboard',
-  imports: [CommonModule, AsyncPipe, RouterLink],
+  imports: [CommonModule, RouterLink],
   template: `
     <div class="page-header">
       <h1 class="page-title">داشبورد</h1>

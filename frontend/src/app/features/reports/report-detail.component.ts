@@ -113,7 +113,7 @@ import {
           درصد پیشنهادی AI: <strong>{{ aiResult()!.suggestedPercent }}٪</strong>
         </div>
         <div *ngIf="aiResult()!.suggestedComment" class="ai-comment">{{ aiResult()!.suggestedComment }}</div>
-        <ul *ngIf="aiResult()!.suggestions?.length" class="ai-suggestions">
+        <ul *ngIf="aiResult()!.suggestions.length" class="ai-suggestions">
           <li *ngFor="let s of aiResult()!.suggestions">{{ s }}</li>
         </ul>
       </div>
@@ -196,7 +196,7 @@ export class ReportDetailComponent implements OnInit {
   readonly report = signal<DailyReport | null>(null);
   readonly criteria = signal<EvaluationCriteria[]>([]);
   readonly evaluations = signal<Evaluation[]>([]);
-  readonly scores = signal<Record<number, number>>({});
+  readonly scores = signal<Record<number, number | undefined>>({});
   readonly editingEvalId = signal<number | null>(null);
   readonly returnMode = signal(false);
   readonly busy = signal(false);
