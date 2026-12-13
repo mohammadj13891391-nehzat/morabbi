@@ -75,4 +75,65 @@ public class DashboardService : IDashboardService
             returned = map.GetValueOrDefault("RETURNED", 0)
         };
     }
+
+    public async Task<object> GetBranchTeamAsync(int branchId)
+    {
+        var coaches = await _db.Users
+            .Where(u => u.BranchId == branchId && u.Active)
+            .OrderBy(u => u.Name)
+            .Select(u => new { u.Id, u.Name, u.Role, u.TotalPoints })
+            .ToListAsync();
+
+        var coachIds = coaches.Select(c => c.Id).ToList();
+        var now = DateTime.UtcNow;
+        var since30 = now.AddDays(-30);
+        var since7 = now.AddDays(-7);
+
+        var reportStats = await _db.DailyReports
+            .Where(r => coachIds.Contains(r.InstructorId) && r.Date >= since30)
+            .GroupBy(r => r.InstructorId)
+            .Select(g => new
+            {
+                InstructorId = g.Key,
+                Count = g.Count(),
+                LastDate = g.Max(r => r.Date)
+            })
+            .ToDictionaryAsync(x => x.InstructorId, x => new { x.Count, x.LastDate });
+
+        var trackerStats = await _db.DailyTrackers
+            .Where(t => coachIds.Contains(t.InstructorId) && t.CreatedAt >= since7)
+            .GroupBy(t => t.InstructorId)
+            .Select(g => new { InstructorId = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => x.InstructorId, x => x.Count);
+
+        var rows = coaches.Select(c =>
+        {
+            reportStats.TryGetValue(c.Id, out var rep);
+            trackerStats.TryGetValue(c.Id, out var trackedDays);
+            var reports30d = rep?.Count ?? 0;
+            var lastReport = rep?.LastDate;
+            var inactive = lastReport is null || lastReport < since7;
+            return new
+            {
+                coachId = c.Id,
+                name = c.Name,
+                role = c.Role,
+                totalPoints = c.TotalPoints,
+                reports30d,
+                lastReportAt = lastReport,
+                trackedDays7d = trackedDays,
+                inactive
+            };
+        }).ToList();
+
+        return new
+        {
+            branchId,
+            totalCoaches = rows.Count,
+            activeCoaches = rows.Count(r => !r.inactive),
+            inactiveCoaches = rows.Count(r => r.inactive),
+            totalReports30d = rows.Sum(r => r.reports30d),
+            coaches = rows
+        };
+    }
 }

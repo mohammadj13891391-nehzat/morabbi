@@ -2,7 +2,7 @@ import { CommonModule } from '@angular/common';
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/services/api.service';
-import { DailyTracker, DashboardData, MorabbiTask } from '../../core/models/morabbi.models';
+import { DailyTracker, BranchTeamSummary, DashboardData, MorabbiTask } from '../../core/models/morabbi.models';
 import { notificationTypeLabel as notificationTypeLabelFn, roleLabel as roleLabelFn } from '../../core/utils/labels';
 
 @Component({
@@ -28,6 +28,57 @@ import { notificationTypeLabel as notificationTypeLabelFn, roleLabel as roleLabe
         <a routerLink="/tasks" class="btn btn-sm btn-secondary">وظایف من</a>
         <a routerLink="/sessions" class="btn btn-sm btn-secondary">جلسات</a>
       </div>
+    </div>
+
+    <!-- Branch team monitoring (staff only) -->
+    <div class="card" style="margin-top: 16px" *ngIf="auth.isStaff() && team()">
+      <h3 class="card-title">نظارت تیم شعبه</h3>
+      <div class="today-row">
+        <div class="today-metric">
+          <div class="today-num">{{ team()!.totalCoaches }}</div>
+          <div class="today-label">مربیان شعبه</div>
+        </div>
+        <div class="today-metric">
+          <div class="today-num">{{ team()!.activeCoaches }}</div>
+          <div class="today-label">فعال (۷ روز اخیر)</div>
+        </div>
+        <div class="today-metric">
+          <div class="today-num" [class.warn-num]="team()!.inactiveCoaches > 0">{{ team()!.inactiveCoaches }}</div>
+          <div class="today-label">کم‌فعال / بدون گزارش</div>
+        </div>
+        <div class="today-metric">
+          <div class="today-num">{{ team()!.totalReports30d }}</div>
+          <div class="today-label">گزارش ۳۰ روز اخیر</div>
+        </div>
+      </div>
+
+      <div class="table-wrap" *ngIf="team()!.coaches.length > 0">
+        <table class="lp-table">
+          <thead>
+            <tr>
+              <th>مربی</th>
+              <th>گزارش (۳۰ روز)</th>
+              <th>آخرین گزارش</th>
+              <th>ردیاب (۷ روز)</th>
+              <th>وضعیت</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let c of team()!.coaches">
+              <td>{{ c.name }}</td>
+              <td>{{ c.reports30d }}</td>
+              <td dir="ltr">{{ c.lastReportAt ? (c.lastReportAt | date: 'yyyy/MM/dd') : '—' }}</td>
+              <td>{{ c.trackedDays7d }}/7</td>
+              <td>
+                <span class="badge" [class.badge-warn]="c.inactive">
+                  {{ c.inactive ? 'کم‌فعال' : 'فعال' }}
+                </span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="empty" *ngIf="team()!.coaches.length === 0">مربی فعالی در این شعبه ثبت نشده است.</div>
     </div>
 
     <div class="grid-2" style="margin-top: 16px">
@@ -309,6 +360,16 @@ import { notificationTypeLabel as notificationTypeLabelFn, roleLabel as roleLabe
       text-decoration: line-through;
       color: var(--lp-muted);
     }
+    .warn-num {
+      color: #c05621;
+    }
+    .badge-warn {
+      background: #fff3e0;
+      color: #c05621;
+    }
+    .table-wrap {
+      overflow-x: auto;
+    }
   `
 })
 export class DashboardComponent implements OnInit {
@@ -318,6 +379,7 @@ export class DashboardComponent implements OnInit {
   readonly data = signal<DashboardData | null>(null);
   readonly tasks = signal<MorabbiTask[]>([]);
   readonly trackers = signal<DailyTracker[]>([]);
+  readonly team = signal<BranchTeamSummary | null>(null);
   readonly error = signal<string | null>(null);
 
   private readonly today = new Date().toISOString().slice(0, 10);
@@ -341,6 +403,15 @@ export class DashboardComponent implements OnInit {
         // Keep dashboard usable even if tracker fails.
       }
     });
+
+    if (this.auth.isStaff()) {
+      this.auth.getBranchTeam().subscribe({
+        next: (t) => this.team.set(t),
+        error: () => {
+          // Branch team card is optional.
+        }
+      });
+    }
   }
 
   todayTracker(): DailyTracker | undefined {

@@ -27,4 +27,24 @@ public class DashboardController : MorabbiControllerBase
         var branchId = CurrentRole == "branch_manager" ? (current.BranchId ?? CurrentBranchId) : CurrentBranchId;
         return Ok(await _dashboardService.GetSummaryAsync(current.Id, current.Role, branchId));
     }
+
+    [HttpGet("branch-team")]
+    public async Task<IActionResult> GetBranchTeam([FromQuery] int? branchId)
+    {
+        var current = await GetCurrentUserAsync();
+        if (current is null)
+        {
+            return Unauthorized(GenericErrorMessages.Unauthorized);
+        }
+        if (!IsStaff)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, GenericErrorMessages.Forbidden);
+        }
+        var resolved = branchId ?? (CurrentRole == RoleNames.BranchManager ? (current.BranchId ?? CurrentBranchId) : CurrentBranchId);
+        if (!resolved.HasValue)
+        {
+            return BadRequest(new { message = "شعبه مشخص نشده است." });
+        }
+        return Ok(await _dashboardService.GetBranchTeamAsync(resolved.Value));
+    }
 }
