@@ -76,10 +76,14 @@ public class DashboardService : IDashboardService
         };
     }
 
-    public async Task<object> GetBranchTeamAsync(int branchId)
+    public async Task<object> GetBranchTeamAsync(int? branchId)
     {
-        var coaches = await _db.Users
-            .Where(u => u.BranchId == branchId && u.Active)
+        var coachQuery = _db.Users.Where(u => u.Active);
+        if (branchId.HasValue)
+        {
+            coachQuery = coachQuery.Where(u => u.BranchId == branchId);
+        }
+        var coaches = await coachQuery
             .OrderBy(u => u.Name)
             .Select(u => new { u.Id, u.Name, u.Role, u.TotalPoints })
             .ToListAsync();
@@ -193,6 +197,94 @@ public class DashboardService : IDashboardService
             reportsReturned,
             plansWeek,
             sessionsWeek
+        };
+    }
+
+    public async Task<object> GetEvaluationMetricsAsync(int evaluatorId, int? branchId)
+    {
+        var now = DateTime.UtcNow;
+        var monthStart = now.AddMonths(-1);
+
+        var evalQuery = _db.Evaluations.Where(e => e.EvaluatorId == evaluatorId);
+        var sessionQuery = _db.Sessions.AsQueryable();
+        var attendanceQuery = _db.Attendances.AsQueryable();
+
+        if (branchId.HasValue)
+        {
+            var userIds = await _db.Users.Where(u => u.BranchId == branchId && u.Active)
+                .Select(u => u.Id).ToListAsync();
+            evalQuery = evalQuery.Where(e => userIds.Contains(e.TargetId) || userIds.Contains(e.EvaluatorId));
+            sessionQuery = sessionQuery.Where(s => userIds.Contains(s.InstructorId));
+        }
+
+        // Evaluation counts
+        var totalEvals = await evalQuery.CountAsync();
+        var approvedEvals = await evalQuery.CountAsync(e => e.Status == "APPROVED" || e.Status == "FINALIZED");
+        var evalMonth = await evalQuery.CountAsync(e => e.CreatedAt >= monthStart);
+
+        // Average score (parse JSON Scores)
+        var recentEvals = await evalQuery
+            .Where(e => e.CreatedAt >= monthStart && e.Scores != null && e.Scores != "{}")
+            .Select(e => e.Scores)
+            .Take(50)
+            .ToListAsync();
+        double? avgScore = null;
+        if (recentEvals.Count > 0)
+        {
+            var parsed = recentEvals
+                .Select(s =>
+                {
+                    try 
+                    { 
+                        var dict = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, double>>(s);
+                        return dict != null ? (double?)dict.Values.Average() : null; 
+                    }
+                    catch { return null; }
+                })
+                .Where(v => v.HasValue).Select(v => v.Value).ToList();
+            if (parsed.Count > 0) avgScore = Math.Round(parsed.Average(), 2);
+        }
+
+        // Session coverage: sessions held vs sessions evaluated
+        var totalSessions = await sessionQuery.CountAsync();
+        var sessionsMonth = await sessionQuery.CountAsync(s =>
+            s.CreatedAt >= monthStart || (s.Date != null && s.Date.Length > 0 && 
+                string.Compare(s.Date, monthStart.ToString("yyyy-MM-dd")) >= 0));
+        var evaluatedSessionIds = await evalQuery
+            .Where(e => e.TargetType == "session" && e.CreatedAt >= monthStart)
+            .Select(e => e.TargetId)
+            .Distinct()
+            .ToListAsync();
+        var sessionCoverage = totalSessions > 0
+            ? Math.Round(100.0 * evaluatedSessionIds.Count / totalSessions, 1)
+            : 0;
+
+        // Student training progress: attendance rate (PRESENT / total records in last month)
+        var recentAttendance = await attendanceQuery
+            .Where(a => a.CreatedAt >= monthStart)
+            .Select(a => a.Status)
+            .ToListAsync();
+        var presentCount = recentAttendance.Count(s => s == "PRESENT");
+        var attendanceRate = recentAttendance.Count > 0
+            ? Math.Round(100.0 * presentCount / recentAttendance.Count, 1)
+            : 0;
+
+        var totalStudents = await _db.People.CountAsync();
+
+        return new
+        {
+            evaluatorId,
+            period = new { from = monthStart.ToString("yyyy-MM-dd"), to = now.ToString("yyyy-MM-dd") },
+            totalEvaluations = totalEvals,
+            approvedEvaluations = approvedEvals,
+            evaluationsThisMonth = evalMonth,
+            averageScore = avgScore,
+            totalSessions,
+            sessionsThisMonth = sessionsMonth,
+            sessionCoveragePercent = sessionCoverage,
+            studentsThisMonth = totalStudents,
+            attendanceRecords = recentAttendance.Count,
+            attendanceRatePercent = attendanceRate
         };
     }
 }

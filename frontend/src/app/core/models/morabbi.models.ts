@@ -457,7 +457,7 @@ export interface BranchTeamCoach {
 }
 
 export interface BranchTeamSummary {
-  branchId: number;
+  branchId: number | null;
   totalCoaches: number;
   activeCoaches: number;
   inactiveCoaches: number;
@@ -477,6 +477,22 @@ export interface WeeklyKpis {
   reportsReturned: number;
   plansWeek: number;
   sessionsWeek: number;
+}
+
+// ===== Evaluation Metrics (evaluator/manager) =====
+export interface EvaluationMetrics {
+  evaluatorId: number;
+  period: { from: string; to: string };
+  totalEvaluations: number;
+  approvedEvaluations: number;
+  evaluationsThisMonth: number;
+  averageScore: number | null;
+  totalSessions: number;
+  sessionsThisMonth: number;
+  sessionCoveragePercent: number;
+  studentsThisMonth: number;
+  attendanceRecords: number;
+  attendanceRatePercent: number;
 }
 
 export interface ApproveUserPayload {
