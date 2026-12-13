@@ -560,3 +560,17 @@
 - تست: `npx ng build` نهضت‌پلاس ✅ (43s) + مرورگر (:4201، ورود Mock «مربی») → `/coach/policies`:
   سیاست‌ها در منو ✅، ۲ سیاست جاری ✅، فقط rollout شعبهٔ خودی ✅، بدون فرم/ویرایش برای مربی ✅؛
   خطاهای کنسول فقط WebSocket هَب خود نهضت (:3000، از قبل موجود، بی‌ربط)
+
+### ویجت گزارش مورابی در داشبورد ستاد nehzat-plus + رفع warning CS0472 (مورابی)
+- **مورابی:** فیلتر بی‌معنی `r.BranchId != null` روی ستون غیرnullable در `DashboardService` حذف شد
+  (warning CS0472 که در فاز ۳.۱ وارد شده بود) → build بدون این warning ✅ + `dotnet test` 34/34 ✅
+- **نهضت‌پلاس (بکند):** `IMorabbiSummaryClient` + `MorabbiSummaryClient` (پروکسی `GET /api/admin/morabbi/summary`
+  با هدر `X-Internal-Key`، کش ۵ دقیقه‌ای، timeout ۱۰ ثانیه، بدون افشای کلید به مرورگر)
+  + کنترلر `AdminMorabbiController` با `[Authorize(Roles = "admin,manager,headquarters")]`
+  + `MorabbiApi:BaseUrl/Key` در appsettings (کلید dev فقط در appsettings.Development.json)
+- **نهضت‌پلاس (فرانت):** `MorabbiSummaryService` + کارت «گزارش سامانهٔ مورابی» در `headquarters-dashboard`
+  (شعب/مربیان/گزارش‌های ماه/سیاست‌های جاری، هشدارها، جدول پیشرفت سیاست‌ها)
+  + `catchError` روی سیگنال‌های قبلی داشبورد تا ۴۰۴های قدیمی رندر کارت را متوقف نکند
+- تست API: ستاد=۲۰۰ با دادهٔ واقعی (۶ شعبه/۱ مربی/۲ سیاست) ✅ | مربی=۴۰۳ ✅ | بدون توکن=۴۰۱ ✅
+- تست UI: `npx ng build` نهضت‌پلاس ✅ + مرورگر (:4201، نقش «ستاد») → کارت با دادهٔ واقعی ✅
+  (خطاهای کنسول فقط ۴۰۴های قبلی `/admin/headquarters/*` که endpointشان در بکند موجود نیست)
