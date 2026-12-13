@@ -34,44 +34,121 @@ const ITEMS: Array<{ key: BoolKey; label: string }> = [
     <div class="alert alert-success" *ngIf="info()">{{ info() }}</div>
 
     <div class="card">
-      <h3 class="card-title">ثبت روز {{ date }}</h3>
+      <div class="tracker-head">
+        <div>
+          <h3 class="card-title" style="margin-bottom: 4px">ثبت روز {{ date }}</h3>
+          <p class="hint" style="margin: 0">هر موردی که تازه تیک بخورد، یک امتیاز به شما تعلق می‌گیرد.</p>
+        </div>
+        <div class="score-box">
+          <div class="score-num">{{ selectedCount() }} / {{ items().length }}</div>
+          <div class="score-label">پیشرفت امروز</div>
+        </div>
+      </div>
+
+      <div class="progress-track" aria-label="پیشرفت روزانه">
+        <div class="progress-fill" [style.width.%]="progressPercent()"></div>
+      </div>
+
+      <div class="quick-actions">
+        <button type="button" class="btn btn-secondary btn-sm" (click)="selectPrayers()">همه نمازها</button>
+        <button type="button" class="btn btn-secondary btn-sm" (click)="selectAll()">انتخاب همه</button>
+        <button type="button" class="btn btn-secondary btn-sm" (click)="clearAll()">پاک کردن</button>
+      </div>
+
       <div class="tracker-grid">
-        <label class="tracker-item" *ngFor="let it of items()">
+        <label class="tracker-item" *ngFor="let it of items()" [class.checked]="form[it.key]">
           <input type="checkbox" [(ngModel)]="form[it.key]" [disabled]="busy()" />
           <span>{{ it.label }}</span>
         </label>
       </div>
-      <button class="btn" [disabled]="busy()" (click)="save()">ثبت</button>
-      <span class="hint">هر موردی که تازه تیک بخورد، یک امتیاز به شما تعلق می‌گیرد.</span>
+
+      <div class="actions-row">
+        <button class="btn" [disabled]="busy()" (click)="save()">
+          {{ busy() ? 'در حال ثبت...' : 'ثبت فعالیت‌ها' }}
+        </button>
+        <span class="hint" *ngIf="selectedCount() === items().length">همه موارد امروز تکمیل شده است.</span>
+      </div>
     </div>
 
     <div class="card" style="margin-top: 16px">
       <h3 class="card-title">تاریخچه (۱۴ روز اخیر)</h3>
       <div class="empty" *ngIf="history().length === 0">رویدادی ثبت نشده است.</div>
-      <table class="lp-table" *ngIf="history().length > 0">
-        <thead>
-          <tr>
-            <th>تاریخ</th>
-            <th *ngFor="let it of items()">{{ it.short }}</th>
-            <th>نمره</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr *ngFor="let d of history()">
-            <td>{{ d.date }}</td>
-            <td *ngFor="let it of items()">
-              <span class="dot" [class.on]="d[it.key]">✓</span>
-            </td>
-            <td>
-              <strong>{{ score(d) }}</strong
-              >/۱۰
-            </td>
-          </tr>
-        </tbody>
-      </table>
+      <div class="table-wrap" *ngIf="history().length > 0">
+        <table class="lp-table">
+          <thead>
+            <tr>
+              <th>تاریخ</th>
+              <th *ngFor="let it of items()">{{ it.short }}</th>
+              <th>نمره</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let d of history()">
+              <td dir="ltr">{{ d.date }}</td>
+              <td *ngFor="let it of items()">
+                <span class="dot" [class.on]="d[it.key]">{{ d[it.key] ? '✓' : '·' }}</span>
+              </td>
+              <td>
+                <strong>{{ score(d) }}</strong
+                >/۱۰
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
     </div>
   `,
   styles: `
+    .tracker-head {
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      align-items: flex-start;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+    .score-box {
+      text-align: center;
+      padding: 10px 14px;
+      border: 1px solid var(--lp-border);
+      border-radius: 10px;
+      background: #f8faf9;
+      min-width: 110px;
+    }
+    .score-num {
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--lp-primary);
+    }
+    .score-label {
+      font-size: 12px;
+      color: var(--lp-muted);
+      margin-top: 4px;
+    }
+    .progress-track {
+      width: 100%;
+      height: 10px;
+      background: #e9efec;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-bottom: 12px;
+    }
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #2f855a, #4aa37a);
+      border-radius: 999px;
+      transition: width 0.2s ease;
+    }
+    .quick-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+    .btn-sm {
+      padding: 6px 10px;
+      font-size: 12px;
+    }
     .tracker-grid {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
@@ -88,23 +165,36 @@ const ITEMS: Array<{ key: BoolKey; label: string }> = [
       margin-bottom: 0;
       cursor: pointer;
       background: var(--lp-surface);
+      transition: all 0.15s ease;
     }
-    .tracker-item:has(input:checked) {
+    .tracker-item.checked {
       border-color: var(--lp-primary);
       background: #f0f7f4;
+    }
+    .tracker-item:hover {
+      border-color: #9fbdb0;
     }
     .tracker-item input {
       width: auto;
     }
+    .actions-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
     .hint {
-      display: block;
-      margin-top: 8px;
       font-size: 12px;
       color: var(--lp-muted);
+    }
+    .table-wrap {
+      overflow-x: auto;
     }
     .dot {
       color: #cbd5d0;
       text-align: center;
+      display: inline-block;
+      min-width: 16px;
     }
     .dot.on {
       color: var(--lp-success);
@@ -138,13 +228,18 @@ export class DailyTrackerComponent implements OnInit {
 
   ngOnInit(): void {
     this.loadHistory();
-    this.loadDay();
   }
 
   loadHistory(): void {
     this.auth.getTracker(14).subscribe({
-      next: (list) => this.history.set(list),
-      error: (err) => this.error.set(err?.error?.message ?? 'خطا در دریافت ردیاب')
+      next: (list) => {
+        this.history.set(list);
+        this.loadDay();
+      },
+      error: (err) => {
+        this.error.set(err?.error?.message ?? 'خطا در دریافت ردیاب');
+        this.loadDay();
+      }
     });
   }
 
@@ -186,9 +281,10 @@ export class DailyTrackerComponent implements OnInit {
     this.error.set(null);
     this.info.set(null);
     this.auth.upsertTracker({ ...this.form, date: this.date }).subscribe({
-      next: () => {
+      next: (saved) => {
         this.busy.set(false);
-        this.info.set('ثبت شد. امتیازهای جدید محاسبه شد.');
+        this.info.set('فعالیت‌های روزانه با موفقیت ثبت شد.');
+        this.applyTracker(saved);
         this.loadHistory();
       },
       error: (err) => {
@@ -200,5 +296,56 @@ export class DailyTrackerComponent implements OnInit {
 
   score(d: DailyTracker): number {
     return ITEMS.reduce((sum, it) => sum + (d[it.key] ? 1 : 0), 0);
+  }
+
+  selectedCount(): number {
+    return ITEMS.reduce((sum, it) => sum + (this.form[it.key] ? 1 : 0), 0);
+  }
+
+  progressPercent(): number {
+    return Math.round((this.selectedCount() / ITEMS.length) * 100);
+  }
+
+  selectPrayers(): void {
+    this.form = {
+      ...this.form,
+      salat_fajr: true,
+      salat_zuhr: true,
+      salat_asr: true,
+      salat_maghrib: true,
+      salat_isha: true
+    };
+  }
+
+  selectAll(): void {
+    const next = { ...this.form };
+    for (const it of ITEMS) {
+      next[it.key] = true;
+    }
+    this.form = next;
+  }
+
+  clearAll(): void {
+    const next = { ...this.form };
+    for (const it of ITEMS) {
+      next[it.key] = false;
+    }
+    this.form = next;
+  }
+
+  private applyTracker(day: DailyTracker): void {
+    this.form = {
+      date: day.date,
+      salat_fajr: day.salat_fajr,
+      salat_zuhr: day.salat_zuhr,
+      salat_asr: day.salat_asr,
+      salat_maghrib: day.salat_maghrib,
+      salat_isha: day.salat_isha,
+      dhikr_morning: day.dhikr_morning,
+      dhikr_evening: day.dhikr_evening,
+      quran: day.quran,
+      fasting: day.fasting,
+      study: day.study
+    };
   }
 }
