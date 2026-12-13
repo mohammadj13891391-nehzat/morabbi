@@ -444,6 +444,41 @@ export interface DashboardData {
   recentNotifications: Notification[];
 }
 
+// ===== Branch team (branch manager monitoring) =====
+export interface BranchTeamCoach {
+  coachId: number;
+  name: string;
+  role: string;
+  totalPoints: number;
+  reports30d: number;
+  lastReportAt: string | null;
+  trackedDays7d: number;
+  inactive: boolean;
+}
+
+export interface BranchTeamSummary {
+  branchId: number;
+  totalCoaches: number;
+  activeCoaches: number;
+  inactiveCoaches: number;
+  totalReports30d: number;
+  coaches: BranchTeamCoach[];
+}
+
+// ===== Weekly KPIs (manager/evaluator) =====
+export interface WeeklyKpis {
+  period: { from: string; to: string };
+  coachCount: number;
+  trackerCoveragePercent: number;
+  reportsWeek: number;
+  reportsPrevWeek: number;
+  reportDeltaPercent: number;
+  reportsApproved: number;
+  reportsReturned: number;
+  plansWeek: number;
+  sessionsWeek: number;
+}
+
 export interface ApproveUserPayload {
   userId: number;
   approved: boolean;

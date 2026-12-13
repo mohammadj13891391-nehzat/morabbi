@@ -3,7 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthService } from './core/services/api.service';
-import { GlobalSearchResult, SearchHit } from './core/models/morabbi.models';
+import { GlobalSearchResult, Notification, SearchHit } from './core/models/morabbi.models';
 import { roleLabel as roleLabelFn } from './core/utils/labels';
 
 interface GsGroup {
@@ -74,6 +74,29 @@ interface GsGroup {
           <a routerLink="/books" routerLinkActive="active"> <span class="ico">▤</span> کتاب‌ها </a>
           <a routerLink="/profile" routerLinkActive="active"> <span class="ico">☺</span> پروفایل </a>
         </nav>
+        <div class="notif-area">
+          <button class="notif-bell" type="button" (click)="toggleNotifs()" title="اعلان‌ها">
+            <span class="bell-ico">◔</span>
+            <span>اعلان‌ها</span>
+            <span class="notif-badge" *ngIf="unreadCount() > 0">{{ unreadCount() }}</span>
+          </button>
+          <div class="notif-panel" *ngIf="notifsOpen()">
+            <div class="notif-head">
+              <strong>اعلان‌ها</strong>
+              <button class="btn btn-secondary btn-sm" type="button" (click)="markAllRead()" *ngIf="unreadCount() > 0">
+                خواندن همه
+              </button>
+            </div>
+            <div class="notif-empty" *ngIf="notifs().length === 0">اعلانی وجود ندارد.</div>
+            <ul class="notif-list" *ngIf="notifs().length > 0">
+              <li *ngFor="let n of notifs().slice(0, 8)" class="notif-item" [class.unread]="!n.isRead">
+                <div class="notif-title">{{ n.title }}</div>
+                <div class="notif-body" *ngIf="n.body">{{ n.body }}</div>
+                <div class="notif-time">{{ n.createdAt | date: 'yyyy/MM/dd HH:mm' }}</div>
+              </li>
+            </ul>
+          </div>
+        </div>
         <div class="sidebar-footer">
           <div class="user-chip" *ngIf="auth.user()">
             <div class="user-name">{{ auth.user()!.name }}</div>
@@ -158,6 +181,105 @@ interface GsGroup {
       display: flex;
       flex-direction: column;
       gap: 10px;
+    }
+    .notif-area {
+      position: relative;
+      padding: 0 12px 10px;
+    }
+    .notif-bell {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      color: var(--lp-sidebar-text);
+      border-radius: 8px;
+      padding: 9px 12px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .notif-bell:hover {
+      background: rgba(255, 255, 255, 0.1);
+    }
+    .bell-ico {
+      color: var(--lp-accent);
+    }
+    .notif-badge {
+      margin-right: auto;
+      background: #e53e3e;
+      color: #fff;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      min-width: 20px;
+      height: 20px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 6px;
+    }
+    .notif-panel {
+      position: absolute;
+      bottom: calc(100% + 6px);
+      right: 12px;
+      left: 12px;
+      z-index: 60;
+      background: #fff;
+      color: var(--lp-text, #222);
+      border-radius: 10px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+      padding: 10px;
+      max-height: 60vh;
+      overflow-y: auto;
+    }
+    .notif-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+      font-size: 13px;
+    }
+    .notif-empty {
+      padding: 14px;
+      text-align: center;
+      font-size: 13px;
+      color: var(--lp-muted, #666);
+    }
+    .notif-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .notif-item {
+      border: 1px solid #eef2f0;
+      border-radius: 8px;
+      padding: 8px 10px;
+      background: #fbfdfc;
+    }
+    .notif-item.unread {
+      border-color: #c6e6d6;
+      background: #f0f7f4;
+    }
+    .notif-title {
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .notif-body {
+      font-size: 12px;
+      color: var(--lp-muted, #666);
+      margin-top: 3px;
+    }
+    .notif-time {
+      font-size: 11px;
+      color: var(--lp-muted, #999);
+      margin-top: 4px;
+      direction: ltr;
+      text-align: right;
     }
     .user-name {
       color: #fff;
@@ -260,6 +382,40 @@ export class AppComponent {
   private gsTimer: ReturnType<typeof setTimeout> | null = null;
   private gsBlurTimer: ReturnType<typeof setTimeout> | null = null;
 
+  readonly notifs = signal<Notification[]>([]);
+  readonly unreadCount = signal(0);
+  readonly notifsOpen = signal(false);
+
+  toggleNotifs(): void {
+    const next = !this.notifsOpen();
+    this.notifsOpen.set(next);
+    if (next) this.loadNotifs();
+  }
+
+  loadNotifs(): void {
+    this.auth.getNotifications().subscribe({
+      next: (r) => {
+        this.notifs.set(r.notifications ?? []);
+        this.unreadCount.set(r.unreadCount ?? 0);
+      },
+      error: () => {
+        // Notification panel stays empty on failure.
+      }
+    });
+  }
+
+  markAllRead(): void {
+    this.auth.markAllNotificationsRead().subscribe({
+      next: () => {
+        this.notifs.update((list) => list.map((n) => ({ ...n, isRead: true })));
+        this.unreadCount.set(0);
+      },
+      error: () => {
+        // Ignore and keep current state.
+      }
+    });
+  }
+
   onGlobalSearch(): void {
     if (this.gsTimer) clearTimeout(this.gsTimer);
     const q = this.gq.trim();
@@ -330,6 +486,9 @@ export class AppComponent {
         navigator.serviceWorker.register('/sw.js').catch(() => undefined);
       }
     });
+    if (this.auth.isAuthenticated()) {
+      this.loadNotifs();
+    }
   }
 
   logout(): void {

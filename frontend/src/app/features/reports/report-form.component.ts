@@ -74,12 +74,21 @@ const emptyForm = (): ReportForm => ({
   imports: [CommonModule, FormsModule],
   template: `
     <div class="page-header">
-      <h1 class="page-title">{{ editId() ? 'ویرایش گزارش' : 'گزارش جدید' }}</h1>
+      <div>
+        <h1 class="page-title">{{ editId() ? 'ویرایش گزارش' : 'گزارش جدید' }}</h1>
+        <p class="hint" *ngIf="!editId()">برای ثبت سریع‌تر می‌توانید از قالب آماده استفاده کنید.</p>
+      </div>
+      <div class="toolbar" *ngIf="!editId()">
+        <button type="button" class="btn btn-secondary btn-sm" (click)="applyTemplate('daily')">قالب روزانه</button>
+        <button type="button" class="btn btn-secondary btn-sm" (click)="applyTemplate('session')">قالب جلسه</button>
+        <button type="button" class="btn btn-secondary btn-sm" (click)="applyTemplate('weekly')">قالب هفتگی</button>
+      </div>
     </div>
 
     <div class="alert alert-error" *ngIf="error()">{{ error() }}</div>
+    <div class="alert alert-success" *ngIf="info()">{{ info() }}</div>
 
-    <form (ngSubmit)="submit()" *ngIf="ready(); else loading">
+    <form (ngSubmit)="$event.preventDefault()" *ngIf="ready(); else loading">
       <div class="card">
         <h3 class="card-title">مشخصات اصلی</h3>
         <div class="grid-2">
@@ -247,9 +256,11 @@ const emptyForm = (): ReportForm => ({
         </div>
       </div>
 
-      <div style="display: flex; gap: 10px; margin-top: 18px; justify-content: flex-end">
+      <div style="display: flex; gap: 10px; margin-top: 18px; justify-content: flex-end; flex-wrap: wrap">
         <button type="button" class="btn btn-secondary" (click)="cancel()">انصراف</button>
-        <button class="btn" [disabled]="busy()">{{ editId() ? 'ذخیره تغییرات' : 'ثبت گزارش' }}</button>
+        <button type="button" class="btn btn-secondary" [disabled]="busy()" (click)="saveDraftLocal()" *ngIf="!editId()">ذخیره پیش‌نویس محلی</button>
+        <button type="button" class="btn btn-secondary" [disabled]="busy()" (click)="submitAs('DRAFT')">ذخیره پیش‌نویس</button>
+        <button type="button" class="btn" [disabled]="busy()" (click)="submitAs('SUBMITTED')">{{ busy() ? 'در حال ذخیره...' : (editId() ? 'ذخیره تغییرات' : 'ثبت نهایی گزارش') }}</button>
       </div>
     </form>
 
@@ -267,9 +278,12 @@ export class ReportFormComponent implements OnInit {
   readonly ready = signal(false);
   readonly busy = signal(false);
   readonly error = signal<string | null>(null);
+  readonly info = signal<string | null>(null);
   readonly branches = signal<Branch[]>([]);
   readonly showBranch = signal(false);
   form: ReportForm = emptyForm();
+
+  private readonly draftKey = 'morabbi_report_draft_v1';
 
   ngOnInit(): void {
     const idParam = this.route.snapshot.paramMap.get('id');
@@ -289,6 +303,7 @@ export class ReportFormComponent implements OnInit {
         error: (err) => this.error.set(err?.error?.message ?? 'خطا در دریافت گزارش')
       });
     } else {
+      this.loadDraftLocal();
       this.ready.set(true);
     }
     this.showBranch.set(this.auth.isStaff());
@@ -300,7 +315,17 @@ export class ReportFormComponent implements OnInit {
   }
 
   submit(): void {
+    this.submitAs(this.form.status === 'SUBMITTED' ? 'SUBMITTED' : 'DRAFT');
+  }
+
+  submitAs(status: 'DRAFT' | 'SUBMITTED'): void {
+    this.form.status = status;
     const f = this.form;
+    if (!f.subject.trim()) {
+      this.error.set('موضوع گزارش الزامی است.');
+      return;
+    }
+
     const payload: CreateReportPayload = {
       subject: f.subject.trim(),
       date: f.date || null,
@@ -329,7 +354,7 @@ export class ReportFormComponent implements OnInit {
       groupSemiSpeed: f.groupSemiSpeed || null,
       groupSpeed: f.groupSpeed || null,
       evaluationSelf: f.evaluationSelf || null,
-      status: f.status as TargetStatus
+      status
     };
     if (this.showBranch() || this.auth.isAdminManager()) {
       payload.branchId = f.branchId;
@@ -337,17 +362,100 @@ export class ReportFormComponent implements OnInit {
 
     this.busy.set(true);
     this.error.set(null);
+    this.info.set(null);
     const obs = this.editId()
       ? this.auth.updateReport(this.editId()!, this.stripBranchDate(payload))
       : this.auth.createReport(payload);
 
     obs.subscribe({
-      next: (res) => this.router.navigate(['/reports', res.report.id]),
+      next: (res) => {
+        this.clearDraftLocal();
+        this.router.navigate(['/reports', res.report.id]);
+      },
       error: (err) => {
         this.busy.set(false);
         this.error.set(err?.error?.message ?? 'خطا در ذخیره گزارش');
       }
     });
+  }
+
+  applyTemplate(kind: 'daily' | 'session' | 'weekly'): void {
+    const base = emptyForm();
+    const common = {
+      ...this.form,
+      reportPattern: kind === 'daily' ? 'روزانه' : kind === 'session' ? 'جلسه' : 'هفتگی',
+      reportStyle: kind === 'weekly' ? 'تحلیلی' : 'روایتی'
+    };
+
+    if (kind === 'daily') {
+      this.form = {
+        ...common,
+        subject: this.form.subject || 'گزارش روزانه فعالیت تربیتی',
+        summary: this.form.summary || 'خلاصه فعالیت‌های امروز و وضعیت عمومی گروه.',
+        content: this.form.content || 'شرح فعالیت‌های انجام‌شده امروز:',
+        recommendations: this.form.recommendations || 'اقدامات پیشنهادی برای فردا:',
+        planType: 'daily'
+      };
+      this.info.set('قالب گزارش روزانه اعمال شد.');
+      return;
+    }
+
+    if (kind === 'session') {
+      this.form = {
+        ...common,
+        subject: this.form.subject || 'گزارش جلسه تربیتی',
+        summary: this.form.summary || 'خلاصه جلسه، موضوع و جمع‌بندی.',
+        content: this.form.content || 'شرح روند برگزاری جلسه:',
+        stagePresentation: this.form.stagePresentation || 'موضوع جلسه و آغاز گفتگو:',
+        stageDiscussion: this.form.stageDiscussion || 'محورهای بحث و پرسش‌وپاسخ:',
+        stageReporting: this.form.stageReporting || 'جمع‌بندی و خروجی جلسه:',
+        planType: 'session'
+      };
+      this.info.set('قالب جلسه اعمال شد.');
+      return;
+    }
+
+    this.form = {
+      ...base,
+      ...common,
+      subject: this.form.subject || 'گزارش هفتگی عملکرد',
+      summary: this.form.summary || 'جمع‌بندی عملکرد این هفته.',
+      content: this.form.content || 'دستاوردها، چالش‌ها و نکات مهم هفته:',
+      challenges: this.form.challenges || 'چالش‌های اصلی هفته:',
+      solutions: this.form.solutions || 'راهکارها و اقدامات انجام‌شده:',
+      planType: 'weekly'
+    };
+    this.info.set('قالب هفتگی اعمال شد.');
+  }
+
+  saveDraftLocal(): void {
+    try {
+      localStorage.setItem(this.draftKey, JSON.stringify(this.form));
+      this.info.set('پیش‌نویس محلی ذخیره شد. بعداً می‌توانید ادامه دهید.');
+      this.error.set(null);
+    } catch {
+      this.error.set('ذخیره پیش‌نویس محلی ممکن نشد.');
+    }
+  }
+
+  private loadDraftLocal(): void {
+    try {
+      const raw = localStorage.getItem(this.draftKey);
+      if (!raw) return;
+      const parsed = JSON.parse(raw) as Partial<ReportForm>;
+      this.form = { ...emptyForm(), ...parsed };
+      this.info.set('پیش‌نویس محلی بازیابی شد.');
+    } catch {
+      // Ignore invalid local draft.
+    }
+  }
+
+  private clearDraftLocal(): void {
+    try {
+      localStorage.removeItem(this.draftKey);
+    } catch {
+      // ignore
+    }
   }
 
   private fillFromReport(r: DailyReport): void {
