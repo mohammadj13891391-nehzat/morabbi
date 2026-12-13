@@ -512,6 +512,22 @@ export interface BranchComparison {
   branches: BranchComparisonRow[];
 }
 
+// ===== Smart Reminders (staff) =====
+export interface SmartReminderItem {
+  coachId: number;
+  coachName: string;
+  kind: 'report' | 'tracker';
+  lastReport: string | null;
+  lastTracker: string | null;
+}
+
+export interface SmartReminderResult {
+  sent: number;
+  skipped: number;
+  branchId: number | null;
+  reminded: SmartReminderItem[];
+}
+
 export interface ApproveUserPayload {
   userId: number;
   approved: boolean;

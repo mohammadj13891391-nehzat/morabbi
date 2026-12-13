@@ -100,4 +100,24 @@ public class DashboardController : MorabbiControllerBase
         }
         return Ok(await _dashboardService.GetBranchComparisonAsync());
     }
+
+    [HttpPost("smart-reminders")]
+    public async Task<IActionResult> SendSmartReminders([FromQuery] int? branchId)
+    {
+        var current = await GetCurrentUserAsync();
+        if (current is null)
+        {
+            return Unauthorized(GenericErrorMessages.Unauthorized);
+        }
+        if (!IsStaff)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, GenericErrorMessages.Forbidden);
+        }
+        int? resolved = branchId;
+        if (!resolved.HasValue && CurrentRole == RoleNames.BranchManager)
+        {
+            resolved = current.BranchId ?? CurrentBranchId;
+        }
+        return Ok(await _dashboardService.SendSmartRemindersAsync(resolved));
+    }
 }

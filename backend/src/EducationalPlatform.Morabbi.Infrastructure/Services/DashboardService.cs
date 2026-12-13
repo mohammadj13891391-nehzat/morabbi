@@ -7,10 +7,12 @@ namespace EducationalPlatform.Morabbi.Infrastructure.Services;
 public class DashboardService : IDashboardService
 {
     private readonly AppDbContext _db;
+    private readonly INotificationService _notifications;
 
-    public DashboardService(AppDbContext db)
+    public DashboardService(AppDbContext db, INotificationService notifications)
     {
         _db = db;
+        _notifications = notifications;
     }
 
     public async Task<object> GetSummaryAsync(int userId, string role, int? branchId)
@@ -347,6 +349,110 @@ public class DashboardService : IDashboardService
         {
             generatedAt = now,
             branches = rows
+        };
+    }
+
+    public async Task<object> SendSmartRemindersAsync(int? branchId)
+    {
+        var now = DateTime.UtcNow;
+        var sinceReport = now.AddDays(-7);
+        var sinceTracker = now.AddDays(-3);
+        var sinceReminder = now.AddDays(-3);
+
+        var coachQuery = _db.Users
+            .Where(u => u.Active && (u.Role == "coach" || u.Role == "instructor_assistant"));
+        if (branchId.HasValue)
+        {
+            coachQuery = coachQuery.Where(u => u.BranchId == branchId);
+        }
+
+        var coaches = await coachQuery
+            .OrderBy(u => u.Name)
+            .Select(u => new { u.Id, u.Name })
+            .ToListAsync();
+
+        var result = new List<object>();
+        var sent = 0;
+        var skipped = 0;
+        if (coaches.Count > 0)
+        {
+            var coachIds = coaches.Select(c => c.Id).ToList();
+
+            // Last daily-report date per coach
+            var lastReports = await _db.DailyReports
+                .Where(r => coachIds.Contains(r.InstructorId))
+                .GroupBy(r => r.InstructorId)
+                .Select(g => new { InstructorId = g.Key, LastDate = g.Max(r => r.Date) })
+                .ToDictionaryAsync(x => x.InstructorId, x => x.LastDate);
+
+            var lastTrackers = await _db.DailyTrackers
+                .Where(t => coachIds.Contains(t.InstructorId))
+                .GroupBy(t => t.InstructorId)
+                .Select(g => new { InstructorId = g.Key, LastAt = g.Max(t => t.CreatedAt) })
+                .ToDictionaryAsync(x => x.InstructorId, x => x.LastAt);
+
+            // Dedup: skip coaches reminded in the last 3 days
+            var recentRemindedIds = await _db.Notifications
+                .Where(n => coachIds.Contains(n.UserId) && n.Type == "smart_reminder"
+                            && n.CreatedAt >= sinceReminder)
+                .Select(n => n.UserId)
+                .Distinct()
+                .ToListAsync();
+            var recentReminded = recentRemindedIds.ToHashSet();
+
+            foreach (var c in coaches)
+            {
+                if (recentReminded.Contains(c.Id))
+                {
+                    skipped++;
+                    continue;
+                }
+
+                lastReports.TryGetValue(c.Id, out var lastReport);
+                var reportStale = lastReport < sinceReport;
+                lastTrackers.TryGetValue(c.Id, out var lastTracker);
+                var trackerStale = lastTracker < sinceTracker;
+
+                if (!reportStale && !trackerStale)
+                {
+                    skipped++;
+                    continue;
+                }
+
+                string title;
+                string body;
+                if (reportStale)
+                {
+                    title = "یادآوری ثبت گزارش روزانه";
+                    body = lastReport == default
+                        ? "هنوز گزارش روزانه‌ای ثبت نکرده‌اید. لطفاً گزارش‌های خود را در سامانه ثبت کنید."
+                        : $"آخرین گزارش روزانه شما به تاریخ {lastReport:yyyy-MM-dd} است. لطفاً گزارش‌های خود را به‌روز نگه دارید.";
+                }
+                else
+                {
+                    title = "یادآوری ردیاب روزانه";
+                    body = "چند روز است ردیاب روزانه خود را تکمیل نکرده‌اید. لطفاً ردیاب امروز را ثبت کنید.";
+                }
+
+                await _notifications.CreateAsync(c.Id, "smart_reminder", title, body);
+                sent++;
+                result.Add(new
+                {
+                    coachId = c.Id,
+                    coachName = c.Name,
+                    kind = reportStale ? "report" : "tracker",
+                    lastReport = lastReport == default ? null : (DateTime?)lastReport,
+                    lastTracker = lastTracker == default ? null : (DateTime?)lastTracker
+                });
+            }
+        }
+
+        return new
+        {
+            sent,
+            skipped,
+            branchId,
+            reminded = result
         };
     }
 }

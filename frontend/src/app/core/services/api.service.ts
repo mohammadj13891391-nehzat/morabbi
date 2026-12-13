@@ -33,6 +33,8 @@ import {
   WeeklyKpis,
   EvaluationMetrics,
   BranchComparison,
+  SmartReminderItem,
+  SmartReminderResult,
   DailyReport,
   DailyTracker,
   Evaluation,
@@ -137,6 +139,12 @@ export class AuthService {
 
   getBranchComparison(): Observable<BranchComparison> {
     return this.http.get<BranchComparison>(`${this.base}/api/dashboard/branch-comparison`);
+  }
+
+  sendSmartReminders(branchId?: number): Observable<SmartReminderResult> {
+    let params = new HttpParams();
+    if (branchId != null) params = params.set('branchId', branchId.toString());
+    return this.http.post<SmartReminderResult>(`${this.base}/api/dashboard/smart-reminders`, null, { params });
   }
 
   getReports(branchId?: number): Observable<DailyReport[]> {
