@@ -59,6 +59,9 @@ interface GsGroup {
           <a routerLink="/approvals" routerLinkActive="active" *ngIf="auth.canApprove()">
             <span class="ico">✓</span> تأیید کاربران
           </a>
+          <a routerLink="/policies" routerLinkActive="active">
+            <span class="ico">⚑</span> سیاست‌ها
+          </a>
           <a routerLink="/organization" routerLinkActive="active" *ngIf="auth.isAdminManager()">
             <span class="ico">⌂</span> مکتب‌ها و شعب
           </a>

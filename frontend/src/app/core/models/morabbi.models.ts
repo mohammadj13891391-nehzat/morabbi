@@ -805,3 +805,49 @@ export interface SearchResults<T> {
   count: number;
   totalCount?: number;
 }
+
+// ===== Policies (phase 3 — policy tracking) =====
+export interface PolicyRollout {
+  branchId: number;
+  branchName?: string | null;
+  progressPercent: number;
+  notes?: string | null;
+  updatedAt?: string;
+}
+
+export interface PolicyItem {
+  id: number;
+  title: string;
+  description?: string | null;
+  category: string;
+  status: string;
+  priority: string;
+  startDate: string;
+  dueDate?: string | null;
+  createdAt?: string;
+  updatedAt?: string;
+  ownerName?: string | null;
+  branchesAssigned?: number;
+  avgProgress?: number;
+  completedBranches?: number;
+  isOverdue?: boolean;
+  rollouts: PolicyRollout[];
+}
+
+export interface PolicyListResult {
+  policies: PolicyItem[];
+  total: number;
+}
+
+export interface CreatePolicyPayload {
+  title: string;
+  description?: string | null;
+  category?: string;
+  status?: string;
+  priority?: string;
+  startDate?: string;
+  dueDate?: string | null;
+  branchIds?: number[];
+}
+
+export type UpdatePolicyPayload = Partial<CreatePolicyPayload>;

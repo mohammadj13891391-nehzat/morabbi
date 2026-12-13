@@ -36,6 +36,10 @@ import {
   SmartReminderItem,
   SmartReminderResult,
   StrategicOverview,
+  PolicyItem,
+  PolicyListResult,
+  CreatePolicyPayload,
+  UpdatePolicyPayload,
   DailyReport,
   DailyTracker,
   Evaluation,
@@ -150,6 +154,31 @@ export class AuthService {
 
   getStrategicOverview(): Observable<StrategicOverview> {
     return this.http.get<StrategicOverview>(`${this.base}/api/dashboard/strategic-overview`);
+  }
+
+  getPolicies(status?: string): Observable<PolicyListResult> {
+    const params: Record<string, string> = status ? { status } : {};
+    return this.http.get<PolicyListResult>(`${this.base}/api/policies`, { params });
+  }
+
+  getPolicy(id: number): Observable<PolicyItem> {
+    return this.http.get<PolicyItem>(`${this.base}/api/policies/${id}`);
+  }
+
+  createPolicy(payload: CreatePolicyPayload): Observable<PolicyItem> {
+    return this.http.post<PolicyItem>(`${this.base}/api/policies`, payload);
+  }
+
+  updatePolicy(id: number, payload: UpdatePolicyPayload): Observable<PolicyItem> {
+    return this.http.patch<PolicyItem>(`${this.base}/api/policies/${id}`, payload);
+  }
+
+  deletePolicy(id: number): Observable<{ deleted: boolean }> {
+    return this.http.delete<{ deleted: boolean }>(`${this.base}/api/policies/${id}`);
+  }
+
+  setPolicyProgress(id: number, branchId: number, percent: number, notes?: string): Observable<PolicyItem> {
+    return this.http.put<PolicyItem>(`${this.base}/api/policies/${id}/progress`, { branchId, percent, notes });
   }
 
   getReports(branchId?: number): Observable<DailyReport[]> {
