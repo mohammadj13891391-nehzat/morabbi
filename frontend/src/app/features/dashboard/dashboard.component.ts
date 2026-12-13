@@ -2,7 +2,7 @@ import { CommonModule } from '@angular/common';
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/services/api.service';
-import { DashboardData } from '../../core/models/morabbi.models';
+import { DailyTracker, BranchTeamSummary, DashboardData, MorabbiTask, WeeklyKpis } from '../../core/models/morabbi.models';
 import { notificationTypeLabel as notificationTypeLabelFn, roleLabel as roleLabelFn } from '../../core/utils/labels';
 
 @Component({
@@ -10,13 +10,172 @@ import { notificationTypeLabel as notificationTypeLabelFn, roleLabel as roleLabe
   imports: [CommonModule, RouterLink],
   template: `
     <div class="page-header">
-      <h1 class="page-title">داشبورد</h1>
+      <div>
+        <h1 class="page-title">داشبورد</h1>
+        <p class="page-subtitle" *ngIf="data()?.user">خوش آمدید، {{ data()!.user!.name }}</p>
+      </div>
       <span class="badge" *ngIf="data()?.user">{{ roleLabel(data()!.user!.role) }}</span>
     </div>
 
     <div class="alert alert-error" *ngIf="error()">{{ error() }}</div>
 
-    <div class="grid-2" *ngIf="data()">
+    <!-- Quick actions for coach/staff -->
+    <div class="card quick-card">
+      <h3 class="card-title">اقدام سریع</h3>
+      <div class="quick-actions">
+        <a routerLink="/daily-tracker" class="btn btn-sm">ثبت ردیاب روزانه</a>
+        <a routerLink="/reports/new" class="btn btn-sm btn-secondary">ثبت گزارش روزانه</a>
+        <a routerLink="/tasks" class="btn btn-sm btn-secondary">وظایف من</a>
+        <a routerLink="/sessions" class="btn btn-sm btn-secondary">جلسات</a>
+      </div>
+    </div>
+
+    <!-- Branch team monitoring (staff only) -->
+    <div class="card" style="margin-top: 16px" *ngIf="auth.isStaff() && team()">
+      <h3 class="card-title">نظارت تیم شعبه</h3>
+      <div class="today-row">
+        <div class="today-metric">
+          <div class="today-num">{{ team()!.totalCoaches }}</div>
+          <div class="today-label">مربیان شعبه</div>
+        </div>
+        <div class="today-metric">
+          <div class="today-num">{{ team()!.activeCoaches }}</div>
+          <div class="today-label">فعال (۷ روز اخیر)</div>
+        </div>
+        <div class="today-metric">
+          <div class="today-num" [class.warn-num]="team()!.inactiveCoaches > 0">{{ team()!.inactiveCoaches }}</div>
+          <div class="today-label">کم‌فعال / بدون گزارش</div>
+        </div>
+        <div class="today-metric">
+          <div class="today-num">{{ team()!.totalReports30d }}</div>
+          <div class="today-label">گزارش ۳۰ روز اخیر</div>
+        </div>
+      </div>
+
+      <div class="table-wrap" *ngIf="team()!.coaches.length > 0">
+        <table class="lp-table">
+          <thead>
+            <tr>
+              <th>مربی</th>
+              <th>گزارش (۳۰ روز)</th>
+              <th>آخرین گزارش</th>
+              <th>ردیاب (۷ روز)</th>
+              <th>وضعیت</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let c of team()!.coaches">
+              <td>{{ c.name }}</td>
+              <td>{{ c.reports30d }}</td>
+              <td dir="ltr">{{ c.lastReportAt ? (c.lastReportAt | date: 'yyyy/MM/dd') : '—' }}</td>
+              <td>{{ c.trackedDays7d }}/7</td>
+              <td>
+                <span class="badge" [class.badge-warn]="c.inactive">
+                  {{ c.inactive ? 'کم‌فعال' : 'فعال' }}
+                </span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="empty" *ngIf="team()!.coaches.length === 0">مربی فعالی در این شعبه ثبت نشده است.</div>
+    </div>
+
+    <!-- Weekly KPIs (staff only) -->
+    <div class="card" style="margin-top: 16px" *ngIf="auth.isStaff() && kpis()">
+      <h3 class="card-title">شاخص‌های هفتگی</h3>
+      <p class="hint" style="margin: 0 0 10px">دوره: {{ kpis()!.period.from }} تا {{ kpis()!.period.to }}</p>
+      <div class="today-row">
+        <div class="today-metric">
+          <div class="today-num">{{ kpis()!.trackerCoveragePercent }}%</div>
+          <div class="today-label">پوشش ردیاب هفتگی</div>
+        </div>
+        <div class="today-metric">
+          <div class="today-num">{{ kpis()!.reportsWeek }}</div>
+          <div class="today-label">گزارش این هفته</div>
+        </div>
+        <div class="today-metric">
+          <div class="today-num" [class.warn-num]="kpis()!.reportDeltaPercent < 0">
+            {{ kpis()!.reportDeltaPercent > 0 ? '+' : '' }}{{ kpis()!.reportDeltaPercent }}%
+          </div>
+          <div class="today-label">روند نسبت به هفته قبل</div>
+        </div>
+        <div class="today-metric">
+          <div class="today-num">{{ kpis()!.plansWeek }}</div>
+          <div class="today-label">طرح درس هفته</div>
+        </div>
+        <div class="today-metric">
+          <div class="today-num">{{ kpis()!.sessionsWeek }}</div>
+          <div class="today-label">جلسات هفته</div>
+        </div>
+        <div class="today-metric">
+          <div class="today-num">{{ kpis()!.reportsApproved }}/{{ kpis()!.reportsWeek }}</div>
+          <div class="today-label">گزارش تأییدشده</div>
+        </div>
+      </div>
+      <div class="kpi-note" [class.warn]="kpis()!.trackerCoveragePercent < 50">
+        <span *ngIf="kpis()!.trackerCoveragePercent >= 50">پوشش ردیاب قابل قبول است.</span>
+        <span *ngIf="kpis()!.trackerCoveragePercent < 50">⚠ پوشش ردیاب زیر ۵۰٪ است — پیگیری مربیان توصیه می‌شود.</span>
+        <span *ngIf="kpis()!.reportsReturned > 0"> {{ kpis()!.reportsReturned }} گزارش این هفته بازگشت خورده است.</span>
+      </div>
+    </div>
+
+    <div class="grid-2" style="margin-top: 16px">
+      <div class="card">
+        <h3 class="card-title">وضعیت امروز من</h3>
+        <div class="today-row">
+          <div class="today-metric">
+            <div class="today-num">{{ todayScore() }}/10</div>
+            <div class="today-label">امتیاز ردیاب امروز</div>
+          </div>
+          <div class="today-metric">
+            <div class="today-num">{{ weeklyTrackedDays() }}/7</div>
+            <div class="today-label">روزهای ثبت‌شده این هفته</div>
+          </div>
+          <div class="today-metric">
+            <div class="today-num">{{ openTasksCount() }}</div>
+            <div class="today-label">وظایف باز</div>
+          </div>
+        </div>
+
+        <div class="progress-wrap">
+          <div class="progress-label">
+            <span>پیشرفت ردیاب امروز</span>
+            <strong>{{ todayPercent() }}%</strong>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" [style.width.%]="todayPercent()"></div>
+          </div>
+        </div>
+
+        <div class="status-line" [class.ok]="todayTracker()" [class.warn]="!todayTracker()">
+          <span *ngIf="todayTracker()">ردیاب امروز ثبت شده است.</span>
+          <span *ngIf="!todayTracker()">ردیاب امروز هنوز ثبت نشده است.</span>
+          <a routerLink="/daily-tracker" class="inline-link">رفتن به ردیاب</a>
+        </div>
+      </div>
+
+      <div class="card" *ngIf="data()?.user">
+        <h3 class="card-title">امتیاز و تشویق</h3>
+        <div class="stats">
+          <div class="stat">
+            <div class="stat-num">{{ data()!.user!.totalPoints }}</div>
+            <div class="stat-label">امتیاز کل</div>
+          </div>
+          <div class="stat">
+            <div class="stat-num">{{ data()!.user!.recognitionsCount }}</div>
+            <div class="stat-label">تشویق</div>
+          </div>
+          <div class="stat">
+            <div class="stat-num">{{ weeklyAverageScore() }}</div>
+            <div class="stat-label">میانگین هفتگی ردیاب</div>
+          </div>
+        </div>
+        <a routerLink="/recognition" class="btn btn-sm">مشاهده کتابخانه</a>
+      </div>
+    </div>
+
+    <div class="grid-2" style="margin-top: 16px" *ngIf="data()">
       <div class="card">
         <h3 class="card-title">گزارش‌های روزانه</h3>
         <div class="stats">
@@ -65,19 +224,16 @@ import { notificationTypeLabel as notificationTypeLabelFn, roleLabel as roleLabe
     </div>
 
     <div class="grid-2" style="margin-top: 16px">
-      <div class="card" *ngIf="data()?.user">
-        <h3 class="card-title">امتیاز و تشویق</h3>
-        <div class="stats">
-          <div class="stat">
-            <div class="stat-num">{{ data()!.user!.totalPoints }}</div>
-            <div class="stat-label">امتیاز کل</div>
-          </div>
-          <div class="stat">
-            <div class="stat-num">{{ data()!.user!.recognitionsCount }}</div>
-            <div class="stat-label">تشویق</div>
-          </div>
-        </div>
-        <a routerLink="/recognition" class="btn btn-sm">مشاهده درکتابخانه</a>
+      <div class="card">
+        <h3 class="card-title">وظایف اخیر</h3>
+        <div *ngIf="tasks().length === 0" class="empty">وظیفه‌ای ثبت نشده است.</div>
+        <ul class="simple-list" *ngIf="tasks().length > 0">
+          <li *ngFor="let t of tasks().slice(0, 5)" class="simple-item">
+            <span class="task-title" [class.done]="t.done">{{ t.text }}</span>
+            <span class="badge">{{ t.done ? 'انجام‌شده' : 'باز' }}</span>
+          </li>
+        </ul>
+        <a routerLink="/tasks" class="btn btn-sm" style="margin-top: 10px">مدیریت وظایف</a>
       </div>
 
       <div class="card" *ngIf="auth.canApprove()">
@@ -116,6 +272,19 @@ import { notificationTypeLabel as notificationTypeLabelFn, roleLabel as roleLabe
     </div>
   `,
   styles: `
+    .page-subtitle {
+      margin: 6px 0 0;
+      color: var(--lp-muted);
+      font-size: 13px;
+    }
+    .quick-card {
+      background: linear-gradient(180deg, #fbfefd 0%, #ffffff 100%);
+    }
+    .quick-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
     .stats {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
@@ -138,6 +307,119 @@ import { notificationTypeLabel as notificationTypeLabelFn, roleLabel as roleLabe
       color: var(--lp-muted);
       margin-top: 4px;
     }
+    .today-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .today-metric {
+      background: var(--lp-bg);
+      border-radius: 8px;
+      padding: 12px;
+      text-align: center;
+    }
+    .today-num {
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--lp-primary);
+    }
+    .today-label {
+      font-size: 12px;
+      color: var(--lp-muted);
+      margin-top: 4px;
+    }
+    .progress-wrap {
+      margin-bottom: 12px;
+    }
+    .progress-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--lp-muted);
+      margin-bottom: 6px;
+    }
+    .progress-track {
+      width: 100%;
+      height: 10px;
+      background: #e9efec;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #2f855a, #4aa37a);
+      border-radius: 999px;
+      transition: width 0.2s ease;
+    }
+    .status-line {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      align-items: center;
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 13px;
+      flex-wrap: wrap;
+    }
+    .status-line.ok {
+      background: #f0f7f4;
+      color: #1f6a45;
+    }
+    .status-line.warn {
+      background: #fff8e8;
+      color: #8a5a00;
+    }
+    .inline-link {
+      color: var(--lp-primary);
+      text-decoration: none;
+      font-weight: 600;
+    }
+    .simple-list {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .simple-item {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      align-items: center;
+      padding: 10px 0;
+      border-bottom: 1px solid #eef2f0;
+    }
+    .simple-item:last-child {
+      border-bottom: none;
+      padding-bottom: 0;
+    }
+    .task-title.done {
+      text-decoration: line-through;
+      color: var(--lp-muted);
+    }
+    .warn-num {
+      color: #c05621;
+    }
+    .badge-warn {
+      background: #fff3e0;
+      color: #c05621;
+    }
+    .table-wrap {
+      overflow-x: auto;
+    }
+    .kpi-note {
+      font-size: 13px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: #f0f7f4;
+      color: #1f6a45;
+    }
+    .kpi-note.warn {
+      background: #fff8e8;
+      color: #8a5a00;
+    }
   `
 })
 export class DashboardComponent implements OnInit {
@@ -145,12 +427,104 @@ export class DashboardComponent implements OnInit {
   readonly notificationTypeLabel = notificationTypeLabelFn;
   readonly roleLabel = roleLabelFn;
   readonly data = signal<DashboardData | null>(null);
+  readonly tasks = signal<MorabbiTask[]>([]);
+  readonly trackers = signal<DailyTracker[]>([]);
+  readonly team = signal<BranchTeamSummary | null>(null);
+  readonly kpis = signal<WeeklyKpis | null>(null);
   readonly error = signal<string | null>(null);
+
+  private readonly today = new Date().toISOString().slice(0, 10);
 
   ngOnInit(): void {
     this.auth.getDashboard().subscribe({
       next: (d) => this.data.set(d),
       error: (err) => this.error.set(err?.error?.message ?? 'خطا در دریافت داشبورد')
     });
+
+    this.auth.getTasks().subscribe({
+      next: (list) => this.tasks.set(list ?? []),
+      error: () => {
+        // Keep dashboard usable even if tasks fail.
+      }
+    });
+
+    this.auth.getTracker(7).subscribe({
+      next: (list) => this.trackers.set(list ?? []),
+      error: () => {
+        // Keep dashboard usable even if tracker fails.
+      }
+    });
+
+    if (this.auth.isStaff()) {
+      this.auth.getBranchTeam().subscribe({
+        next: (t) => this.team.set(t),
+        error: () => {
+          // Branch team card is optional.
+        }
+      });
+      this.auth.getWeeklyKpis().subscribe({
+        next: (k) => this.kpis.set(k),
+        error: () => {
+          // Weekly KPI card is optional.
+        }
+      });
+    }
+  }
+
+  todayTracker(): DailyTracker | undefined {
+    return this.trackers().find((t) => t.date === this.today);
+  }
+
+  todayScore(): number {
+    const t = this.todayTracker();
+    if (!t) return 0;
+    const keys: Array<keyof DailyTracker> = [
+      'salat_fajr',
+      'salat_zuhr',
+      'salat_asr',
+      'salat_maghrib',
+      'salat_isha',
+      'dhikr_morning',
+      'dhikr_evening',
+      'quran',
+      'fasting',
+      'study'
+    ];
+    return keys.reduce((sum, k) => sum + (t[k] ? 1 : 0), 0);
+  }
+
+  todayPercent(): number {
+    return Math.round((this.todayScore() / 10) * 100);
+  }
+
+  weeklyTrackedDays(): number {
+    return this.trackers().length;
+  }
+
+  weeklyAverageScore(): number {
+    const list = this.trackers();
+    if (list.length === 0) return 0;
+    const total = list.reduce((sum, t) => sum + this.scoreOf(t), 0);
+    return Math.round((total / list.length) * 10) / 10;
+  }
+
+  openTasksCount(): number {
+    return this.tasks().filter((t) => !t.done).length;
+  }
+
+  private scoreOf(t: DailyTracker): number {
+    const keys: Array<keyof DailyTracker> = [
+      'salat_fajr',
+      'salat_zuhr',
+      'salat_asr',
+      'salat_maghrib',
+      'salat_isha',
+      'dhikr_morning',
+      'dhikr_evening',
+      'quran',
+      'fasting',
+      'study'
+    ];
+    return keys.reduce((sum, k) => sum + (t[k] ? 1 : 0), 0);
   }
 }
