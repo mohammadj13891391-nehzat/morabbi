@@ -237,6 +237,29 @@
 
 **نتیجه:** تمام warningها رفع شدند. frontend با کیفیت کامل build می‌شود.
 
+### ✅ فاز ۵: توسعه و بهبود (در حال اجرا)
+
+#### ۵.۱: پاکسازی Git
+- [x] به‌روزرسانی .gitignore (backups, *.bak, deploy, ftp scripts)
+- [x] افزودن quran-verses.json به git (۲.۵MB)
+- [x] commit: `4e7ab1b chore: add Quran data resource + clean up gitignore`
+- [x] Git status: تمیز ✅
+
+#### ۵.۲: رفع warningهای C# (۶ warning)
+- [x] DailyReportService.cs:64 → `?? "draft"` (رفع CS8601)
+- [x] LessonPlanService.cs:70 → `?? "draft"` (رفع CS8601)
+- [x] AiService.cs:156 → `n?.ToString() ?? ""` (رفع CS8602)
+- [x] AiService.cs:414 → `n?.ToString() ?? ""` (رفع CS8602)
+- [x] NehzatHubClient.cs:44 → `_config[...]?.TrimEnd()` (رفع CS8602)
+- [x] Program.cs:115 → `ValidateTokenAsync` + async lambda (رفع CS0618)
+- [x] Build: ✅ 0 warning, 0 error
+
+#### ۵.۳: ری‌استارت backend
+- [x] بستن فرایند قدیمی
+- [x] اجرای backend جدید با کد به‌روزشده
+
+**نتیجه:** تمام warningهای C# و NuGet و Angular رفع شدند. کد با کیفیت کامل build می‌شود.
+
 ---
 
 ## 🚀 شروع فاز ۴: بهینه‌سازی و آماده‌سازی (۱۵ دقیقه - تا ۲:۵۰ AM)

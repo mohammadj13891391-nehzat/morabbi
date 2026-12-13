@@ -61,7 +61,7 @@ public class DailyReportService : IDailyReportService
             GroupSemiSpeed = request.GroupSemiSpeed,
             GroupSpeed = request.GroupSpeed,
             EvaluationSelf = request.EvaluationSelf,
-            Status = ValidStatus(request.Status)
+            Status = ValidStatus(request.Status) ?? "draft"
         };
         _db.DailyReports.Add(report);
         await _db.SaveChangesAsync();
