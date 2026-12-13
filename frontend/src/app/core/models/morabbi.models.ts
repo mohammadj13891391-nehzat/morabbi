@@ -465,6 +465,20 @@ export interface BranchTeamSummary {
   coaches: BranchTeamCoach[];
 }
 
+// ===== Weekly KPIs (manager/evaluator) =====
+export interface WeeklyKpis {
+  period: { from: string; to: string };
+  coachCount: number;
+  trackerCoveragePercent: number;
+  reportsWeek: number;
+  reportsPrevWeek: number;
+  reportDeltaPercent: number;
+  reportsApproved: number;
+  reportsReturned: number;
+  plansWeek: number;
+  sessionsWeek: number;
+}
+
 export interface ApproveUserPayload {
   userId: number;
   approved: boolean;
