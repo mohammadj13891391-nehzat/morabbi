@@ -2,7 +2,7 @@ import { CommonModule } from '@angular/common';
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/services/api.service';
-import { DailyTracker, BranchTeamSummary, DashboardData, MorabbiTask } from '../../core/models/morabbi.models';
+import { DailyTracker, BranchTeamSummary, DashboardData, MorabbiTask, WeeklyKpis } from '../../core/models/morabbi.models';
 import { notificationTypeLabel as notificationTypeLabelFn, roleLabel as roleLabelFn } from '../../core/utils/labels';
 
 @Component({
@@ -79,6 +79,45 @@ import { notificationTypeLabel as notificationTypeLabelFn, roleLabel as roleLabe
         </table>
       </div>
       <div class="empty" *ngIf="team()!.coaches.length === 0">مربی فعالی در این شعبه ثبت نشده است.</div>
+    </div>
+
+    <!-- Weekly KPIs (staff only) -->
+    <div class="card" style="margin-top: 16px" *ngIf="auth.isStaff() && kpis()">
+      <h3 class="card-title">شاخص‌های هفتگی</h3>
+      <p class="hint" style="margin: 0 0 10px">دوره: {{ kpis()!.period.from }} تا {{ kpis()!.period.to }}</p>
+      <div class="today-row">
+        <div class="today-metric">
+          <div class="today-num">{{ kpis()!.trackerCoveragePercent }}%</div>
+          <div class="today-label">پوشش ردیاب هفتگی</div>
+        </div>
+        <div class="today-metric">
+          <div class="today-num">{{ kpis()!.reportsWeek }}</div>
+          <div class="today-label">گزارش این هفته</div>
+        </div>
+        <div class="today-metric">
+          <div class="today-num" [class.warn-num]="kpis()!.reportDeltaPercent < 0">
+            {{ kpis()!.reportDeltaPercent > 0 ? '+' : '' }}{{ kpis()!.reportDeltaPercent }}%
+          </div>
+          <div class="today-label">روند نسبت به هفته قبل</div>
+        </div>
+        <div class="today-metric">
+          <div class="today-num">{{ kpis()!.plansWeek }}</div>
+          <div class="today-label">طرح درس هفته</div>
+        </div>
+        <div class="today-metric">
+          <div class="today-num">{{ kpis()!.sessionsWeek }}</div>
+          <div class="today-label">جلسات هفته</div>
+        </div>
+        <div class="today-metric">
+          <div class="today-num">{{ kpis()!.reportsApproved }}/{{ kpis()!.reportsWeek }}</div>
+          <div class="today-label">گزارش تأییدشده</div>
+        </div>
+      </div>
+      <div class="kpi-note" [class.warn]="kpis()!.trackerCoveragePercent < 50">
+        <span *ngIf="kpis()!.trackerCoveragePercent >= 50">پوشش ردیاب قابل قبول است.</span>
+        <span *ngIf="kpis()!.trackerCoveragePercent < 50">⚠ پوشش ردیاب زیر ۵۰٪ است — پیگیری مربیان توصیه می‌شود.</span>
+        <span *ngIf="kpis()!.reportsReturned > 0"> {{ kpis()!.reportsReturned }} گزارش این هفته بازگشت خورده است.</span>
+      </div>
     </div>
 
     <div class="grid-2" style="margin-top: 16px">
@@ -370,6 +409,17 @@ import { notificationTypeLabel as notificationTypeLabelFn, roleLabel as roleLabe
     .table-wrap {
       overflow-x: auto;
     }
+    .kpi-note {
+      font-size: 13px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: #f0f7f4;
+      color: #1f6a45;
+    }
+    .kpi-note.warn {
+      background: #fff8e8;
+      color: #8a5a00;
+    }
   `
 })
 export class DashboardComponent implements OnInit {
@@ -380,6 +430,7 @@ export class DashboardComponent implements OnInit {
   readonly tasks = signal<MorabbiTask[]>([]);
   readonly trackers = signal<DailyTracker[]>([]);
   readonly team = signal<BranchTeamSummary | null>(null);
+  readonly kpis = signal<WeeklyKpis | null>(null);
   readonly error = signal<string | null>(null);
 
   private readonly today = new Date().toISOString().slice(0, 10);
@@ -409,6 +460,12 @@ export class DashboardComponent implements OnInit {
         next: (t) => this.team.set(t),
         error: () => {
           // Branch team card is optional.
+        }
+      });
+      this.auth.getWeeklyKpis().subscribe({
+        next: (k) => this.kpis.set(k),
+        error: () => {
+          // Weekly KPI card is optional.
         }
       });
     }

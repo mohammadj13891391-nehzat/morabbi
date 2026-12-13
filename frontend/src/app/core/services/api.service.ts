@@ -30,6 +30,7 @@ import {
   CreateTaskPayload,
   DashboardData,
   BranchTeamSummary,
+  WeeklyKpis,
   DailyReport,
   DailyTracker,
   Evaluation,
@@ -118,6 +119,12 @@ export class AuthService {
     let params = new HttpParams();
     if (branchId != null) params = params.set('branchId', branchId.toString());
     return this.http.get<BranchTeamSummary>(`${this.base}/api/dashboard/branch-team`, { params });
+  }
+
+  getWeeklyKpis(branchId?: number): Observable<WeeklyKpis> {
+    let params = new HttpParams();
+    if (branchId != null) params = params.set('branchId', branchId.toString());
+    return this.http.get<WeeklyKpis>(`${this.base}/api/dashboard/weekly-kpis`, { params });
   }
 
   getReports(branchId?: number): Observable<DailyReport[]> {

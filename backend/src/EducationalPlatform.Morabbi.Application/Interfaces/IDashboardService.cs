@@ -4,4 +4,5 @@ public interface IDashboardService
 {
     Task<object> GetSummaryAsync(int userId, string role, int? branchId);
     Task<object> GetBranchTeamAsync(int branchId);
+    Task<object> GetWeeklyKpisAsync(int? branchId);
 }
