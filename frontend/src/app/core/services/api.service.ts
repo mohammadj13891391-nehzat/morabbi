@@ -35,6 +35,7 @@ import {
   BranchComparison,
   SmartReminderItem,
   SmartReminderResult,
+  StrategicOverview,
   DailyReport,
   DailyTracker,
   Evaluation,
@@ -145,6 +146,10 @@ export class AuthService {
     let params = new HttpParams();
     if (branchId != null) params = params.set('branchId', branchId.toString());
     return this.http.post<SmartReminderResult>(`${this.base}/api/dashboard/smart-reminders`, null, { params });
+  }
+
+  getStrategicOverview(): Observable<StrategicOverview> {
+    return this.http.get<StrategicOverview>(`${this.base}/api/dashboard/strategic-overview`);
   }
 
   getReports(branchId?: number): Observable<DailyReport[]> {

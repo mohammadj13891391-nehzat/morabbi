@@ -120,4 +120,19 @@ public class DashboardController : MorabbiControllerBase
         }
         return Ok(await _dashboardService.SendSmartRemindersAsync(resolved));
     }
+
+    [HttpGet("strategic-overview")]
+    public async Task<IActionResult> GetStrategicOverview()
+    {
+        var current = await GetCurrentUserAsync();
+        if (current is null)
+        {
+            return Unauthorized(GenericErrorMessages.Unauthorized);
+        }
+        if (!IsStaff)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, GenericErrorMessages.Forbidden);
+        }
+        return Ok(await _dashboardService.GetStrategicOverviewAsync());
+    }
 }

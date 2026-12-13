@@ -455,4 +455,159 @@ public class DashboardService : IDashboardService
             reminded = result
         };
     }
+
+    public async Task<object> GetStrategicOverviewAsync()
+    {
+        var now = DateTime.UtcNow;
+        var since30 = now.AddDays(-30);
+        var since7 = now.AddDays(-7);
+        var since3 = now.AddDays(-3);
+        var monthStart = new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc);
+        var prevMonthStart = monthStart.AddMonths(-1);
+        var trendStart = now.AddDays(-56);
+
+        // ---- Organization totals ----
+        var branchCount = await _db.Branches.CountAsync();
+        var activeUsers = await _db.Users.CountAsync(u => u.Active);
+        var coachCount = await _db.Users.CountAsync(u =>
+            u.Active && (u.Role == "coach" || u.Role == "instructor_assistant"));
+        var students = await _db.People.CountAsync();
+        var totalSessions = await _db.Sessions.CountAsync();
+        var pendingApprovals = await _db.Users.CountAsync(u => u.ApprovalStatus == "pending");
+        var recognitions = await _db.Users.SumAsync(u => (int?)u.RecognitionsCount) ?? 0;
+
+        // ---- Month over month ----
+        var reportsMonth = await _db.DailyReports.CountAsync(r => r.Date >= monthStart);
+        var reportsPrevMonth = await _db.DailyReports.CountAsync(r =>
+            r.Date >= prevMonthStart && r.Date < monthStart);
+        var monthDelta = reportsPrevMonth > 0
+            ? Math.Round(100.0 * (reportsMonth - reportsPrevMonth) / reportsPrevMonth, 1)
+            : (reportsMonth > 0 ? 100.0 : 0);
+        var evalsMonth = await _db.Evaluations.CountAsync(e => e.CreatedAt >= monthStart);
+        var sessionsMonth = await _db.Sessions.CountAsync(s => s.CreatedAt >= monthStart);
+
+        // ---- Weekly trend (last 8 weeks) ----
+        var reportDates = await _db.DailyReports
+            .Where(r => r.Date >= trendStart)
+            .Select(r => r.Date)
+            .ToListAsync();
+        var trackerDates = await _db.DailyTrackers
+            .Where(t => t.CreatedAt >= trendStart)
+            .Select(t => t.CreatedAt)
+            .ToListAsync();
+        var weekStart = now.AddDays(-7);
+        var weeklyTrend = new List<object>();
+        for (var i = 7; i >= 0; i--)
+        {
+            var from = weekStart.AddDays(-7 * i);
+            var to = from.AddDays(7);
+            weeklyTrend.Add(new
+            {
+                week = from.ToString("yyyy-MM-dd"),
+                reports = reportDates.Count(d => d >= from && d < to),
+                trackers = trackerDates.Count(d => d >= from && d < to)
+            });
+        }
+
+        // ---- Branch ranking (last 30 days) ----
+        var branches = await _db.Branches
+            .OrderBy(b => b.Name)
+            .Select(b => new { b.Id, b.Name })
+            .ToListAsync();
+        var coachesByBranch = await _db.Users
+            .Where(u => u.Active && u.BranchId != null
+                && (u.Role == "coach" || u.Role == "instructor_assistant"))
+            .GroupBy(u => u.BranchId)
+            .Select(g => new { BranchId = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => (int)x.BranchId!, x => x.Count);
+        var reportsByBranch = await _db.DailyReports
+            .Where(r => r.Date >= since30 && r.BranchId != null)
+            .GroupBy(r => r.BranchId)
+            .Select(g => new { BranchId = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => (int)x.BranchId!, x => x.Count);
+        // Active coaches are counted by the coach's CURRENT branch (User.BranchId),
+        // so active <= coaches always holds even if report.BranchId drifted.
+        var activeCoachIds = await _db.DailyReports
+            .Where(r => r.Date >= since30)
+            .Select(r => r.InstructorId)
+            .Distinct()
+            .ToListAsync();
+        var activeCoachesByBranch = await _db.Users
+            .Where(u => u.Active && u.BranchId != null
+                && (u.Role == "coach" || u.Role == "instructor_assistant")
+                && activeCoachIds.Contains(u.Id))
+            .GroupBy(u => u.BranchId)
+            .Select(g => new { BranchId = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => (int)x.BranchId!, x => x.Count);
+
+        var branchRanking = branches.Select(b =>
+        {
+            var coaches = coachesByBranch.GetValueOrDefault(b.Id);
+            var reports = reportsByBranch.GetValueOrDefault(b.Id);
+            var active = activeCoachesByBranch.GetValueOrDefault(b.Id);
+            var rate = coaches > 0 ? Math.Round(100.0 * active / coaches, 1) : 0;
+            return new
+            {
+                branchId = b.Id,
+                branchName = b.Name,
+                coaches,
+                reports30d = reports,
+                activeCoaches = active,
+                activityRatePercent = rate
+            };
+        })
+        .OrderByDescending(x => x.activityRatePercent)
+        .ThenByDescending(x => x.reports30d)
+        .ToList();
+
+        // ---- Alerts ----
+        var reportedRecently = await _db.DailyReports
+            .Where(r => r.Date >= since7)
+            .Select(r => r.InstructorId)
+            .Distinct()
+            .ToListAsync();
+        var trackedRecently = await _db.DailyTrackers
+            .Where(t => t.CreatedAt >= since3)
+            .Select(t => t.InstructorId)
+            .Distinct()
+            .ToListAsync();
+        var coachesNoReport7d = await _db.Users.CountAsync(u =>
+            u.Active && (u.Role == "coach" || u.Role == "instructor_assistant")
+            && !reportedRecently.Contains(u.Id));
+        var coachesNoTracker3d = await _db.Users.CountAsync(u =>
+            u.Active && (u.Role == "coach" || u.Role == "instructor_assistant")
+            && !trackedRecently.Contains(u.Id));
+
+        return new
+        {
+            generatedAt = now,
+            organization = new
+            {
+                branches = branchCount,
+                activeUsers,
+                coaches = coachCount,
+                students,
+                totalSessions,
+                pendingApprovals,
+                recognitions
+            },
+            monthly = new
+            {
+                from = monthStart.ToString("yyyy-MM-dd"),
+                reports = reportsMonth,
+                prevMonthReports = reportsPrevMonth,
+                deltaPercent = monthDelta,
+                evaluations = evalsMonth,
+                sessions = sessionsMonth
+            },
+            weeklyTrend,
+            branchRanking,
+            alerts = new
+            {
+                coachesNoReport7d,
+                coachesNoTracker3d,
+                pendingApprovals
+            }
+        };
+    }
 }
