@@ -1,3 +1,4 @@
+using EducationalPlatform.Morabbi.Application.Constants;
 using System.Globalization;
 using System.Text;
 using EducationalPlatform.Morabbi.Application.Interfaces;
@@ -89,7 +90,7 @@ public class ExportService : IExportService
     private async Task<string> BuildReportsCsvAsync(int? userId, string? role, int? branchId)
     {
         List<DailyReport> reports;
-        if (role is "coach" or "instructor_assistant" && userId is not null)
+        if (RoleNames.CoachLike.Contains(role) && userId is not null)
         {
             reports = await _db.DailyReports
                 .Include(r => r.Instructor).Include(r => r.Branch)
@@ -125,7 +126,7 @@ public class ExportService : IExportService
         var query = _db.LessonPlans
             .Include(p => p.Instructor).Include(p => p.Branch)
             .AsQueryable();
-        if (role is "coach" or "instructor_assistant" && userId is not null)
+        if (RoleNames.CoachLike.Contains(role) && userId is not null)
         {
             query = query.Where(p => p.InstructorId == userId);
         }

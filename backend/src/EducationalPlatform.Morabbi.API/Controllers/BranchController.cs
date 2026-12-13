@@ -24,6 +24,15 @@ public class BranchController : MorabbiControllerBase
         return Ok(await _branchService.GetAllAsync());
     }
 
+    /// <summary>فهرست کوتاه شعب برای فرم ثبت‌نام (بدون ورود؛ فقط شناسه و نام).</summary>
+    [HttpGet("public")]
+    [AllowAnonymous]
+    public async Task<IActionResult> GetPublicOptions()
+    {
+        var branches = await _branchService.GetAllAsync();
+        return Ok(branches.Select(b => new { id = b.Id, name = b.Name }));
+    }
+
     [HttpGet("{id}")]
     public async Task<IActionResult> GetById(int id)
     {

@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/services/api.service';
 import { AuthUserDto, Branch, Person } from '../../core/models/morabbi.models';
-import { groupLabel, roleLabel as roleLabelFn } from '../../core/utils/labels';
+import { groupLabel, roleLabel as roleLabelFn, userSecondRole, COACH_LIKE } from '../../core/utils/labels';
 
 @Component({
   selector: 'app-people',
@@ -81,7 +81,7 @@ import { groupLabel, roleLabel as roleLabelFn } from '../../core/utils/labels';
           <tr *ngFor="let c of filteredCoaches()">
             <td><strong>{{ c.name }}</strong></td>
             <td dir="ltr">{{ c.phone }}</td>
-            <td>{{ roleLabel(c.role) }}</td>
+            <td>{{ roleLabel(c.role) }}<span class="note" *ngIf="secondOf(c)"> + {{ secondOf(c) }}</span></td>
             <td>{{ branchName(c.branchId) }}</td>
             <td>{{ c.trainingLoop || '—' }}</td>
             <td>
@@ -155,7 +155,8 @@ export class PeopleComponent implements OnInit {
 
   private loadCoaches(): void {
     this.auth.getUsers().subscribe({
-      next: (users) => this.coaches.set(users.filter((u) => u.role === 'coach' || u.role === 'instructor_assistant')),
+      next: (users) => this.coaches.set(users.filter((u) => COACH_LIKE.includes(u.role)
+        || (u.secondRole && u.secondRoleStatus === 'approved' && COACH_LIKE.includes(u.secondRole)))),
       error: (err) => this.error.set(err?.error?.message ?? 'خطا در دریافت مربیان')
     });
     this.auth.getBranches().subscribe({
@@ -174,6 +175,11 @@ export class PeopleComponent implements OnInit {
     return this.coaches().filter(
       (c) => c.name.includes(q) || c.phone.includes(q) || (this.branchName(c.branchId) ?? '').includes(q)
     );
+  }
+
+  /** برچسب نقش دوم (تأییدشده یا در انتظار) — خالی اگر نقشی نباشد. */
+  secondOf(user: AuthUserDto): string {
+    return userSecondRole(user) ?? '';
   }
 
   branchName(branchId: number | null): string {

@@ -1,3 +1,4 @@
+using EducationalPlatform.Morabbi.Application.Constants;
 using EducationalPlatform.Morabbi.Application.Interfaces;
 using EducationalPlatform.Morabbi.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
@@ -166,7 +167,8 @@ public class DashboardService : IDashboardService
         }
 
         var coachCount = await userQuery.CountAsync(u =>
-            u.Role == "coach" || u.Role == "instructor_assistant");
+            RoleNames.CoachLike.Contains(u.Role) || RoleNames.CoachLike.Contains(u.SecondRole!)
+            && u.SecondRoleStatus == "approved");
 
         var reportsWeek = await reportQuery.CountAsync(r => r.Date >= weekStart);
         var reportsPrev = await reportQuery.CountAsync(r => r.Date >= prevStart && r.Date < weekStart);
@@ -311,7 +313,7 @@ public class DashboardService : IDashboardService
 
             var coachCount = await _db.Users
                 .CountAsync(u => u.BranchId == b.Id && u.Active &&
-                    (u.Role == "coach" || u.Role == "instructor_assistant"));
+                    (RoleNames.CoachLike.Contains(u.Role) || RoleNames.CoachLike.Contains(u.SecondRole!) && u.SecondRoleStatus == "approved"));
 
             var reports30d = await _db.DailyReports
                 .CountAsync(r => r.BranchId == b.Id && r.Date >= since30);
@@ -360,7 +362,7 @@ public class DashboardService : IDashboardService
         var sinceReminder = now.AddDays(-3);
 
         var coachQuery = _db.Users
-            .Where(u => u.Active && (u.Role == "coach" || u.Role == "instructor_assistant"));
+            .Where(u => u.Active && (RoleNames.CoachLike.Contains(u.Role) || RoleNames.CoachLike.Contains(u.SecondRole!) && u.SecondRoleStatus == "approved"));
         if (branchId.HasValue)
         {
             coachQuery = coachQuery.Where(u => u.BranchId == branchId);
@@ -470,7 +472,7 @@ public class DashboardService : IDashboardService
         var branchCount = await _db.Branches.CountAsync();
         var activeUsers = await _db.Users.CountAsync(u => u.Active);
         var coachCount = await _db.Users.CountAsync(u =>
-            u.Active && (u.Role == "coach" || u.Role == "instructor_assistant"));
+            u.Active && (RoleNames.CoachLike.Contains(u.Role) || RoleNames.CoachLike.Contains(u.SecondRole!) && u.SecondRoleStatus == "approved"));
         var students = await _db.People.CountAsync();
         var totalSessions = await _db.Sessions.CountAsync();
         var pendingApprovals = await _db.Users.CountAsync(u => u.ApprovalStatus == "pending");
@@ -516,7 +518,7 @@ public class DashboardService : IDashboardService
             .ToListAsync();
         var coachesByBranch = await _db.Users
             .Where(u => u.Active && u.BranchId != null
-                && (u.Role == "coach" || u.Role == "instructor_assistant"))
+                && (RoleNames.CoachLike.Contains(u.Role) || RoleNames.CoachLike.Contains(u.SecondRole!) && u.SecondRoleStatus == "approved"))
             .GroupBy(u => u.BranchId)
             .Select(g => new { BranchId = g.Key, Count = g.Count() })
             .ToDictionaryAsync(x => (int)x.BranchId!, x => x.Count);
@@ -534,7 +536,7 @@ public class DashboardService : IDashboardService
             .ToListAsync();
         var activeCoachesByBranch = await _db.Users
             .Where(u => u.Active && u.BranchId != null
-                && (u.Role == "coach" || u.Role == "instructor_assistant")
+                && (RoleNames.CoachLike.Contains(u.Role) || RoleNames.CoachLike.Contains(u.SecondRole!) && u.SecondRoleStatus == "approved")
                 && activeCoachIds.Contains(u.Id))
             .GroupBy(u => u.BranchId)
             .Select(g => new { BranchId = g.Key, Count = g.Count() })
@@ -572,10 +574,10 @@ public class DashboardService : IDashboardService
             .Distinct()
             .ToListAsync();
         var coachesNoReport7d = await _db.Users.CountAsync(u =>
-            u.Active && (u.Role == "coach" || u.Role == "instructor_assistant")
+            u.Active && (RoleNames.CoachLike.Contains(u.Role) || RoleNames.CoachLike.Contains(u.SecondRole!) && u.SecondRoleStatus == "approved")
             && !reportedRecently.Contains(u.Id));
         var coachesNoTracker3d = await _db.Users.CountAsync(u =>
-            u.Active && (u.Role == "coach" || u.Role == "instructor_assistant")
+            u.Active && (RoleNames.CoachLike.Contains(u.Role) || RoleNames.CoachLike.Contains(u.SecondRole!) && u.SecondRoleStatus == "approved")
             && !trackedRecently.Contains(u.Id));
 
         return new

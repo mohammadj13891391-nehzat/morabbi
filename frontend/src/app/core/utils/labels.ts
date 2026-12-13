@@ -12,10 +12,35 @@ export const ROLE_LABELS: Record<string, string> = {
   branch_manager: 'مسئول شعبه',
   coach: 'مربی',
   instructor_assistant: 'دستیار مربی',
+  coach_assistant: 'مربی یار',
   evaluator: 'ارزیاب',
   brothers_skills_supervisor: 'سرپرست مهارت‌های برادران',
   sisters_skills_supervisor: 'سرپرست مهارت‌های خواهران'
 };
+
+// نقش‌هایی که کاربر می‌تواند در ثبت‌نام درخواست کند (مدیر سامانه بینشان نیست).
+export const REQUESTABLE_ROLES = [
+  'coach', 'coach_assistant', 'instructor_assistant', 'branch_manager', 'evaluator'
+];
+
+// همۀ نقش‌ها — برای فیلتر و ویرایش توسط مدیر.
+export const ALL_ROLES = [
+  'admin', 'manager', 'branch_manager', 'coach', 'coach_assistant', 'instructor_assistant',
+  'evaluator', 'brothers_skills_supervisor', 'sisters_skills_supervisor'
+];
+
+// این نقش‌ها حتماً به شعبه نیاز دارند (همان RoleNames.RequiresBranch در بکند).
+export const BRANCH_REQUIRED_ROLES = ['coach', 'coach_assistant', 'instructor_assistant', 'branch_manager'];
+
+// خانوادۀ مربی: مربی، مربی یار، دستیار مربی (همان CoachLike در بکند).
+export const COACH_LIKE = ['coach', 'coach_assistant', 'instructor_assistant'];
+
+export function roleLabel(role: string | null | undefined): string;
+export function roleLabel(role: string | null | undefined, fallback: string): string;
+export function roleLabel(role: string | null | undefined, fallback = '—'): string {
+  if (!role) return fallback;
+  return ROLE_LABELS[role] ?? role;
+}
 
 export const NOTIFICATION_TYPE_LABELS: Record<string, string> = {
   info: 'اطلاع‌رسانی',
@@ -30,9 +55,16 @@ export function statusLabel(status: string | null | undefined): string {
   return STATUS_LABELS[status] ?? status;
 }
 
-export function roleLabel(role: string | null | undefined): string {
-  if (!role) return '—';
-  return ROLE_LABELS[role] ?? role;
+// متن نقش دوم برای نمایش: «مربی یار» یا «مسئول شعبه (در انتظار)»؛ null اگر نقشی نباشد.
+export function userSecondRole(user: { secondRole?: string | null; secondRoleStatus?: string | null } | null): string | null {
+  if (!user) return null;
+  if (user.secondRole && user.secondRoleStatus === 'approved') {
+    return ROLE_LABELS[user.secondRole] ?? user.secondRole;
+  }
+  if (user.secondRole && user.secondRoleStatus === 'pending') {
+    return `${ROLE_LABELS[user.secondRole] ?? user.secondRole} (در انتظار)`;
+  }
+  return null;
 }
 
 export function notificationTypeLabel(type: string): string {

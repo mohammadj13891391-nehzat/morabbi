@@ -819,6 +819,18 @@ namespace EducationalPlatform.Morabbi.Infrastructure.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(50)");
 
+                    b.Property<string>("SecondRole")
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("SecondRoleApprovedBy")
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTime?>("SecondRoleRequestedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("SecondRoleStatus")
+                        .HasColumnType("nvarchar(20)");
+
                     b.Property<int>("TotalPoints")
                         .HasColumnType("int");
 
@@ -830,6 +842,8 @@ namespace EducationalPlatform.Morabbi.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("ApprovalStatus");
+
                     b.HasIndex("BranchId");
 
                     b.HasIndex("MaktabId");
@@ -840,6 +854,8 @@ namespace EducationalPlatform.Morabbi.Infrastructure.Migrations
 
                     b.HasIndex("Phone")
                         .IsUnique();
+
+                    b.HasIndex("SecondRoleStatus");
 
                     b.ToTable("Morabbi_users", "morabbi");
                 });

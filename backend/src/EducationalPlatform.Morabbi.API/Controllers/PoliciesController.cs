@@ -1,4 +1,5 @@
 using EducationalPlatform.Morabbi.Application.Constants;
+using EducationalPlatform.Morabbi.Application.Extensions;
 using EducationalPlatform.Morabbi.Application.Interfaces;
 using Microsoft.AspNetCore.Mvc;
 
@@ -25,7 +26,7 @@ public class PoliciesController : MorabbiControllerBase
         {
             return Unauthorized(GenericErrorMessages.Unauthorized);
         }
-        return Ok(await _policyService.GetListAsync(status, current.Role, current.BranchId ?? CurrentBranchId));
+        return Ok(await _policyService.GetListAsync(status, current.EffectiveRole(), current.BranchId ?? CurrentBranchId));
     }
 
     [HttpGet("{id:int}")]
@@ -102,7 +103,7 @@ public class PoliciesController : MorabbiControllerBase
             return StatusCode(StatusCodes.Status403Forbidden, GenericErrorMessages.Forbidden);
         }
         var result = await _policyService.SetBranchProgressAsync(id, request,
-            current.Role, current.BranchId ?? CurrentBranchId);
+            current.EffectiveRole(), current.BranchId ?? CurrentBranchId);
         return result is null ? NotFound() : Ok(result);
     }
 }

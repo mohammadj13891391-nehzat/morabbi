@@ -1,3 +1,4 @@
+using EducationalPlatform.Morabbi.Application.Constants;
 using EducationalPlatform.Morabbi.Application.Interfaces;
 using EducationalPlatform.Morabbi.Domain.Entities;
 using EducationalPlatform.Morabbi.Infrastructure.Data;
@@ -158,11 +159,12 @@ public class PolicyService : IPolicyService
         _db.Policies.Add(policy);
         await _db.SaveChangesAsync();
 
-        // ابلاغ: به مدیر شعبه و مربیان شعب هدف اعلان می‌رود
+        // ابلاغ: به مدیر شعبه و مربیان شعب هدف اعلان می‌رود (نقش دوم تأییدشده هم حساب می‌شود)
         var notifyUsers = await _db.Users
             .Where(u => u.Active && branchIds.Contains(u.BranchId ?? -1)
-                && (u.Role == "branch_manager" || u.Role == "coach" || u.Role == "instructor_assistant"))
-            .Select(u => new { u.Id, u.Phone, u.Role })
+                && (RoleNames.RequiresBranch.Contains(u.Role)
+                    || RoleNames.RequiresBranch.Contains(u.SecondRole!)))
+            .Select(u => new { u.Id, u.Phone, u.Role, u.SecondRole, u.SecondRoleStatus })
             .ToListAsync();
         foreach (var uid in notifyUsers.Select(u => u.Id))
         {
@@ -171,7 +173,9 @@ public class PolicyService : IPolicyService
                 $"«{policy.Title}» — لطفاً اجرای آن را در شعبه پیگیری کنید.");
         }
         // کانال یکپارچه‌سازی: مدیران شعبه در هَب نهضت-پلاس هم مطلع می‌شوند
-        foreach (var u in notifyUsers.Where(u => u.Role == "branch_manager"))
+        foreach (var u in notifyUsers.Where(u =>
+                     u.Role == RoleNames.BranchManager
+                     || u.SecondRole == RoleNames.BranchManager && u.SecondRoleStatus == RoleNames.Approved))
         {
             await _nehzatHub.NotifyAsync(u.Phone, "info", "ابلاغ سیاست ستادی",
                 $"سیاست «{policy.Title}» برای شعبه شما ابلاغ شد.", "/policies");

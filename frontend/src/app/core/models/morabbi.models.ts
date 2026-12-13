@@ -10,11 +10,64 @@ export interface AuthUserDto {
   approvalStatus: string;
   totalPoints: number;
   recognitionsCount: number;
+  /** نقش دوم درخواست‌شده (possible pending | approved | rejected) */
+  secondRole?: string | null;
+  secondRoleStatus?: string | null;
+  /** نقشی که کاربر در زمان ثبت‌نام درخواست کرده و مدیر تأیید/رد کرده است */
+  requestedRole?: string | null;
+  branchName?: string | null;
 }
 
 export interface LoginResponse {
   token: string;
   user: AuthUserDto;
+}
+
+/** رکورد فهرست «مدیریت کاربران» (UserListItemDto در بکند). */
+export interface UserListItem {
+  id: number;
+  name: string;
+  phone: string;
+  nationalId: string | null;
+  role: string;
+  secondRole: string | null;
+  secondRoleStatus: string | null;
+  requestedRole: string | null;
+  branchId: number | null;
+  branchName: string | null;
+  trainingLoop: string | null;
+  approvalStatus: string;
+  active: boolean;
+  createdAt: string;
+  secondRoleRequestedAt: string | null;
+}
+
+export interface UserListResult {
+  items: UserListItem[];
+  total: number;
+  pendingCount: number;
+  missingBranchCount: number;
+  inactiveCount: number;
+  pendingSecondRoleCount: number;
+}
+
+export interface UpdateUserPayload {
+  name?: string;
+  role?: string;
+  secondRole?: string | null;
+  secondRoleStatus?: string | null;
+  branchId?: number | null;
+  maktabId?: number | null;
+  trainingLoop?: string | null;
+  active?: boolean;
+  approvalStatus?: string;
+}
+
+export interface DeleteUserResult {
+  deleted: boolean;
+  blocked: boolean;
+  blockingRecords: number;
+  message: string;
 }
 
 export interface AiEvaluateResult {

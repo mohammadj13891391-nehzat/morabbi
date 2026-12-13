@@ -42,6 +42,7 @@ import {
   UpdatePolicyPayload,
   DailyReport,
   DailyTracker,
+  DeleteUserResult,
   Evaluation,
   EvaluationCriteria,
   GlobalSearchResult,
@@ -71,7 +72,10 @@ import {
   UpdateReportPayload,
   UpdateSessionPayload,
   UpdateTaskPayload,
-  UpsertTrackerPayload
+  UpdateUserPayload,
+  UpsertTrackerPayload,
+  UserListItem,
+  UserListResult
 } from '../models/morabbi.models';
 
 const TOKEN_KEY = 'morabbi_token';
@@ -108,6 +112,16 @@ export class AuthService {
     return this.http.get<AuthUserDto>(`${this.base}/api/auth/me`);
   }
 
+  /** تازه‌سازی نقش‌ها و شعبۀ کاربر از سرور (پس از تأیید نقش دوم یا ویرایش مدیر). */
+  refreshUser(): Observable<AuthUserDto> {
+    return this.http.get<AuthUserDto>(`${this.base}/api/auth/me`).pipe(
+      tap((u) => {
+        localStorage.setItem(USER_KEY, JSON.stringify(u));
+        this.user.set(u);
+      })
+    );
+  }
+
   changePassword(payload: ChangePasswordPayload): Observable<{ message: string }> {
     return this.http.post<{ message: string }>(`${this.base}/api/auth/change-password`, payload);
   }
@@ -116,8 +130,67 @@ export class AuthService {
     return this.http.get<AuthUserDto[]>(`${this.base}/api/auth/pending-approvals`);
   }
 
+  /** فهرست کوتاه شعب برای فرم‌ها (نیاز به لاگین ندارد). */
+  publicBranches(): Observable<{ id: number; name: string }[]> {
+    return this.http.get<{ id: number; name: string }[]>(`${this.base}/api/branches/public`);
+  }
+
   approveUser(payload: ApproveUserPayload): Observable<AuthUserDto> {
     return this.http.post<AuthUserDto>(`${this.base}/api/auth/approve`, payload);
+  }
+
+  /** درخواست نقش دوم از سوی خود کاربر (منتظر تأیید مدیر). */
+  requestSecondRole(payload: { role: string; branchId?: number | null; reason?: string | null }): Observable<{ message: string; user: AuthUserDto }> {
+    return this.http.post<{ message: string; user: AuthUserDto }>(`${this.base}/api/auth/second-role`, payload);
+  }
+
+  /** تأیید/رد نقش دوم توسط مدیر. */
+  reviewSecondRole(payload: { userId: number; approved: boolean; note?: string | null }): Observable<AuthUserDto> {
+    return this.http.post<AuthUserDto>(`${this.base}/api/auth/second-role/review`, payload);
+  }
+
+  /** فهرست درخواست‌های نقش دوم در انتظار تأیید. */
+  pendingSecondRoles(): Observable<AuthUserDto[]> {
+    return this.http.get<AuthUserDto[]>(`${this.base}/api/users/pending-second-roles`);
+  }
+
+  /** مدیریت کاربران: فهرست، ویرایش، غیرفعال‌سازی، حذف. */
+  adminListUsers(params: {
+    search?: string;
+    role?: string;
+    branchId?: number | null;
+    approvalStatus?: string;
+    onlyMissingBranch?: boolean;
+    includeInactive?: boolean;
+    page?: number;
+    pageSize?: number;
+  }): Observable<UserListResult> {
+    let http = new HttpParams();
+    if (params.search) http = http.set('search', params.search);
+    if (params.role) http = http.set('role', params.role);
+    if (params.branchId != null) http = http.set('branchId', params.branchId.toString());
+    if (params.approvalStatus) http = http.set('approvalStatus', params.approvalStatus);
+    if (params.onlyMissingBranch) http = http.set('onlyMissingBranch', 'true');
+    if (params.includeInactive === false) http = http.set('includeInactive', 'false');
+    if (params.page) http = http.set('page', params.page.toString());
+    if (params.pageSize) http = http.set('pageSize', params.pageSize.toString());
+    return this.http.get<UserListResult>(`${this.base}/api/users`, { params: http });
+  }
+
+  adminUpdateUser(id: number, payload: UpdateUserPayload): Observable<UserListItem> {
+    return this.http.put<UserListItem>(`${this.base}/api/users/${id}`, payload);
+  }
+
+  adminSetUserActive(id: number, active: boolean): Observable<UserListItem> {
+    return this.http.patch<UserListItem>(`${this.base}/api/users/${id}/active`, { active });
+  }
+
+  adminSetSecondRole(id: number, payload: { role: string | null; status?: string | null }): Observable<UserListItem> {
+    return this.http.patch<UserListItem>(`${this.base}/api/users/${id}/second-role`, payload);
+  }
+
+  adminDeleteUser(id: number): Observable<DeleteUserResult> {
+    return this.http.delete<DeleteUserResult>(`${this.base}/api/users/${id}`);
   }
 
   getDashboard(): Observable<DashboardData> {
@@ -516,9 +589,10 @@ export class AuthService {
 
   hasRole(...roles: string[]): boolean {
     const u = this.user();
-    if (!u || !u.role) return false;
-    const current = u.role.toLowerCase();
-    return roles.some((r) => r.toLowerCase() === current);
+    if (!u) return false;
+    const active = new Set<string>([u.role.toLowerCase()]);
+    if (u.secondRole && u.secondRoleStatus === 'approved') active.add(u.secondRole.toLowerCase());
+    return roles.some((r) => active.has(r.toLowerCase()));
   }
 
   isStaff(): boolean {

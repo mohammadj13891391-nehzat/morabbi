@@ -1,4 +1,5 @@
-﻿using EducationalPlatform.Morabbi.Application.Constants;
+using EducationalPlatform.Morabbi.Application.Constants;
+using EducationalPlatform.Morabbi.Application.Extensions;
 using EducationalPlatform.Morabbi.Application.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -30,11 +31,11 @@ public class AiController : MorabbiControllerBase
         if (current is null) return Unauthorized(GenericErrorMessages.Unauthorized);
         if (string.IsNullOrWhiteSpace(request.Message))
         {
-            return BadRequest(new { message = "ظ¾غŒط§ظ… ط§ظ„ط²ط§ظ…غŒ ط§ط³طھ." });
+            return BadRequest(new { message = "پیام الزامی است." });
         }
         try
         {
-            return Ok(await _aiService.AssistantAsync(current.Id, current.Name, current.Role, request));
+            return Ok(await _aiService.AssistantAsync(current.Id, current.Name, current.EffectiveRole(), request));
         }
         catch (InvalidOperationException ex)
         {
@@ -52,7 +53,7 @@ public class AiController : MorabbiControllerBase
     {
         if (string.IsNullOrWhiteSpace(request.TargetType) || request.TargetId <= 0)
         {
-            return BadRequest(new { message = "ظ†ظˆط¹ ظˆ ط´ظ†ط§ط³ظ‡ ظ‡ط¯ظپ ط§ظ„ط²ط§ظ…غŒ ط§ط³طھ." });
+            return BadRequest(new { message = "نوع و شناسه هدف الزامی است." });
         }
         try
         {
@@ -101,11 +102,11 @@ public class AiController : MorabbiControllerBase
     {
         if (file is null || file.Length == 0)
         {
-            return BadRequest(new { message = "ظپط§غŒظ„ طµظˆطھغŒ ط§ط±ط³ط§ظ„ ظ†ط´ط¯." });
+            return BadRequest(new { message = "فایل صوتی ارسال نشد." });
         }
         if (file.Length > 25 * 1024 * 1024)
         {
-            return BadRequest(new { message = "ط­ط¯ط§ع©ط«ط± ط§ظ†ط¯ط§ط²ظ‡ ظپط§غŒظ„ غ²غµ ظ…ع¯ط§ط¨ط§غŒطھ ط§ط³طھ." });
+            return BadRequest(new { message = "حداکثر اندازه فایل ۲۵ مگابایت است." });
         }
         using var ms = new MemoryStream();
         await file.CopyToAsync(ms);
@@ -130,11 +131,11 @@ public class AiController : MorabbiControllerBase
     {
         if (file is null || file.Length == 0)
         {
-            return BadRequest(new { message = "ظپط§غŒظ„ طھطµظˆغŒط±غŒ ط§ط±ط³ط§ظ„ ظ†ط´ط¯." });
+            return BadRequest(new { message = "فایل تصویری ارسال نشد." });
         }
         if (file.Length > 10 * 1024 * 1024)
         {
-            return BadRequest(new { message = "ط­ط¯ط§ع©ط«ط± ط§ظ†ط¯ط§ط²ظ‡ طھطµظˆغŒط± غ±غ° ظ…ع¯ط§ط¨ط§غŒطھ ط§ط³طھ." });
+            return BadRequest(new { message = "حداکثر اندازه تصویر ۱۰ مگابایت است." });
         }
         using var ms = new MemoryStream();
         await file.CopyToAsync(ms);

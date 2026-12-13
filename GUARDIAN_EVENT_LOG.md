@@ -574,3 +574,31 @@
 - تست API: ستاد=۲۰۰ با دادهٔ واقعی (۶ شعبه/۱ مربی/۲ سیاست) ✅ | مربی=۴۰۳ ✅ | بدون توکن=۴۰۱ ✅
 - تست UI: `npx ng build` نهضت‌پلاس ✅ + مرورگر (:4201، نقش «ستاد») → کارت با دادهٔ واقعی ✅
   (خطاهای کنسول فقط ۴۰۴های قبلی `/admin/headquarters/*` که endpointشان در بکند موجود نیست)
+## 🗓 فاز ۴ — چندنقشی، مربی‌یار، الزام شعبه و مدیریت کاربران (۱۴۰۵/۰۹/۲۲)
+- **دوم:** چهار خواستۀ مدیریتی: (۱) یک نفر با تأیید مدیر دو نقش داشته باشد،
+  (۲) نقش تازهٔ «مربی یار» (`coach_assistant`) کنار «دستیار مربی»،
+  (۳) نقش‌های شعبه‌ای بدون شعبه ثبت نشوند، (۴) مدیر بتواند افراد را ویرایش/غیرفعال/حذف کند
+  بدون آن‌که سوابق تربیتی از بین برود
+- **مدل:** همان جدول `MorabbiUsers` + ستون‌های `SecondRole/SecondRoleStatus/
+  SecondRoleRequestedAt/SecondRoleApprovedBy` (مایگریشن `20261213195719_AddUserSecondRole`
+  + ایندکس روی `ApprovalStatus` و `SecondRoleStatus`) — بدون جدول UserRoles
+- **RoleNames:** `CoachAssistant`، `CoachLike`، `RequiresBranch`، `PrivilegeOrder`،
+  `Highest()/ActiveRoles()/Effective()/IsKnown()/Label()/RequiresBranchFor()`
+- **دسترسی:** JWT چند claim `role` (نقش اصلی + نقش دوم تأییدشده) → `[Authorize(Roles=...)]`
+  با هرکدام کار می‌کند؛ `MorabbiControllerBase.CurrentRoles/HasRole/IsStaff/CanEvaluate/EffectiveRole()`؛
+  `Application/Filters/UserFilters.cs` برای فیلترهای ترجمه‌پذیرِ شعبه‌ای
+- **جریان نقش دوم:** `POST /api/auth/second-role` (درخواست کاربر) + `POST /api/auth/second-role/review`
+  (تأیید/رد مدیر) + `GET /api/users/pending-second-roles`؛ الزام شعبه در درخواست و تأیید؛
+  `PATCH /api/users/{id}/second-role` برای تعیین مستقیم مدیر
+- **مدیریت کاربران:** `IUserAdminService`/`UserAdminService` + کنترلر `api/users`
+  (فهرست با شمارنده‌های در انتظار/بدون شعبه/غیرفعال/نقش دوم + فیلتر نقش/شعبه/وضعیت/جستجو،
+  ویرایش، `PATCH active`، حذف مشروط: اگر رکورد تربیتی داشت → ۴۰۹ با پیام «غیرفعال کنید»؛
+  تنها مدیر فعال حذف نمی‌شود) — جدا از `api/books/users` قدیمی
+- **هنگام‌سازی:** `MorabbiSyncMiddleware` فقط برای توکن‌های تک‌نقشیِ نهضت‌پلاس نقش را به DB
+  می‌نویسد (پیش‌تر تغییر نقش مدیر یا نقش دوم را پاک می‌کرد)؛ `TokenService` چندclaim است
+- **فرانت:** صفحۀ `/users` («مدیریت کاربران»: شمارنده‌های کلیک‌پذیر، فیلتر «فقط بدون شعبه»،
+  ویرایش نقش/شعبه/مکتب/حلقه/وضعیت، غیرفعال‌سازی، حذف با پیام سرور، برچسب «بدون شعبه»،
+  نمایش «+ نقش دوم»)، صف «درخواست‌های نقش دوم» در `/approvals`، کارت «نقش دوم» در پروفایل،
+  انتخاب شعبه در ثبت‌نام (`/api/branches/public` = AllowAnonymous)، `labels.ts` هم‌نام با بکند
+- تست: `dotnet build` ۰ خطا + `dotnet test` **72/72** (۳۸ تست تازه: `UserRolesAdminTests`) +
+  `npx ng build` ✅ + API/مرورگر (ثبت‌نام با شعبه، درخواست و تأیید نقش دوم، ویرایش/حذف کاربر)

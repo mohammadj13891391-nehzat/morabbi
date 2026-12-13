@@ -1,4 +1,5 @@
-using EducationalPlatform.Morabbi.Application.Constants;
+﻿using EducationalPlatform.Morabbi.Application.Constants;
+using EducationalPlatform.Morabbi.Application.Extensions;
 using EducationalPlatform.Morabbi.Application.Interfaces;
 using Microsoft.AspNetCore.Mvc;
 
@@ -25,7 +26,7 @@ public class DashboardController : MorabbiControllerBase
             return Unauthorized(GenericErrorMessages.Unauthorized);
         }
         var branchId = CurrentRole == "branch_manager" ? (current.BranchId ?? CurrentBranchId) : CurrentBranchId;
-        return Ok(await _dashboardService.GetSummaryAsync(current.Id, current.Role, branchId));
+        return Ok(await _dashboardService.GetSummaryAsync(current.Id, current.EffectiveRole(), branchId));
     }
 
     [HttpGet("branch-team")]

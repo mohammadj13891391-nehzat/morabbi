@@ -1,6 +1,7 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
+using EducationalPlatform.Morabbi.Application.Constants;
 using EducationalPlatform.Morabbi.Application.Interfaces;
 using EducationalPlatform.Morabbi.Domain.Entities;
 using Microsoft.Extensions.Configuration;
@@ -33,11 +34,16 @@ public class TokenService : ITokenService
         var claims = new List<Claim>
         {
             new Claim("sub", user.OidcSubject ?? user.Phone),
-            new Claim("userId", user.Id.ToString()),
-            new Claim("role", user.Role),
-            new Claim("exp", (now.ToUnixTimeSeconds() + _lifetimeMinutes * 60L).ToString(), ClaimValueTypes.Integer64),
-            new Claim("iat", now.ToUnixTimeSeconds().ToString(), ClaimValueTypes.Integer64)
+            new Claim("userId", user.Id.ToString())
         };
+        // نقش اصلی + نقش دوم تأییدشده → چند claim با کلید role
+        // ([Authorize(Roles=...)] با هرکدام تطبیق می‌گیرد.)
+        foreach (var role in RoleNames.ActiveRoles(user.Role, user.SecondRole, user.SecondRoleStatus))
+        {
+            claims.Add(new Claim("role", role));
+        }
+        claims.Add(new Claim("exp", (now.ToUnixTimeSeconds() + _lifetimeMinutes * 60L).ToString(), ClaimValueTypes.Integer64));
+        claims.Add(new Claim("iat", now.ToUnixTimeSeconds().ToString(), ClaimValueTypes.Integer64));
         if (user.BranchId.HasValue) claims.Add(new Claim("branchId", user.BranchId.Value.ToString()));
 
         var token = new JwtSecurityToken(

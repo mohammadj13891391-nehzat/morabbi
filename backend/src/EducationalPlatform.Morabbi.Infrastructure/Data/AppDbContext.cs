@@ -60,6 +60,9 @@ public class AppDbContext : DbContext
         {
             entity.HasIndex(e => e.Phone).IsUnique();
             entity.HasIndex(e => e.NationalId).IsUnique();
+            // صف‌های مدیریتی: تأیید حساب‌ها و تأیید نقش دوم
+            entity.HasIndex(e => e.ApprovalStatus);
+            entity.HasIndex(e => e.SecondRoleStatus);
             entity.HasOne(e => e.Branch)
                 .WithMany()
                 .HasForeignKey(e => e.BranchId)
