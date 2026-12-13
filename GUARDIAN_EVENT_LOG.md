@@ -510,3 +510,21 @@
   (KPIها، نمودار میله‌ای روند ۸ هفته، جدول رتبه‌بندی شعب، بنر هشدارها)
 - تست: build بکند ۰ warning جدید ✅ + `npx ng build` موفق ✅ + `dotnet test` 34/34 ✅
   + API دستی admin (داده کامل) ✅ / coach 403 ✅ + UI مرورگر (کارت کامل، ۰ خطای کنسول) ✅
+
+### ۲. پیگیری سیاست‌ها (Policy) — commit‌های `3f7efb9` + `9403b67`
+- **دومین:** موجودیت `Policy` (عنوان/شرح/حوزه/وضعیت/اولویت/مهلت/مصوب) +
+  `PolicyBranch` (درصد پیشرفت + یادداشت هر شعبه، unique PolicyId+BranchId)
+  + مهاجرت EF `AddPolicyTracking` (schema مورابی، ایندکس‌ها + cascade)
+- **بکند:** `IPolicyService`/`PolicyService` + `PoliciesController` با ۶ endpoint:
+  - `GET /api/policies?status=` — staff همه (با rollouts کامل)، سایر نقش‌ها فقط active و شعبه خود
+  - `GET /api/policies/{id}` | `POST` (فقط admin/manager — ابلاغ + اعلان `policy` به مدیر/مربیان شعب هدف)
+  - `PATCH` (admin/manager، record مجزای `PolicyPatchRequest` برای null=بدون تغییر)
+  - `DELETE` (فقط admin) | `PUT /{id}/progress` (branch_manager فقط شعبه خودش، ستاد همه)
+- **فرانت:** صفحه `/policies` («سیاست‌ها و خط‌مربیان») — فرم تعریف+ابلاغ با چک‌باکس شعب،
+  فیلتر وضعیت (chip)، کارت هر سیاست با nوار پیشرفت شعب + ثبت درصد inline، حذف سیاست؛
+  مدل‌ها + ۶ متد api + route + لینک منو
+- تست: build بکند ۰ warning جدید ✅ + `npx ng build` ✅ + `dotnet test` 34/34 ✅
+  + API: ساخت/پیشرفت/فیلتر/PATCH-status/حذف ✅ | coach create=403 و progress=403 ✅ |
+  branch_manager شعبه دیگر=404، شعبه خود ✅ | ابلاغ → اعلان policy برای مربی ✅
+  + UI مرورگر: ساخت «حلقه قرآن هفتگی» از فرم + ثبت پیشرفت ۴۰٪ → میانگین ۲۰٪ ✅ (۰ خطای کنسول)
+- **رفع باگ حین تست:** `branchName` در projection لیست (نام anonymous به `name` سریالایز می‌شد)
