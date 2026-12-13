@@ -10,11 +10,13 @@ public class PolicyService : IPolicyService
 {
     private readonly AppDbContext _db;
     private readonly INotificationService _notifications;
+    private readonly INehzatHubClient _nehzatHub;
 
-    public PolicyService(AppDbContext db, INotificationService notifications)
+    public PolicyService(AppDbContext db, INotificationService notifications, INehzatHubClient nehzatHub)
     {
         _db = db;
         _notifications = notifications;
+        _nehzatHub = nehzatHub;
     }
 
     private static int PriorityWeight(string p) => p switch
@@ -160,13 +162,19 @@ public class PolicyService : IPolicyService
         var notifyUsers = await _db.Users
             .Where(u => u.Active && branchIds.Contains(u.BranchId ?? -1)
                 && (u.Role == "branch_manager" || u.Role == "coach" || u.Role == "instructor_assistant"))
-            .Select(u => u.Id)
+            .Select(u => new { u.Id, u.Phone, u.Role })
             .ToListAsync();
-        foreach (var uid in notifyUsers)
+        foreach (var uid in notifyUsers.Select(u => u.Id))
         {
             await _notifications.CreateAsync(uid, "policy",
                 "سیاست جدید ابلاغ شد",
                 $"«{policy.Title}» — لطفاً اجرای آن را در شعبه پیگیری کنید.");
+        }
+        // کانال یکپارچه‌سازی: مدیران شعبه در هَب نهضت-پلاس هم مطلع می‌شوند
+        foreach (var u in notifyUsers.Where(u => u.Role == "branch_manager"))
+        {
+            await _nehzatHub.NotifyAsync(u.Phone, "info", "ابلاغ سیاست ستادی",
+                $"سیاست «{policy.Title}» برای شعبه شما ابلاغ شد.", "/policies");
         }
 
         return await GetAsync(policy.Id);
