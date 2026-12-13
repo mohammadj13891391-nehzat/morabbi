@@ -521,10 +521,10 @@ public class DashboardService : IDashboardService
             .Select(g => new { BranchId = g.Key, Count = g.Count() })
             .ToDictionaryAsync(x => (int)x.BranchId!, x => x.Count);
         var reportsByBranch = await _db.DailyReports
-            .Where(r => r.Date >= since30 && r.BranchId != null)
+            .Where(r => r.Date >= since30)
             .GroupBy(r => r.BranchId)
             .Select(g => new { BranchId = g.Key, Count = g.Count() })
-            .ToDictionaryAsync(x => (int)x.BranchId!, x => x.Count);
+            .ToDictionaryAsync(x => x.BranchId, x => x.Count);
         // Active coaches are counted by the coach's CURRENT branch (User.BranchId),
         // so active <= coaches always holds even if report.BranchId drifted.
         var activeCoachIds = await _db.DailyReports
