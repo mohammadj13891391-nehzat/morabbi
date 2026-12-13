@@ -29,6 +29,8 @@ public class AppDbContext : DbContext
     public DbSet<HadithChunk> HadithChunks => Set<HadithChunk>();
     public DbSet<Comment> Comments => Set<Comment>();
     public DbSet<Book> Books => Set<Book>();
+    public DbSet<Policy> Policies => Set<Policy>();
+    public DbSet<PolicyBranch> PolicyBranches => Set<PolicyBranch>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -224,6 +226,28 @@ public class AppDbContext : DbContext
                 .WithMany()
                 .HasForeignKey(e => e.ParentId)
                 .OnDelete(DeleteBehavior.NoAction);
+        });
+
+        modelBuilder.Entity<Policy>(entity =>
+        {
+            entity.HasIndex(e => e.Status);
+            entity.HasOne(e => e.Owner)
+                .WithMany()
+                .HasForeignKey(e => e.OwnerId)
+                .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<PolicyBranch>(entity =>
+        {
+            entity.HasIndex(e => new { e.PolicyId, e.BranchId }).IsUnique();
+            entity.HasOne(e => e.Policy)
+                .WithMany(p => p.Branches)
+                .HasForeignKey(e => e.PolicyId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(e => e.Branch)
+                .WithMany()
+                .HasForeignKey(e => e.BranchId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
     }
 }
