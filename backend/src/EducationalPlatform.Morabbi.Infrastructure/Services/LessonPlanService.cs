@@ -67,7 +67,7 @@ public class LessonPlanService : ILessonPlanService
             GroupSemiSpeed = request.GroupSemiSpeed,
             GroupSpeed = request.GroupSpeed,
             EvaluationSelf = request.EvaluationSelf,
-            Status = ValidStatus(request.Status)
+            Status = ValidStatus(request.Status) ?? "draft"
         };
         _db.LessonPlans.Add(plan);
         await _db.SaveChangesAsync();

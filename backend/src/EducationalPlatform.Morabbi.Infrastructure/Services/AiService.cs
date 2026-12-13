@@ -153,7 +153,7 @@ public class AiService : IAiService
             scores[k] = v;
         }
         var suggestions = json["suggestions"]?.AsArray()
-            ?.Select(n => n.ToString()).Where(s => !string.IsNullOrWhiteSpace(s)).ToList()
+            ?.Select(n => n?.ToString() ?? string.Empty).Where(s => !string.IsNullOrWhiteSpace(s)).ToList()
             ?? new List<string>();
         var comment = json["comment"]?.GetValue<string>();
 
@@ -411,7 +411,7 @@ public class AiService : IAiService
         {
             if (JsonNode.Parse(rubricJson) is JsonArray arr && arr.Count > 1)
             {
-                return arr.Select(n => n.ToString()).ToList();
+                return arr.Select(n => n?.ToString() ?? string.Empty).Where(s => !string.IsNullOrWhiteSpace(s)).ToList();
             }
         }
         catch (JsonException)

@@ -96,12 +96,12 @@ builder.Services.AddAuthentication(options =>
 
         options.Events = new JwtBearerEvents
         {
-            OnAuthenticationFailed = context =>
+            OnAuthenticationFailed = async context =>
             {
                 var authHeader = context.Request.Headers.Authorization.ToString();
                 if (!authHeader.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
                 {
-                    return Task.CompletedTask;
+                    return;
                 }
                 var token = authHeader["Bearer ".Length..];
                 try
@@ -110,9 +110,9 @@ builder.Services.AddAuthentication(options =>
                     var payload = handler.ReadJsonWebToken(token);
                     if (payload.Issuer != localIssuer)
                     {
-                        return Task.CompletedTask;
+                        return;
                     }
-                    var result = handler.ValidateToken(token, localValidationParams);
+                    var result = await handler.ValidateTokenAsync(token, localValidationParams);
                     if (result.IsValid)
                     {
                         context.Success();
@@ -122,7 +122,6 @@ builder.Services.AddAuthentication(options =>
                 {
                     // keep the original failure
                 }
-                return Task.CompletedTask;
             }
         };
         }
