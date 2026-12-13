@@ -31,6 +31,7 @@ import {
   DashboardData,
   BranchTeamSummary,
   WeeklyKpis,
+  EvaluationMetrics,
   DailyReport,
   DailyTracker,
   Evaluation,
@@ -125,6 +126,12 @@ export class AuthService {
     let params = new HttpParams();
     if (branchId != null) params = params.set('branchId', branchId.toString());
     return this.http.get<WeeklyKpis>(`${this.base}/api/dashboard/weekly-kpis`, { params });
+  }
+
+  getEvaluationMetrics(branchId?: number): Observable<EvaluationMetrics> {
+    let params = new HttpParams();
+    if (branchId != null) params = params.set('branchId', branchId.toString());
+    return this.http.get<EvaluationMetrics>(`${this.base}/api/dashboard/evaluation-metrics`, { params });
   }
 
   getReports(branchId?: number): Observable<DailyReport[]> {

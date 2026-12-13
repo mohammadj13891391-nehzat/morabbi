@@ -2,7 +2,7 @@ import { CommonModule } from '@angular/common';
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/services/api.service';
-import { DailyTracker, BranchTeamSummary, DashboardData, MorabbiTask, WeeklyKpis } from '../../core/models/morabbi.models';
+import { DailyTracker, BranchTeamSummary, DashboardData, MorabbiTask, WeeklyKpis, EvaluationMetrics } from '../../core/models/morabbi.models';
 import { notificationTypeLabel as notificationTypeLabelFn, roleLabel as roleLabelFn } from '../../core/utils/labels';
 
 @Component({
@@ -117,6 +117,42 @@ import { notificationTypeLabel as notificationTypeLabelFn, roleLabel as roleLabe
         <span *ngIf="kpis()!.trackerCoveragePercent >= 50">پوشش ردیاب قابل قبول است.</span>
         <span *ngIf="kpis()!.trackerCoveragePercent < 50">⚠ پوشش ردیاب زیر ۵۰٪ است — پیگیری مربیان توصیه می‌شود.</span>
         <span *ngIf="kpis()!.reportsReturned > 0"> {{ kpis()!.reportsReturned }} گزارش این هفته بازگشت خورده است.</span>
+      </div>
+    </div>
+
+    <!-- Evaluation Metrics (staff only) -->
+    <div class="card" style="margin-top: 16px" *ngIf="auth.isStaff() && evalMetrics()">
+      <h3 class="card-title">شاخص‌های ارزیابی</h3>
+      <p class="hint" style="margin: 0 0 10px">دوره: {{ evalMetrics()!.period.from }} تا {{ evalMetrics()!.period.to }}</p>
+      <div class="today-row">
+        <div class="today-metric">
+          <div class="today-num">{{ evalMetrics()!.totalEvaluations }}</div>
+          <div class="today-label">ارزیابی کل</div>
+        </div>
+        <div class="today-metric">
+          <div class="today-num">{{ evalMetrics()!.approvedEvaluations }}</div>
+          <div class="today-label">تأییدشده</div>
+        </div>
+        <div class="today-metric">
+          <div class="today-num">{{ evalMetrics()!.evaluationsThisMonth }}</div>
+          <div class="today-label">این ماه</div>
+        </div>
+        <div class="today-metric">
+          <div class="today-num" *ngIf="evalMetrics()!.averageScore; else noScore">
+            {{ evalMetrics()!.averageScore }}
+          </div>
+          <ng-template #noScore>—</ng-template>
+          <div class="today-label">میانگین نمره</div>
+        </div>
+        <div class="today-metric">
+          <div class="today-num">{{ evalMetrics()!.sessionCoveragePercent }}%</div>
+          <div class="today-label">پوشش جلسات</div>
+        </div>
+      </div>
+      <div class="kpi-note" [class.warn]="evalMetrics()!.attendanceRatePercent < 70">
+        <span *ngIf="evalMetrics()!.attendanceRatePercent >= 70">نرخ حضور قابل قبول است.</span>
+        <span *ngIf="evalMetrics()!.attendanceRatePercent < 70">⚠ نرخ حضور زیر ۷۰٪ است — پیگیری شاگردان توصیه می‌شود.</span>
+        <span *ngIf="evalMetrics()!.evaluationsThisMonth === 0">هیچ ارزیابی این ماه انجام نشده است.</span>
       </div>
     </div>
 
@@ -431,6 +467,7 @@ export class DashboardComponent implements OnInit {
   readonly trackers = signal<DailyTracker[]>([]);
   readonly team = signal<BranchTeamSummary | null>(null);
   readonly kpis = signal<WeeklyKpis | null>(null);
+  readonly evalMetrics = signal<EvaluationMetrics | null>(null);
   readonly error = signal<string | null>(null);
 
   private readonly today = new Date().toISOString().slice(0, 10);
@@ -466,6 +503,12 @@ export class DashboardComponent implements OnInit {
         next: (k) => this.kpis.set(k),
         error: () => {
           // Weekly KPI card is optional.
+        }
+      });
+      this.auth.getEvaluationMetrics().subscribe({
+        next: (e) => this.evalMetrics.set(e),
+        error: () => {
+          // Evaluation metrics card is optional.
         }
       });
     }
