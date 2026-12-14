@@ -247,6 +247,27 @@ export class AuthService {
     return this.http.patch<FeedbackItem>(`${this.base}/api/feedback/${id}`, payload);
   }
 
+  /** تعداد پاسخ‌های دیده‌نشدهٔ مدیر (نشان روی دکمهٔ بازخورد). */
+  feedbackUnreadCount(): Observable<{ unread: number }> {
+    return this.http.get<{ unread: number }>(`${this.base}/api/feedback/mine/unread-count`);
+  }
+
+  markFeedbackSeen(): Observable<{ marked: number }> {
+    return this.http.post<{ marked: number }>(`${this.base}/api/feedback/mine/seen`, null);
+  }
+
+  /** پیوست تصویر به بازخورد خودم. */
+  uploadFeedbackScreenshot(id: number, file: File): Observable<FeedbackItem> {
+    const form = new FormData();
+    form.append('file', file);
+    return this.http.post<FeedbackItem>(`${this.base}/api/feedback/${id}/screenshot`, form);
+  }
+
+  /** دریافت تصویر پیوست به‌صورت blob (هدر احراز هویت لازم است، پس img مستقیم کار نمی‌کند). */
+  feedbackScreenshotBlob(id: number): Observable<Blob> {
+    return this.http.get(`${this.base}/api/feedback/${id}/screenshot`, { responseType: 'blob' });
+  }
+
   /** خلاصهٔ هفتگی بازخورد (۷ روز اخیر + موارد باز پررأی). */
   feedbackDigest(): Observable<FeedbackDigest> {
     return this.http.get<FeedbackDigest>(`${this.base}/api/feedback/digest`);

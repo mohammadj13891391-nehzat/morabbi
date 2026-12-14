@@ -30,4 +30,16 @@ public interface IFeedbackService
 
     /// <summary>ارسال خودکار هفتگی: اگر از آخرین ارسال بیش از ۷ روز گذشته و فعالیتی بوده باشد.</summary>
     Task<bool> TrySendWeeklyDigestAsync();
+
+    /// <summary>تعداد پاسخ‌های دیده‌نشدهٔ مدیر روی بازخوردهای من (برای نشان روی دکمه).</summary>
+    Task<int> GetUnreadCountAsync(int userId);
+
+    /// <summary>همهٔ پاسخ‌های من را دیده‌شده علامت می‌زند.</summary>
+    Task<int> MarkSeenAsync(int userId);
+
+    /// <summary>ثبت مسیر نسبی تصویر پیوست (پس از ذخیرهٔ فایل در کنترلر).</summary>
+    Task<FeedbackItemDto> SetScreenshotAsync(int id, int userId, string relativePath);
+
+    /// <summary>مسیر فایل تصویر در صورت مجاز بودن درخواست‌کننده (صاحب بازخورد یا مدیر).</summary>
+    Task<string?> GetScreenshotPathAsync(int id, int requesterId, bool isAdmin);
 }

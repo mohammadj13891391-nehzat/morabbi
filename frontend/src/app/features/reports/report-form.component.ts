@@ -3,6 +3,7 @@ import { Component, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AuthService } from '../../core/services/api.service';
+import { FeedbackUiService } from '../../core/services/feedback-ui.service';
 import { Branch, CreateReportPayload, DailyReport, TargetStatus } from '../../core/models/morabbi.models';
 
 interface ReportForm {
@@ -271,6 +272,7 @@ const emptyForm = (): ReportForm => ({
 })
 export class ReportFormComponent implements OnInit {
   private readonly auth = inject(AuthService);
+  private readonly feedbackUi = inject(FeedbackUiService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
 
@@ -370,6 +372,10 @@ export class ReportFormComponent implements OnInit {
     obs.subscribe({
       next: (res) => {
         this.clearDraftLocal();
+        this.feedbackUi.nudgeWith('گزارش ذخیره شد؛ چیزی کم یا مبهم بود؟', {
+          message: 'بازخورد دربارهٔ فرم گزارش: ',
+          category: 'ux'
+        });
         this.router.navigate(['/reports', res.report.id]);
       },
       error: (err) => {

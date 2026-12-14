@@ -23,7 +23,7 @@ public class FeedbackTests : IDisposable
             .Options;
         _db = new AppDbContext(options);
         _notifications = new FakeNotifications(_db);
-        _feedback = new FeedbackService(_db, _notifications);
+        _feedback = new FeedbackService(_db, _notifications, new PointsService(_db, _notifications));
     }
 
     public void Dispose()
@@ -199,7 +199,7 @@ public class FeedbackTests : IDisposable
         _notifications.Sent.Clear();
 
         var dto = await _feedback.UpdateAsync(feedback.Id,
-            new UpdateFeedbackRequest("resolved", "high", "انجام شد"), "مدیر آزمون");
+            new UpdateFeedbackRequest("resolved", "high", "انجام شد", null), "مدیر آزمون");
 
         Assert.Equal("resolved", dto.Status);
         Assert.NotNull(dto.ResolvedAt);
@@ -219,7 +219,7 @@ public class FeedbackTests : IDisposable
         _notifications.Sent.Clear();
 
         await _feedback.UpdateAsync(feedback.Id,
-            new UpdateFeedbackRequest("rejected", null, "تکراری است"), "مدیر آزمون");
+            new UpdateFeedbackRequest("rejected", null, "تکراری است", null), "مدیر آزمون");
 
         Assert.Contains(_notifications.Sent, n => n.UserId == author.Id);
         Assert.DoesNotContain(_notifications.Sent, n => n.UserId == voter.Id);
@@ -232,7 +232,7 @@ public class FeedbackTests : IDisposable
         var feedback = await SeedFeedbackAsync(author.Id, status: "resolved");
         _notifications.Sent.Clear();
 
-        await _feedback.UpdateAsync(feedback.Id, new UpdateFeedbackRequest("resolved", null, "توضیح"), "مدیر");
+        await _feedback.UpdateAsync(feedback.Id, new UpdateFeedbackRequest("resolved", null, "توضیح", null), "مدیر");
 
         Assert.Empty(_notifications.Sent);
     }
@@ -242,9 +242,9 @@ public class FeedbackTests : IDisposable
     {
         var author = await SeedUserAsync();
         var feedback = await SeedFeedbackAsync(author.Id);
-        await _feedback.UpdateAsync(feedback.Id, new UpdateFeedbackRequest("resolved", null, null), "مدیر");
+        await _feedback.UpdateAsync(feedback.Id, new UpdateFeedbackRequest("resolved", null, null, null), "مدیر");
 
-        var dto = await _feedback.UpdateAsync(feedback.Id, new UpdateFeedbackRequest("in_review", null, null), "مدیر");
+        var dto = await _feedback.UpdateAsync(feedback.Id, new UpdateFeedbackRequest("in_review", null, null, null), "مدیر");
 
         Assert.Null(dto.ResolvedAt);
         Assert.Null(dto.ResolvedBy);
@@ -258,7 +258,7 @@ public class FeedbackTests : IDisposable
         var feedback = await SeedFeedbackAsync(author.Id);
 
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            _feedback.UpdateAsync(feedback.Id, new UpdateFeedbackRequest("done", null, null), "مدیر"));
+            _feedback.UpdateAsync(feedback.Id, new UpdateFeedbackRequest("done", null, null, null), "مدیر"));
     }
 
     // ===== فهرست و گزارش =====
@@ -301,7 +301,7 @@ public class FeedbackTests : IDisposable
         await SeedFeedbackAsync(user.Id, status: "new");
         var resolved = await SeedFeedbackAsync(user.Id, status: "new",
             createdAt: DateTime.UtcNow.AddDays(-2));
-        await _feedback.UpdateAsync(resolved.Id, new UpdateFeedbackRequest("resolved", null, null), "مدیر");
+        await _feedback.UpdateAsync(resolved.Id, new UpdateFeedbackRequest("resolved", null, null, null), "مدیر");
 
         var stats = await _feedback.StatsAsync();
 
@@ -324,7 +324,7 @@ public class FeedbackTests : IDisposable
         var recent = await SeedFeedbackAsync(author.Id, message: "تازه");
         var resolved = await SeedFeedbackAsync(author.Id, message: "حل‌شده");
         await _feedback.ToggleVoteAsync(recent.Id, voter.Id);
-        await _feedback.UpdateAsync(resolved.Id, new UpdateFeedbackRequest("resolved", null, null), "مدیر");
+        await _feedback.UpdateAsync(resolved.Id, new UpdateFeedbackRequest("resolved", null, null, null), "مدیر");
 
         var digest = await _feedback.DigestAsync();
 
@@ -375,5 +375,54 @@ public class FeedbackTests : IDisposable
     public async Task TrySendWeekly_SkipsWhenNoActivity()
     {
         Assert.False(await _feedback.TrySendWeeklyDigestAsync());
+    }
+
+    // ===== نشان پاسخ تازه، بازخورد مفید و نرخ رسیدگی =====
+
+    [Fact]
+    public async Task UnreadCount_CountsAdminReply_UntilSeen()
+    {
+        var author = await SeedUserAsync("نویسنده");
+        var feedback = await SeedFeedbackAsync(author.Id);
+
+        Assert.Equal(0, await _feedback.GetUnreadCountAsync(author.Id));
+
+        await _feedback.UpdateAsync(feedback.Id,
+            new UpdateFeedbackRequest("in_review", null, "در حال بررسی", null), "مدیر");
+
+        Assert.Equal(1, await _feedback.GetUnreadCountAsync(author.Id));
+
+        await _feedback.MarkSeenAsync(author.Id);
+        Assert.Equal(0, await _feedback.GetUnreadCountAsync(author.Id));
+    }
+
+    [Fact]
+    public async Task HelpfulFeedback_AwardsPointsOnce()
+    {
+        var author = await SeedUserAsync("نویسنده");
+        var feedback = await SeedFeedbackAsync(author.Id);
+
+        await _feedback.UpdateAsync(feedback.Id,
+            new UpdateFeedbackRequest("resolved", null, null, true), "مدیر");
+        await _feedback.UpdateAsync(feedback.Id,
+            new UpdateFeedbackRequest("resolved", null, null, true), "مدیر");
+
+        var user = await _db.Users.FirstAsync(u => u.Id == author.Id);
+        Assert.Equal(5, user.TotalPoints);
+        Assert.Equal(1, await _db.PointTransactions.CountAsync(p => p.UserId == author.Id && p.SourceType == "feedback"));
+        Assert.True((await _db.UserFeedbacks.FirstAsync(f => f.Id == feedback.Id)).PointsAwarded);
+    }
+
+    [Fact]
+    public async Task Stats_ReportsResolutionRate()
+    {
+        var author = await SeedUserAsync();
+        var a = await SeedFeedbackAsync(author.Id);
+        await SeedFeedbackAsync(author.Id);
+        await _feedback.UpdateAsync(a.Id, new UpdateFeedbackRequest("resolved", null, null, null), "مدیر");
+
+        var stats = await _feedback.StatsAsync();
+
+        Assert.Equal(50, stats.ResolutionRate);
     }
 }

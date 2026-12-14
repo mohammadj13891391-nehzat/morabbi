@@ -17,6 +17,8 @@ public record FeedbackItemDto(
     string Status,
     string Priority,
     string? AdminNote,
+    bool IsHelpful,
+    bool HasScreenshot,
     int VotesCount,
     bool VotedByMe,
     bool IsMine,
@@ -47,7 +49,7 @@ public record FeedbackListResult(
 );
 
 /// <summary>ویرایش توسط مدیر (فیلدهای null دست نمی‌خورند).</summary>
-public record UpdateFeedbackRequest(string? Status, string? Priority, string? AdminNote);
+public record UpdateFeedbackRequest(string? Status, string? Priority, string? AdminNote, bool? IsHelpful);
 
 public record FeedbackCategoryStat(string Category, int Total, int Open);
 
@@ -59,6 +61,7 @@ public record FeedbackStatsDto(
     int Open,
     int ResolvedThisMonth,
     double AverageResolutionDays,
+    double ResolutionRate,
     List<FeedbackCategoryStat> ByCategory,
     List<FeedbackMonthStat> LastSixMonths
 );

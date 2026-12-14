@@ -78,6 +78,88 @@ public class FeedbackController : MorabbiControllerBase
         }
     }
 
+    /// <summary>تعداد پاسخ‌های دیده‌نشدهٔ مدیر روی بازخوردهای من (نشان روی دکمهٔ بازخورد).</summary>
+    [HttpGet("mine/unread-count")]
+    public async Task<IActionResult> UnreadCount()
+    {
+        var current = await GetCurrentUserAsync();
+        if (current is null) return Unauthorized(GenericErrorMessages.Unauthorized);
+        return Ok(new { unread = await _feedback.GetUnreadCountAsync(current.Id) });
+    }
+
+    /// <summary>دیده‌شدن پاسخ‌های مدیر (صفر شدن نشان).</summary>
+    [HttpPost("mine/seen")]
+    public async Task<IActionResult> MarkSeen()
+    {
+        var current = await GetCurrentUserAsync();
+        if (current is null) return Unauthorized(GenericErrorMessages.Unauthorized);
+        return Ok(new { marked = await _feedback.MarkSeenAsync(current.Id) });
+    }
+
+    /// <summary>پیوست تصویر (png/jpg/webp، حداکثر ۲ مگابایت) به بازخورد خودم.</summary>
+    [HttpPost("{id:int}/screenshot")]
+    [RequestSizeLimit(3 * 1024 * 1024)]
+    public async Task<IActionResult> UploadScreenshot(int id, [FromForm] IFormFile file)
+    {
+        var current = await GetCurrentUserAsync();
+        if (current is null) return Unauthorized(GenericErrorMessages.Unauthorized);
+        if (file is null || file.Length == 0)
+        {
+            return BadRequest(new { message = "فایل تصویری ارسال نشده است." });
+        }
+        if (file.Length > 2 * 1024 * 1024)
+        {
+            return BadRequest(new { message = "حداکثر اندازهٔ تصویر ۲ مگابایت است." });
+        }
+        var ext = Path.GetExtension(file.FileName)?.ToLowerInvariant();
+        if (ext is not (".png" or ".jpg" or ".jpeg" or ".webp"))
+        {
+            return BadRequest(new { message = "فقط تصویر png، jpg یا webp مجاز است." });
+        }
+
+        try
+        {
+            var dir = Path.Combine(AppContext.BaseDirectory, "App_Data", "feedback-uploads");
+            Directory.CreateDirectory(dir);
+            var name = $"{id}-{Guid.NewGuid():N}{ext}";
+            await using (var stream = System.IO.File.Create(Path.Combine(dir, name)))
+            {
+                await file.CopyToAsync(stream);
+            }
+            return Ok(await _feedback.SetScreenshotAsync(id, current.Id, name));
+        }
+        catch (KeyNotFoundException)
+        {
+            return NotFound(GenericErrorMessages.NotFound);
+        }
+    }
+
+    /// <summary>دریافت تصویر پیوست (صاحب بازخورد یا manager/admin).</summary>
+    [HttpGet("{id:int}/screenshot")]
+    public async Task<IActionResult> GetScreenshot(int id)
+    {
+        var current = await GetCurrentUserAsync();
+        if (current is null) return Unauthorized(GenericErrorMessages.Unauthorized);
+        var isAdmin = HasRole(RoleNames.Admin, RoleNames.Manager);
+        var name = await _feedback.GetScreenshotPathAsync(id, current.Id, isAdmin);
+        if (name is null)
+        {
+            return NotFound(GenericErrorMessages.NotFound);
+        }
+        var full = Path.Combine(AppContext.BaseDirectory, "App_Data", "feedback-uploads", name);
+        if (!System.IO.File.Exists(full))
+        {
+            return NotFound(GenericErrorMessages.NotFound);
+        }
+        var contentType = Path.GetExtension(name).ToLowerInvariant() switch
+        {
+            ".png" => "image/png",
+            ".webp" => "image/webp",
+            _ => "image/jpeg"
+        };
+        return PhysicalFile(full, contentType);
+    }
+
     /// <summary>صف تریاژ مدیر با فیلتر و شمارنده.</summary>
     [HttpGet]
     [Authorize(Roles = Managers)]

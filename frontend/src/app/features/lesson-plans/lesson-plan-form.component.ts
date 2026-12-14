@@ -3,6 +3,7 @@ import { Component, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AuthService } from '../../core/services/api.service';
+import { FeedbackUiService } from '../../core/services/feedback-ui.service';
 import {
   BookSummary,
   Branch,
@@ -289,6 +290,7 @@ const emptyForm = (): PlanForm => ({
 })
 export class LessonPlanFormComponent implements OnInit {
   private readonly auth = inject(AuthService);
+  private readonly feedbackUi = inject(FeedbackUiService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
 
@@ -476,7 +478,13 @@ export class LessonPlanFormComponent implements OnInit {
       ? this.auth.updateLessonPlan(this.editId()!, payload)
       : this.auth.createLessonPlan(payload);
     obs.subscribe({
-      next: (res) => this.router.navigate(['/lesson-plans', res.lessonPlan.id]),
+      next: (res) => {
+        this.feedbackUi.nudgeWith('طرح درس ذخیره شد؛ چیزی کم یا مبهم بود؟', {
+          message: 'بازخورد دربارهٔ فرم طرح درس: ',
+          category: 'ux'
+        });
+        this.router.navigate(['/lesson-plans', res.lessonPlan.id]);
+      },
       error: (err) => {
         this.busy.set(false);
         this.error.set(err?.error?.message ?? 'خطا در ذخیره طرح');

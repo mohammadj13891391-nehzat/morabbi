@@ -3,6 +3,7 @@ import { Component, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/services/api.service';
+import { FeedbackUiService } from '../../core/services/feedback-ui.service';
 import { MorabbiHadith } from '../../core/models/morabbi.models';
 
 @Component({
@@ -68,7 +69,10 @@ import { MorabbiHadith } from '../../core/models/morabbi.models';
       </button>
       <div class="hint loading" *ngIf="loadingFull()[h.id]">در حال بارگذاری متن کامل...</div>
     </div>
-    <div class="empty" *ngIf="!searching() && displayed().length === 0">حدیثی یافت نشد.</div>
+    <div class="empty" *ngIf="!searching() && displayed().length === 0">
+      حدیثی یافت نشد.
+      <button class="btn btn-secondary btn-sm" type="button" (click)="reportEmptySearch()">گزارش کمبود محتوا</button>
+    </div>
   `,
   styles: `
     .h-head {
@@ -130,6 +134,7 @@ import { MorabbiHadith } from '../../core/models/morabbi.models';
 })
 export class HadithsComponent implements OnInit {
   readonly auth = inject(AuthService);
+  private readonly feedbackUi = inject(FeedbackUiService);
   private readonly router = inject(Router);
   private timer: ReturnType<typeof setTimeout> | null = null;
 
@@ -143,6 +148,16 @@ export class HadithsComponent implements OnInit {
   search = '';
   deep = false;
   sourceFilter = '';
+
+  reportEmptySearch(): void {
+    const q = this.search.trim();
+    this.feedbackUi.openWith({
+      message: q
+        ? `در جستجوی احادیث برای «${q}» حدیثی پیدا نشد${this.deep ? ' (جستجوی عمیق)' : ''}.`
+        : 'در فهرست احادیث، موردی که دنبالش بودم نبود.',
+      category: 'content'
+    });
+  }
 
   sources(): string[] {
     return Array.from(

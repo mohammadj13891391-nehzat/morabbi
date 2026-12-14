@@ -20,11 +20,13 @@ public class FeedbackService : IFeedbackService
 
     private readonly AppDbContext _db;
     private readonly INotificationService _notifications;
+    private readonly IPointsService _points;
 
-    public FeedbackService(AppDbContext db, INotificationService notifications)
+    public FeedbackService(AppDbContext db, INotificationService notifications, IPointsService points)
     {
         _db = db;
         _notifications = notifications;
+        _points = points;
     }
 
     private static bool IsClosed(string status) => status is "resolved" or "rejected";
@@ -175,6 +177,10 @@ public class FeedbackService : IFeedbackService
         {
             feedback.AdminNote = string.IsNullOrWhiteSpace(request.AdminNote) ? null : request.AdminNote.Trim();
         }
+        if (request.IsHelpful is bool helpful)
+        {
+            feedback.IsHelpful = helpful;
+        }
 
         feedback.UpdatedAt = DateTime.UtcNow;
         var isClosed = IsClosed(feedback.Status);
@@ -191,6 +197,18 @@ public class FeedbackService : IFeedbackService
         }
 
         await _db.SaveChangesAsync();
+
+        // پاداش بازخورد مفید: فقط یک‌بار و فقط وقتی مدیر آن را مفید دانسته باشد.
+        if (feedback.IsHelpful && !feedback.PointsAwarded && feedback.UserId is int authorId)
+        {
+            var awarded = await _points.AwardIfNewAsync(authorId, "بازخورد مفید", 5,
+                "بابت بازخورد مفید شما به سامانه", "feedback", feedback.Id, adminName);
+            if (awarded != 0)
+            {
+                feedback.PointsAwarded = true;
+                await _db.SaveChangesAsync();
+            }
+        }
 
         // حلقۀ بستن: فقط در نخستین گذار به وضعیت بسته اعلان می‌فرستیم.
         if (!wasClosed && isClosed)
@@ -285,6 +303,7 @@ public class FeedbackService : IFeedbackService
         var avgDays = resolved.Count == 0
             ? 0
             : Math.Round(resolved.Average(r => (r.ResolvedAt - r.CreatedAt).TotalDays), 1);
+        var resolutionRate = total == 0 ? 0 : Math.Round(resolved.Count * 100.0 / total, 1);
 
         var byCategory = await _db.UserFeedbacks
             .GroupBy(f => f.Category)
@@ -309,7 +328,7 @@ public class FeedbackService : IFeedbackService
                 recent.Count(r => r.ResolvedAt is { } done && done.Year == m.Year && done.Month == m.Month)))
             .ToList();
 
-        return new FeedbackStatsDto(total, open, resolvedThisMonth, avgDays, byCategory, months);
+        return new FeedbackStatsDto(total, open, resolvedThisMonth, avgDays, resolutionRate, byCategory, months);
     }
 
     // ===== خلاصهٔ هفتگی =====
@@ -391,6 +410,56 @@ public class FeedbackService : IFeedbackService
         return result.Sent;
     }
 
+    // ===== نشان پاسخ تازه و پیوست تصویر =====
+
+    public async Task<int> GetUnreadCountAsync(int userId)
+    {
+        var floor = DateTime.MinValue;
+        return await _db.UserFeedbacks.CountAsync(f =>
+            f.UserId == userId
+            && (f.Status == "resolved" || f.Status == "rejected" || f.AdminNote != null)
+            && (f.UpdatedAt ?? f.CreatedAt) > (f.UserSeenAt ?? floor));
+    }
+
+    public async Task<int> MarkSeenAsync(int userId)
+    {
+        var now = DateTime.UtcNow;
+        var items = await _db.UserFeedbacks.Where(f => f.UserId == userId).ToListAsync();
+        foreach (var f in items)
+        {
+            f.UserSeenAt = now;
+        }
+        if (items.Count > 0)
+        {
+            await _db.SaveChangesAsync();
+        }
+        return items.Count;
+    }
+
+    public async Task<FeedbackItemDto> SetScreenshotAsync(int id, int userId, string relativePath)
+    {
+        var feedback = await _db.UserFeedbacks.FirstOrDefaultAsync(f => f.Id == id && f.UserId == userId)
+            ?? throw new KeyNotFoundException();
+        feedback.ScreenshotPath = relativePath;
+        feedback.UpdatedAt = DateTime.UtcNow;
+        await _db.SaveChangesAsync();
+        return await GetDtoAsync(id, userId) ?? throw new KeyNotFoundException();
+    }
+
+    public async Task<string?> GetScreenshotPathAsync(int id, int requesterId, bool isAdmin)
+    {
+        var feedback = await _db.UserFeedbacks.AsNoTracking().FirstOrDefaultAsync(f => f.Id == id);
+        if (feedback?.ScreenshotPath is null)
+        {
+            return null;
+        }
+        if (!isAdmin && feedback.UserId != requesterId)
+        {
+            return null;
+        }
+        return feedback.ScreenshotPath;
+    }
+
     private static readonly Dictionary<string, string> CategoryLabels = new()
     {
         ["bug"] = "مشکل فنی",
@@ -449,6 +518,8 @@ public class FeedbackService : IFeedbackService
             f.Status,
             f.Priority,
             f.AdminNote,
+            f.IsHelpful,
+            f.ScreenshotPath != null,
             f.Votes.Count,
             currentUserId != 0 && f.Votes.Any(v => v.UserId == currentUserId),
             currentUserId != 0 && f.UserId == currentUserId,
