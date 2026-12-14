@@ -35,7 +35,7 @@ public class AnalyticsController : MorabbiControllerBase
     }
 
     [HttpGet("instructors")]
-    [Authorize(Roles = "admin,manager,branch_manager,brothers_skills_supervisor,sisters_skills_supervisor")]
+    [Authorize(Roles = "admin,manager,branch_manager,brothers_skills_supervisor,sisters_skills_supervisor,quran_officer,quran_officer_brothers,quran_officer_sisters")]
     public async Task<IActionResult> GetInstructors([FromQuery] int? branchId, [FromQuery] int? maktabId)
     {
         var current = await GetCurrentUserAsync();

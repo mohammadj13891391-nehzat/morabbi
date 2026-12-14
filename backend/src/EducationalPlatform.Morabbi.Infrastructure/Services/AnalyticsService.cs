@@ -116,7 +116,8 @@ public class AnalyticsService : IAnalyticsService
             .ToList();
 
         var canSeePerformers = role is "admin" or "manager" or "branch_manager"
-            or "brothers_skills_supervisor" or "sisters_skills_supervisor";
+            or "brothers_skills_supervisor" or "sisters_skills_supervisor"
+            or "quran_officer" or "quran_officer_brothers" or "quran_officer_sisters";
         List<TopPerformerDto> performers = new();
         if (canSeePerformers)
         {
@@ -128,12 +129,12 @@ public class AnalyticsService : IAnalyticsService
             {
                 query = query.Where(u => u.BranchId == branchId);
             }
-            else if (role == "brothers_skills_supervisor")
+            else if (role is "brothers_skills_supervisor" or "quran_officer_brothers")
             {
                 var boysBranchIds = await _db.Branches.Where(b => b.IsBoys).Select(b => b.Id).ToListAsync();
                 query = query.Where(u => u.BranchId != null && boysBranchIds.Contains(u.BranchId.Value));
             }
-            else if (role == "sisters_skills_supervisor")
+            else if (role is "sisters_skills_supervisor" or "quran_officer_sisters")
             {
                 var girlsBranchIds = await _db.Branches.Where(b => !b.IsBoys).Select(b => b.Id).ToListAsync();
                 query = query.Where(u => u.BranchId != null && girlsBranchIds.Contains(u.BranchId.Value));
@@ -235,20 +236,21 @@ public class AnalyticsService : IAnalyticsService
         int userId, string role, int? branchId, string? scope, int? maktabId)
     {
         var isStaff = role is "admin" or "manager" or "branch_manager" or "evaluator"
-            or "brothers_skills_supervisor" or "sisters_skills_supervisor";
+            or "brothers_skills_supervisor" or "sisters_skills_supervisor"
+            or "quran_officer" or "quran_officer_brothers" or "quran_officer_sisters";
 
         Expression<Func<DailyReport, bool>> reportWhere = r => true;
         Expression<Func<LessonPlan, bool>> planWhere = p => true;
         var label = scope ?? "all";
 
-        if (role == "brothers_skills_supervisor")
+        if (role is "brothers_skills_supervisor" or "quran_officer_brothers")
         {
             var boys = _db.Branches.Where(b => b.IsBoys).Select(b => b.Id).ToList();
             reportWhere = r => boys.Contains(r.BranchId);
             planWhere = p => boys.Contains(p.BranchId);
             label = "پسرانه (کل)";
         }
-        else if (role == "sisters_skills_supervisor")
+        else if (role is "sisters_skills_supervisor" or "quran_officer_sisters")
         {
             var girls = _db.Branches.Where(b => !b.IsBoys).Select(b => b.Id).ToList();
             reportWhere = r => girls.Contains(r.BranchId);

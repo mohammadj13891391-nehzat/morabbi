@@ -687,7 +687,10 @@ export class AuthService {
       'branch_manager',
       'evaluator',
       'brothers_skills_supervisor',
-      'sisters_skills_supervisor'
+      'sisters_skills_supervisor',
+      'quran_officer',
+      'quran_officer_brothers',
+      'quran_officer_sisters'
     );
   }
 
