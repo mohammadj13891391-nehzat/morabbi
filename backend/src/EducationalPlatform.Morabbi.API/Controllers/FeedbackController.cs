@@ -102,6 +102,22 @@ public class FeedbackController : MorabbiControllerBase
         return Ok(await _feedback.StatsAsync());
     }
 
+    /// <summary>خلاصهٔ هفتگی (۷ روز اخیر) برای کارت مدیر.</summary>
+    [HttpGet("digest")]
+    [Authorize(Roles = Managers)]
+    public async Task<IActionResult> Digest()
+    {
+        return Ok(await _feedback.DigestAsync());
+    }
+
+    /// <summary>ارسال دستی خلاصهٔ هفتگی به مدیران/مسئولین.</summary>
+    [HttpPost("digest/send")]
+    [Authorize(Roles = Managers)]
+    public async Task<IActionResult> SendDigest()
+    {
+        return Ok(await _feedback.SendDigestAsync());
+    }
+
     /// <summary>تریج: تغییر وضعیت/اولویت/یادداشت مدیر (حلقۀ بستن اعلان می‌فرستد).</summary>
     [HttpPatch("{id:int}")]
     [Authorize(Roles = Managers)]

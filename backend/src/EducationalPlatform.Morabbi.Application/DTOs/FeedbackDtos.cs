@@ -65,3 +65,17 @@ public record FeedbackStatsDto(
 
 /// <summary>نتیجهٔ رأی دادن / پس گرفتن رأی.</summary>
 public record FeedbackVoteResult(int FeedbackId, int VotesCount, bool Voted);
+
+/// <summary>خلاصهٔ هفتگی بازخورد (۷ روز اخیر + موارد باز پررأی).</summary>
+public record FeedbackDigestDto(
+    DateTime Since,
+    int NewCount,
+    int ResolvedCount,
+    int OpenCount,
+    int VotesCount,
+    List<FeedbackItemDto> TopOpen,
+    List<FeedbackCategoryStat> ByCategory,
+    DateTime? LastSentAt
+);
+
+public record FeedbackDigestSendResult(bool Sent, int Recipients, string Message, DateTime? SentAt);

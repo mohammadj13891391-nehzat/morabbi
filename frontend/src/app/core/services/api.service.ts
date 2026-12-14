@@ -47,6 +47,8 @@ import {
   Evaluation,
   EvaluationCriteria,
   FeedbackItem,
+  FeedbackDigest,
+  FeedbackDigestSendResult,
   FeedbackListResult,
   FeedbackStats,
   FeedbackVoteResult,
@@ -243,6 +245,16 @@ export class AuthService {
 
   adminUpdateFeedback(id: number, payload: UpdateFeedbackPayload): Observable<FeedbackItem> {
     return this.http.patch<FeedbackItem>(`${this.base}/api/feedback/${id}`, payload);
+  }
+
+  /** خلاصهٔ هفتگی بازخورد (۷ روز اخیر + موارد باز پررأی). */
+  feedbackDigest(): Observable<FeedbackDigest> {
+    return this.http.get<FeedbackDigest>(`${this.base}/api/feedback/digest`);
+  }
+
+  /** ارسال خلاصهٔ هفتگی به مدیران/مسئولین. */
+  sendFeedbackDigest(): Observable<FeedbackDigestSendResult> {
+    return this.http.post<FeedbackDigestSendResult>(`${this.base}/api/feedback/digest/send`, null);
   }
 
   getDashboard(): Observable<DashboardData> {
