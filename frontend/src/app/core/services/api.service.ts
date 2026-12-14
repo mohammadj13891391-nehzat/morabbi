@@ -19,6 +19,7 @@ import {
   UpdateBookPayload,
   CreateBranchPayload,
   CreateEvaluationPayload,
+  CreateFeedbackPayload,
   CreateHadithPayload,
   CreateLessonPlanPayload,
   CreateMaktabPayload,
@@ -45,6 +46,10 @@ import {
   DeleteUserResult,
   Evaluation,
   EvaluationCriteria,
+  FeedbackItem,
+  FeedbackListResult,
+  FeedbackStats,
+  FeedbackVoteResult,
   GlobalSearchResult,
   LessonPlan,
   LoginResponse,
@@ -63,6 +68,7 @@ import {
   SetAttendancePayload,
   UpdateBranchPayload,
   UpdateEvaluationPayload,
+  UpdateFeedbackPayload,
   UpdateHadithPayload,
   UpdateLessonPlanPayload,
   UpdateMaktabPayload,
@@ -191,6 +197,52 @@ export class AuthService {
 
   adminDeleteUser(id: number): Observable<DeleteUserResult> {
     return this.http.delete<DeleteUserResult>(`${this.base}/api/users/${id}`);
+  }
+
+  // ===== بازخورد کاربران =====
+
+  /** ثبت بازخورد؛ در صفحهٔ ورود (بدون لاگین) هم کار می‌کند. */
+  submitFeedback(payload: CreateFeedbackPayload): Observable<FeedbackItem> {
+    return this.http.post<FeedbackItem>(`${this.base}/api/feedback`, payload);
+  }
+
+  myFeedback(): Observable<FeedbackItem[]> {
+    return this.http.get<FeedbackItem[]>(`${this.base}/api/feedback/mine`);
+  }
+
+  /** بازخوردهای در جریان برای رأی دادن (هویت فرستنده نمایش داده نمی‌شود). */
+  communityFeedback(): Observable<FeedbackItem[]> {
+    return this.http.get<FeedbackItem[]>(`${this.base}/api/feedback/community`);
+  }
+
+  voteFeedback(id: number): Observable<FeedbackVoteResult> {
+    return this.http.post<FeedbackVoteResult>(`${this.base}/api/feedback/${id}/vote`, null);
+  }
+
+  adminListFeedback(params: {
+    status?: string;
+    category?: string;
+    search?: string;
+    sort?: string;
+    page?: number;
+    pageSize?: number;
+  }): Observable<FeedbackListResult> {
+    let http = new HttpParams();
+    if (params.status) http = http.set('status', params.status);
+    if (params.category) http = http.set('category', params.category);
+    if (params.search) http = http.set('search', params.search);
+    if (params.sort) http = http.set('sort', params.sort);
+    if (params.page) http = http.set('page', params.page.toString());
+    if (params.pageSize) http = http.set('pageSize', params.pageSize.toString());
+    return this.http.get<FeedbackListResult>(`${this.base}/api/feedback`, { params: http });
+  }
+
+  feedbackStats(): Observable<FeedbackStats> {
+    return this.http.get<FeedbackStats>(`${this.base}/api/feedback/stats`);
+  }
+
+  adminUpdateFeedback(id: number, payload: UpdateFeedbackPayload): Observable<FeedbackItem> {
+    return this.http.patch<FeedbackItem>(`${this.base}/api/feedback/${id}`, payload);
   }
 
   getDashboard(): Observable<DashboardData> {

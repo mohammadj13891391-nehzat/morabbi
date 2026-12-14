@@ -70,6 +70,67 @@ export interface DeleteUserResult {
   message: string;
 }
 
+/** بازخورد کاربران (FeedbackItemDto در بکند). */
+export interface FeedbackItem {
+  id: number;
+  userId: number | null;
+  userName: string | null;
+  userPhone: string | null;
+  userRole: string | null;
+  pageUrl: string | null;
+  contact: string | null;
+  category: string;
+  message: string;
+  status: string;
+  priority: string;
+  adminNote: string | null;
+  votesCount: number;
+  votedByMe: boolean;
+  isMine: boolean;
+  createdAt: string;
+  updatedAt: string | null;
+  resolvedAt: string | null;
+  resolvedBy: string | null;
+}
+
+export interface FeedbackListResult {
+  items: FeedbackItem[];
+  total: number;
+  newCount: number;
+  inReviewCount: number;
+  plannedCount: number;
+  resolvedCount: number;
+  rejectedCount: number;
+}
+
+export interface FeedbackStats {
+  total: number;
+  open: number;
+  resolvedThisMonth: number;
+  averageResolutionDays: number;
+  byCategory: { category: string; total: number; open: number }[];
+  lastSixMonths: { month: string; received: number; resolved: number }[];
+}
+
+export interface CreateFeedbackPayload {
+  message: string;
+  category?: string;
+  pageUrl?: string | null;
+  contact?: string | null;
+}
+
+export interface UpdateFeedbackPayload {
+  status?: string;
+  priority?: string;
+  adminNote?: string | null;
+}
+
+export interface FeedbackVoteResult {
+  feedbackId: number;
+  votesCount: number;
+  voted: boolean;
+}
+
 export interface AiEvaluateResult {
   suggestedPercent: number | null;
   suggestedComment: string | null;

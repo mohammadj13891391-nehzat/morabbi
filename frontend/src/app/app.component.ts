@@ -5,6 +5,7 @@ import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/rou
 import { AuthService } from './core/services/api.service';
 import { GlobalSearchResult, Notification, SearchHit } from './core/models/morabbi.models';
 import { roleLabel as roleLabelFn } from './core/utils/labels';
+import { FeedbackWidgetComponent } from './features/feedback/feedback-widget.component';
 
 interface GsGroup {
   label: string;
@@ -13,7 +14,7 @@ interface GsGroup {
 
 @Component({
   selector: 'app-root',
-  imports: [CommonModule, FormsModule, RouterOutlet, RouterLink, RouterLinkActive],
+  imports: [CommonModule, FormsModule, RouterOutlet, RouterLink, RouterLinkActive, FeedbackWidgetComponent],
   template: `
     <div class="shell">
       <aside class="sidebar" *ngIf="auth.isAuthenticated()">
@@ -78,6 +79,7 @@ interface GsGroup {
           <a routerLink="/quran-verses" routerLinkActive="active"> <span class="ico">﴾﴿</span> آیات قرآن </a>
           <a routerLink="/hadiths" routerLinkActive="active"> <span class="ico">❝</span> احادیث </a>
           <a routerLink="/books" routerLinkActive="active"> <span class="ico">▤</span> کتاب‌ها </a>
+          <a routerLink="/feedback" routerLinkActive="active"> <span class="ico">✉</span> بازخورد </a>
           <a routerLink="/profile" routerLinkActive="active"> <span class="ico">☺</span> پروفایل </a>
         </nav>
         <div class="notif-area">
@@ -115,6 +117,7 @@ interface GsGroup {
         <router-outlet />
       </main>
     </div>
+    <app-feedback-widget />
   `,
   styles: `
     .shell {

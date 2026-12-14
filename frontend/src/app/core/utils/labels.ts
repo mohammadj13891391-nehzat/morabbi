@@ -47,8 +47,47 @@ export const NOTIFICATION_TYPE_LABELS: Record<string, string> = {
   recognition: 'تشویق',
   report_returned: 'بازگشت گزارش',
   plan_returned: 'بازگشت طرح درس',
-  evaluation_done: 'ارزیابی انجام شد'
+  evaluation_done: 'ارزیابی انجام شد',
+  feedback_new: 'بازخورد تازه',
+  feedback_resolved: 'پاسخ بازخورد'
 };
+
+export const FEEDBACK_CATEGORY_LABELS: Record<string, string> = {
+  bug: 'مشکل فنی',
+  idea: 'ایده',
+  content: 'محتوا',
+  ux: 'تجربهٔ کاربری',
+  other: 'سایر'
+};
+
+export const FEEDBACK_STATUS_LABELS: Record<string, string> = {
+  new: 'جدید',
+  in_review: 'در بررسی',
+  planned: 'در برنامه',
+  resolved: 'انجام شد',
+  rejected: 'رد شد'
+};
+
+export const FEEDBACK_PRIORITY_LABELS: Record<string, string> = {
+  low: 'پایین',
+  normal: 'متوسط',
+  high: 'بالا'
+};
+
+export function feedbackCategoryLabel(c: string | null | undefined): string {
+  if (!c) return '—';
+  return FEEDBACK_CATEGORY_LABELS[c] ?? c;
+}
+
+export function feedbackStatusLabel(s: string | null | undefined): string {
+  if (!s) return '—';
+  return FEEDBACK_STATUS_LABELS[s] ?? s;
+}
+
+export function feedbackPriorityLabel(p: string | null | undefined): string {
+  if (!p) return '—';
+  return FEEDBACK_PRIORITY_LABELS[p] ?? p;
+}
 
 export function statusLabel(status: string | null | undefined): string {
   if (!status) return '—';

@@ -31,6 +31,8 @@ public class AppDbContext : DbContext
     public DbSet<Book> Books => Set<Book>();
     public DbSet<Policy> Policies => Set<Policy>();
     public DbSet<PolicyBranch> PolicyBranches => Set<PolicyBranch>();
+    public DbSet<UserFeedback> UserFeedbacks => Set<UserFeedback>();
+    public DbSet<FeedbackVote> FeedbackVotes => Set<FeedbackVote>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -250,6 +252,31 @@ public class AppDbContext : DbContext
             entity.HasOne(e => e.Branch)
                 .WithMany()
                 .HasForeignKey(e => e.BranchId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // بازخورد کاربران: صف تریاژ، رأی‌گیری و گزارش آماری.
+        modelBuilder.Entity<UserFeedback>(entity =>
+        {
+            entity.HasIndex(e => e.Status);
+            entity.HasIndex(e => e.Category);
+            entity.HasIndex(e => e.CreatedAt);
+            entity.HasOne(e => e.User)
+                .WithMany()
+                .HasForeignKey(e => e.UserId)
+                .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<FeedbackVote>(entity =>
+        {
+            entity.HasIndex(e => new { e.FeedbackId, e.UserId }).IsUnique();
+            entity.HasOne(e => e.Feedback)
+                .WithMany(f => f.Votes)
+                .HasForeignKey(e => e.FeedbackId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(e => e.User)
+                .WithMany()
+                .HasForeignKey(e => e.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
     }
