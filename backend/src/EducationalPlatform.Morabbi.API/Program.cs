@@ -150,6 +150,7 @@ builder.Services.AddScoped<IDashboardService, DashboardService>();
 builder.Services.AddScoped<ITarbiyatiService, TarbiyatiService>();
 builder.Services.AddScoped<IPointsService, PointsService>();
 builder.Services.AddScoped<IAnalyticsService, AnalyticsService>();
+builder.Services.AddScoped<ITrainingReportService, TrainingReportService>();
 builder.Services.AddScoped<IExportService, ExportService>();
 builder.Services.AddScoped<ISearchService, SearchService>();
 builder.Services.AddScoped<ICommentService, CommentService>();
@@ -160,6 +161,7 @@ builder.Services.AddScoped<IUserAdminService, UserAdminService>();
 builder.Services.AddScoped<IFeedbackService, FeedbackService>();
 // خلاصهٔ هفتگی بازخورد: بررسی دوره‌ای در پس‌زمینه (حداکثر یک ارسال در ۷ روز).
 builder.Services.AddHostedService<FeedbackDigestJob>();
+builder.Services.AddHostedService<TrainingReportJob>();
 builder.Services.AddScoped<SampleDataSeeder>();
 
 builder.Services.AddEndpointsApiExplorer();

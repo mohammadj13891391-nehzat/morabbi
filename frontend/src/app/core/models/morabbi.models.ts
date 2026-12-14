@@ -153,6 +153,37 @@ export interface FeedbackDigestSendResult {
   sentAt: string | null;
 }
 
+export interface TrainingReportDigest {
+  period: 'week' | 'biweek' | 'month' | string;
+  periodLabel: string;
+  from: string;
+  to: string;
+  scopeLabel: string;
+  branchId: number | null;
+  branchName: string | null;
+  reportsCount: number;
+  reportsSubmittedCount: number;
+  activeCoachesCount: number;
+  lessonPlansCount: number;
+  lessonPlansApprovedCount: number;
+  sessionsHeldCount: number;
+  attendancePresentCount: number;
+  attendanceTotalCount: number;
+  attendanceRate: number;
+  evaluationsCount: number;
+  averageEvaluationScore: number | null;
+  recognitionsCount: number;
+  generatedAt: string;
+  lastSentAt: string | null;
+}
+
+export interface TrainingReportSendResult {
+  sent: boolean;
+  recipients: number;
+  message: string;
+  sentAt: string | null;
+}
+
 export interface AiEvaluateResult {
   suggestedPercent: number | null;
   suggestedComment: string | null;
