@@ -15,19 +15,31 @@ public static class RoleNames
     public const string Evaluator = "evaluator";
     public const string BrothersSkillsSupervisor = "brothers_skills_supervisor";
     public const string SistersSkillsSupervisor = "sisters_skills_supervisor";
+    /// <summary>مسئول قرآن — دید مرکزی بر همۀ شعب.</summary>
+    public const string QuranOfficer = "quran_officer";
+    /// <summary>مسئول قرآن برادران — دید محدود به شعبه‌های پسرانه.</summary>
+    public const string QuranOfficerBrothers = "quran_officer_brothers";
+    /// <summary>مسئول قرآن خواهران — دید محدود به شعبه‌های دخترانه.</summary>
+    public const string QuranOfficerSisters = "quran_officer_sisters";
 
     public static readonly string[] All =
     {
         Admin, Manager, BranchManager, Coach, InstructorAssistant, CoachAssistant,
-        Evaluator, BrothersSkillsSupervisor, SistersSkillsSupervisor
+        Evaluator, BrothersSkillsSupervisor, SistersSkillsSupervisor,
+        QuranOfficer, QuranOfficerBrothers, QuranOfficerSisters
     };
 
     public static readonly string[] Staff =
     {
-        Admin, Manager, BranchManager, Evaluator, BrothersSkillsSupervisor, SistersSkillsSupervisor
+        Admin, Manager, BranchManager, Evaluator, BrothersSkillsSupervisor, SistersSkillsSupervisor,
+        QuranOfficer, QuranOfficerBrothers, QuranOfficerSisters
     };
 
-    public const string StaffRoles = "admin,manager,branch_manager,evaluator,brothers_skills_supervisor,sisters_skills_supervisor";
+    public const string StaffRoles = "admin,manager,branch_manager,evaluator,brothers_skills_supervisor,sisters_skills_supervisor,quran_officer,quran_officer_brothers,quran_officer_sisters";
+
+    /// <summary>نقش‌هایی که دیدشان به یک جنسیت از شعب محدود می‌شود (برادران/خواهران).</summary>
+    public static readonly string[] BoysScoped = { BrothersSkillsSupervisor, QuranOfficerBrothers };
+    public static readonly string[] GirlsScoped = { SistersSkillsSupervisor, QuranOfficerSisters };
     public const string AdminManager = "admin,manager";
 
     /// <summary>نقش‌های خانوادۀ مربی (کسی که با متربیان کار می‌کند و به شعبه نیاز دارد).</summary>
@@ -44,6 +56,7 @@ public static class RoleNames
     {
         Admin, Manager, BranchManager, Evaluator,
         BrothersSkillsSupervisor, SistersSkillsSupervisor,
+        QuranOfficer, QuranOfficerBrothers, QuranOfficerSisters,
         Coach, InstructorAssistant, CoachAssistant
     };
 
@@ -63,7 +76,10 @@ public static class RoleNames
         [CoachAssistant] = "مربی یار",
         [Evaluator] = "ارزیاب",
         [BrothersSkillsSupervisor] = "ناظر مهارت‌های برادران",
-        [SistersSkillsSupervisor] = "ناظر مهارت‌های خواهران"
+        [SistersSkillsSupervisor] = "ناظر مهارت‌های خواهران",
+        [QuranOfficer] = "مسئول قرآن",
+        [QuranOfficerBrothers] = "مسئول قرآن برادران",
+        [QuranOfficerSisters] = "مسئول قرآن خواهران"
     };
 
     /// <summary>نام فارسی نقش — برای پیام‌های خطای سرور (هم‌نام با ROLE_LABELS فرانت).</summary>

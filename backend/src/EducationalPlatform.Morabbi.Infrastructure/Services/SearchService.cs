@@ -22,7 +22,8 @@ public class SearchService : ISearchService
             return new GlobalSearchResult([], [], [], [], [], []);
         }
         var isStaff = role is "admin" or "manager" or "branch_manager" or "evaluator"
-            or "brothers_skills_supervisor" or "sisters_skills_supervisor";
+            or "brothers_skills_supervisor" or "sisters_skills_supervisor"
+            or "quran_officer" or "quran_officer_brothers" or "quran_officer_sisters";
 
         // ===== reports =====
         var reportsQuery = _db.DailyReports

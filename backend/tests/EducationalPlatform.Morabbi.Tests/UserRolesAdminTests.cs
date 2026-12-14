@@ -133,6 +133,38 @@ public class UserRolesAdminTests : IDisposable
         Assert.Equal("دستیار مربی", RoleNames.Label(RoleNames.InstructorAssistant));
     }
 
+    [Fact]
+    public void QuranOfficerRoles_AreKnownStaff_WithoutBranchRequirement()
+    {
+        var roles = new[] { RoleNames.QuranOfficer, RoleNames.QuranOfficerBrothers, RoleNames.QuranOfficerSisters };
+
+        foreach (var role in roles)
+        {
+            Assert.True(RoleNames.IsKnown(role));
+            Assert.Contains(role, RoleNames.Staff);
+            Assert.False(RoleNames.RequiresBranchFor(role));
+            Assert.Contains(role, RoleNames.StaffRoles.Split(','));
+        }
+
+        Assert.Equal("مسئول قرآن", RoleNames.Label(RoleNames.QuranOfficer));
+        Assert.Equal("مسئول قرآن برادران", RoleNames.Label(RoleNames.QuranOfficerBrothers));
+        Assert.Equal("مسئول قرآن خواهران", RoleNames.Label(RoleNames.QuranOfficerSisters));
+    }
+
+    [Fact]
+    public void QuranOfficerRolesoups_OutRankCoaches_ButNotManagers()
+    {
+        // مسئول قرآن «استادی» است: بالاتر از مربی، پایین‌تر از مدیر/ارزیاب.
+        Assert.Equal(RoleNames.QuranOfficer,
+            RoleNames.Effective(RoleNames.Coach, RoleNames.QuranOfficer, RoleNames.Approved));
+        Assert.Equal(RoleNames.Manager, RoleNames.Highest(new[] { RoleNames.QuranOfficer, RoleNames.Manager }));
+        Assert.Equal(RoleNames.QuranOfficerBrothers,
+            RoleNames.Highest(new[] { RoleNames.Coach, RoleNames.QuranOfficerBrothers }));
+        // نقش دومِ تأییدنشده اثری ندارد.
+        Assert.Equal(RoleNames.Coach,
+            RoleNames.Effective(RoleNames.Coach, RoleNames.QuranOfficerSisters, RoleNames.Pending));
+    }
+
     // ===== Token claims =====
 
     [Fact]

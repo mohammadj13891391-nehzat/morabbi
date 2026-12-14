@@ -76,7 +76,7 @@ public class ExportController : MorabbiControllerBase
     }
 
     [HttpGet("reports/monthly-pdf")]
-    [Authorize(Roles = "admin,manager,branch_manager,brothers_skills_supervisor,sisters_skills_supervisor")]
+    [Authorize(Roles = "admin,manager,branch_manager,brothers_skills_supervisor,sisters_skills_supervisor,quran_officer,quran_officer_brothers,quran_officer_sisters")]
     public async Task<IActionResult> MonthlyPdf([FromQuery] int year, [FromQuery] int month)
     {
         var current = await GetCurrentUserAsync();

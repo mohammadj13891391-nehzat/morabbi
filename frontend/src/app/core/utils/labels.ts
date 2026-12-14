@@ -15,7 +15,10 @@ export const ROLE_LABELS: Record<string, string> = {
   coach_assistant: 'مربی یار',
   evaluator: 'ارزیاب',
   brothers_skills_supervisor: 'سرپرست مهارت‌های برادران',
-  sisters_skills_supervisor: 'سرپرست مهارت‌های خواهران'
+  sisters_skills_supervisor: 'سرپرست مهارت‌های خواهران',
+  quran_officer: 'مسئول قرآن',
+  quran_officer_brothers: 'مسئول قرآن برادران',
+  quran_officer_sisters: 'مسئول قرآن خواهران'
 };
 
 // نقش‌هایی که کاربر می‌تواند در ثبت‌نام درخواست کند (مدیر سامانه بینشان نیست).
@@ -26,7 +29,8 @@ export const REQUESTABLE_ROLES = [
 // همۀ نقش‌ها — برای فیلتر و ویرایش توسط مدیر.
 export const ALL_ROLES = [
   'admin', 'manager', 'branch_manager', 'coach', 'coach_assistant', 'instructor_assistant',
-  'evaluator', 'brothers_skills_supervisor', 'sisters_skills_supervisor'
+  'evaluator', 'brothers_skills_supervisor', 'sisters_skills_supervisor',
+  'quran_officer', 'quran_officer_brothers', 'quran_officer_sisters'
 ];
 
 // این نقش‌ها حتماً به شعبه نیاز دارند (همان RoleNames.RequiresBranch در بکند).
