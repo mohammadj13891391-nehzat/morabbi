@@ -84,6 +84,8 @@ export interface FeedbackItem {
   status: string;
   priority: string;
   adminNote: string | null;
+  isHelpful: boolean;
+  hasScreenshot: boolean;
   votesCount: number;
   votedByMe: boolean;
   isMine: boolean;
@@ -108,6 +110,7 @@ export interface FeedbackStats {
   open: number;
   resolvedThisMonth: number;
   averageResolutionDays: number;
+  resolutionRate: number;
   byCategory: { category: string; total: number; open: number }[];
   lastSixMonths: { month: string; received: number; resolved: number }[];
 }
@@ -123,6 +126,7 @@ export interface UpdateFeedbackPayload {
   status?: string;
   priority?: string;
   adminNote?: string | null;
+  isHelpful?: boolean;
 }
 
 export interface FeedbackVoteResult {

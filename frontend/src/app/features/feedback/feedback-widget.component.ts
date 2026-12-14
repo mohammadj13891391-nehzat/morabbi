@@ -1,22 +1,28 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject, signal } from '@angular/core';
+import { Component, effect, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/services/api.service';
+import { FeedbackUiService } from '../../core/services/feedback-ui.service';
 import { FEEDBACK_CATEGORY_LABELS } from '../../core/utils/labels';
 
 /**
- * ویجت شناور بازخورد در همۀ صفحه‌ها (از جمله صفحهٔ ورود).
- * متن مشکل/ایده + دسته + راه تماس اختیاری (فقط وقتی وارد نشده‌ایم).
+ * ویجت شناور بازخورد در همۀ صفحه‌ها (از جمله صفحهٔ ورود):
+ * دستهٔ چیپ، دیکتهٔ صوتی، پیوست تصویر، پیش‌پرکردن از پیام خطا یا فرم،
+ * و نشان پاسخ تازهٔ مدیر.
  */
 @Component({
   selector: 'app-feedback-widget',
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, RouterLink],
   template: `
+    <div class="fb-nudge" *ngIf="ui.nudge() && !open()" (click)="toggle()">
+      {{ ui.nudge() }}
+    </div>
+
     <button class="fb-fab" type="button" (click)="toggle()" [class.open]="open()" title="ارسال بازخورد">
-      <span *ngIf="!open()">✉</span>
-      <span *ngIf="open()">✕</span>
+      <span>{{ open() ? '✕' : '✉' }}</span>
       <span class="fb-fab-label">{{ open() ? 'بستن' : 'بازخورد' }}</span>
+      <span class="fb-badge" *ngIf="unread() > 0 && !open()">{{ unread() }}</span>
     </button>
 
     <div class="fb-panel" *ngIf="open()">
@@ -26,12 +32,20 @@ import { FEEDBACK_CATEGORY_LABELS } from '../../core/utils/labels';
       </div>
 
       <div class="fb-body">
-        <label class="fb-field">
+        <div class="fb-field">
           <span>دسته</span>
-          <select name="fbCategory" [(ngModel)]="category">
-            <option *ngFor="let c of categories" [value]="c.value">{{ c.label }}</option>
-          </select>
-        </label>
+          <div class="fb-chips">
+            <button
+              type="button"
+              class="fb-chip"
+              *ngFor="let c of categories"
+              [class.active]="category === c.value"
+              (click)="category = c.value"
+            >
+              {{ c.label }}
+            </button>
+          </div>
+        </div>
 
         <label class="fb-field">
           <span>متن بازخورد</span>
@@ -44,10 +58,27 @@ import { FEEDBACK_CATEGORY_LABELS } from '../../core/utils/labels';
           ></textarea>
         </label>
 
+        <div class="fb-mic-row" *ngIf="voiceSupported">
+          <button class="fb-mini-btn" type="button" [disabled]="listening()" (click)="startVoice()">
+            {{ listening() ? 'در حال شنیدن…' : '🎙 دیکتهٔ صوتی' }}
+          </button>
+          <span class="fb-hint">با میکروفن می‌توانید بازخورد را بگویید.</span>
+        </div>
+
         <label class="fb-field" *ngIf="!auth.isAuthenticated()">
           <span>راه تماس (اختیاری)</span>
           <input name="fbContact" [(ngModel)]="contact" placeholder="شماره یا ایمیل برای پاسخ" />
         </label>
+
+        <label class="fb-field" *ngIf="auth.isAuthenticated()">
+          <span>تصویر پیوست (اختیاری، حداکثر ۲ مگابایت)</span>
+          <input type="file" accept="image/png,image/jpeg,image/webp" (change)="onFile($event)" />
+        </label>
+
+        <div class="fb-error-context" *ngIf="ui.lastError() as le">
+          <span>آخرین خطا: {{ le }}</span>
+          <button class="fb-mini-btn" type="button" (click)="reportLastError()">گزارش این مشکل</button>
+        </div>
 
         <div class="fb-error" *ngIf="error()">{{ error() }}</div>
         <div class="fb-ok" *ngIf="info()">{{ info() }}</div>
@@ -56,7 +87,7 @@ import { FEEDBACK_CATEGORY_LABELS } from '../../core/utils/labels';
           <button class="btn btn-sm" type="button" [disabled]="busy()" (click)="submit()">
             {{ busy() ? 'در حال ارسال…' : 'ارسال بازخورد' }}
           </button>
-          <a *ngIf="auth.isAuthenticated()" class="fb-link" routerLink="/feedback" (click)="open.set(false)">
+          <a *ngIf="auth.isAuthenticated()" class="fb-link" routerLink="/feedback" (click)="ui.close()">
             پیگیری بازخوردها
           </a>
         </div>
@@ -87,18 +118,52 @@ import { FEEDBACK_CATEGORY_LABELS } from '../../core/utils/labels';
     .fb-fab-label {
       font-size: 13px;
     }
+    .fb-badge {
+      background: #dc2626;
+      color: #fff;
+      border-radius: 999px;
+      font-size: 11px;
+      line-height: 1;
+      padding: 3px 6px;
+    }
+    .fb-nudge {
+      position: fixed;
+      left: 18px;
+      bottom: 66px;
+      z-index: 1201;
+      max-width: 260px;
+      background: #1f2937;
+      color: #fff;
+      font-size: 12px;
+      line-height: 1.6;
+      border-radius: 10px;
+      padding: 8px 10px;
+      cursor: pointer;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+    }
+    .fb-nudge::after {
+      content: '';
+      position: absolute;
+      bottom: -6px;
+      left: 22px;
+      border-width: 6px 6px 0 6px;
+      border-style: solid;
+      border-color: #1f2937 transparent transparent transparent;
+    }
     .fb-panel {
       position: fixed;
       left: 18px;
       bottom: 70px;
       z-index: 1199;
-      width: min(380px, calc(100vw - 36px));
+      width: min(400px, calc(100vw - 36px));
       background: #fff;
       color: #1f2937;
       border-radius: 14px;
       box-shadow: 0 18px 48px rgba(0, 0, 0, 0.28);
       overflow: hidden;
       direction: rtl;
+      max-height: calc(100vh - 110px);
+      overflow-y: auto;
     }
     .fb-head {
       padding: 14px 16px;
@@ -143,6 +208,58 @@ import { FEEDBACK_CATEGORY_LABELS } from '../../core/utils/labels';
     .fb-field textarea {
       resize: vertical;
     }
+    .fb-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .fb-chip {
+      border: 1px solid #d1d5db;
+      background: #fff;
+      color: #374151;
+      border-radius: 999px;
+      padding: 4px 10px;
+      font: inherit;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .fb-chip.active {
+      background: var(--lp-primary, #1f6f5c);
+      border-color: var(--lp-primary, #1f6f5c);
+      color: #fff;
+    }
+    .fb-mic-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .fb-mini-btn {
+      border: 1px solid #d1d5db;
+      background: #f9fafb;
+      border-radius: 8px;
+      padding: 4px 10px;
+      font: inherit;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .fb-hint {
+      font-size: 11px;
+      color: #6b7280;
+    }
+    .fb-error-context {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      background: #fef2f2;
+      border: 1px dashed #fca5a5;
+      border-radius: 8px;
+      padding: 6px 8px;
+      font-size: 11px;
+      color: #991b1b;
+    }
     .fb-error {
       color: #b91c1c;
       font-size: 12px;
@@ -163,24 +280,92 @@ import { FEEDBACK_CATEGORY_LABELS } from '../../core/utils/labels';
     }
   `
 })
-export class FeedbackWidgetComponent {
+export class FeedbackWidgetComponent implements OnInit {
   readonly auth = inject(AuthService);
+  readonly ui = inject(FeedbackUiService);
   private readonly router = inject(Router);
 
   readonly categories = Object.entries(FEEDBACK_CATEGORY_LABELS).map(([value, label]) => ({ value, label }));
-  readonly open = signal(false);
+  readonly open = this.ui.open;
   readonly busy = signal(false);
   readonly error = signal<string | null>(null);
   readonly info = signal<string | null>(null);
+  readonly unread = signal(0);
+  readonly listening = signal(false);
+  readonly voiceSupported =
+    typeof window !== 'undefined' &&
+    !!((window as unknown as { SpeechRecognition?: unknown }).SpeechRecognition ||
+      (window as unknown as { webkitSpeechRecognition?: unknown }).webkitSpeechRecognition);
 
   category = 'bug';
   message = '';
   contact = '';
+  private screenshot: File | null = null;
+
+  constructor() {
+    effect(() => {
+      const p = this.ui.prefill();
+      if (!p) return;
+      if (p.message) this.message = p.message;
+      if (p.category) this.category = p.category;
+    });
+  }
+
+  ngOnInit(): void {
+    if (this.auth.isAuthenticated()) {
+      this.auth.feedbackUnreadCount().subscribe({
+        next: (r) => this.unread.set(r.unread),
+        error: () => undefined
+      });
+    }
+  }
 
   toggle(): void {
-    this.open.update((v) => !v);
+    if (this.open()) {
+      this.ui.close();
+      return;
+    }
     this.error.set(null);
     this.info.set(null);
+    this.ui.openWith();
+    if (this.unread() > 0) {
+      this.auth.markFeedbackSeen().subscribe({ next: () => this.unread.set(0), error: () => undefined });
+    }
+  }
+
+  reportLastError(): void {
+    const le = this.ui.lastError();
+    if (le) {
+      this.message = `مشکل: ${le}\nتوضیح: `;
+      this.category = 'bug';
+    }
+  }
+
+  onFile(ev: Event): void {
+    const input = ev.target as HTMLInputElement;
+    this.screenshot = input.files?.[0] ?? null;
+  }
+
+  startVoice(): void {
+    const w = window as unknown as {
+      SpeechRecognition?: new () => any;
+      webkitSpeechRecognition?: new () => any;
+    };
+    const Ctor = w.SpeechRecognition ?? w.webkitSpeechRecognition;
+    if (!Ctor) return;
+    const rec = new Ctor();
+    rec.lang = 'fa-IR';
+    rec.interimResults = false;
+    rec.continuous = false;
+    rec.onresult = (e: any) => {
+      const text = e.results?.[0]?.[0]?.transcript ?? '';
+      this.message = (this.message + ' ' + text).trim();
+      this.listening.set(false);
+    };
+    rec.onerror = () => this.listening.set(false);
+    rec.onend = () => this.listening.set(false);
+    this.listening.set(true);
+    rec.start();
   }
 
   submit(): void {
@@ -200,11 +385,28 @@ export class FeedbackWidgetComponent {
         contact: this.auth.isAuthenticated() ? null : this.contact.trim() || null
       })
       .subscribe({
-        next: () => {
+        next: (created) => {
+          this.message = '';
+          if (this.screenshot) {
+            const file = this.screenshot;
+            this.screenshot = null;
+            this.auth.uploadFeedbackScreenshot(created.id, file).subscribe({
+              next: () => {
+                this.busy.set(false);
+                this.info.set('بازخورد و تصویر پیوست ثبت شد؛ ممنون.');
+                setTimeout(() => this.ui.close(), 2200);
+              },
+              error: () => {
+                this.busy.set(false);
+                this.info.set('بازخورد ثبت شد؛ اما آپلود تصویر ناموفق بود.');
+                setTimeout(() => this.ui.close(), 2600);
+              }
+            });
+            return;
+          }
           this.busy.set(false);
           this.info.set('بازخورد شما ثبت شد؛ ممنون از همراهی.');
-          this.message = '';
-          setTimeout(() => this.open.set(false), 1800);
+          setTimeout(() => this.ui.close(), 1800);
         },
         error: (err) => {
           this.busy.set(false);

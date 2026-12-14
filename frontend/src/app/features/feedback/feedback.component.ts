@@ -56,6 +56,10 @@ import {
           <span class="stat-num">{{ s.averageResolutionDays }}</span>
           <span class="stat-cap">میانگین روز تا انجام</span>
         </div>
+        <div class="stat">
+          <span class="stat-num">{{ s.resolutionRate }}٪</span>
+          <span class="stat-cap">نرخ رسیدگی</span>
+        </div>
       </div>
 
       <div class="digest" *ngIf="digest() as d" [class.due]="digestDue()">
@@ -108,6 +112,16 @@ import {
               </tr>
             </tbody>
           </table>
+        </div>
+      </div>
+
+      <div class="shot-overlay" *ngIf="shotUrl() as src">
+        <div class="shot-box">
+          <div class="shot-head">
+            <strong>تصویر پیوست #{{ shotFor() }}</strong>
+            <button class="btn btn-secondary btn-sm" type="button" (click)="closeScreenshot()">بستن</button>
+          </div>
+          <img [src]="src" alt="تصویر پیوست بازخورد" />
         </div>
       </div>
 
@@ -173,6 +187,13 @@ import {
               <span>یادداشت مدیر (به فرستنده اعلان می‌شود)</span>
               <input [(ngModel)]="f.adminNote" placeholder="توضیح کوتاه…" />
             </label>
+            <label class="mini-check" title="به فرستنده ۵ امتیاز تشویقی داده می‌شود">
+              <input type="checkbox" [(ngModel)]="f.isHelpful" />
+              مفید بود
+            </label>
+            <button class="btn btn-secondary btn-sm" type="button" *ngIf="f.hasScreenshot" (click)="viewScreenshot(f)">
+              تصویر
+            </button>
             <button class="btn btn-sm" type="button" [disabled]="savingId() === f.id" (click)="save(f)">
               {{ savingId() === f.id ? 'ذخیره…' : 'ذخیره' }}
             </button>
@@ -390,8 +411,8 @@ import {
       white-space: pre-wrap;
     }
     .admin-controls {
-      display: grid;
-      grid-template-columns: 130px 130px minmax(180px, 1fr) auto;
+      display: flex;
+      flex-wrap: wrap;
       gap: 8px;
       align-items: end;
     }
@@ -401,6 +422,48 @@ import {
       gap: 4px;
       font-size: 11px;
       color: #6b7280;
+    }
+    .mini-field.grow {
+      flex: 1 1 200px;
+    }
+    .mini-check {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 12px;
+      padding-bottom: 8px;
+    }
+    .shot-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.55);
+      z-index: 1300;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .shot-box {
+      background: #fff;
+      border-radius: 12px;
+      padding: 12px;
+      max-width: min(800px, 95vw);
+      max-height: 90vh;
+      overflow: auto;
+      direction: rtl;
+    }
+    .shot-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+      font-size: 13px;
+    }
+    .shot-box img {
+      max-width: 100%;
+      display: block;
+      border-radius: 8px;
     }
     .mini-field select,
     .mini-field input {
@@ -545,6 +608,8 @@ export class FeedbackComponent implements OnInit {
   readonly loadingAdmin = signal(false);
   readonly savingId = signal<number | null>(null);
   readonly votingId = signal<number | null>(null);
+  readonly shotUrl = signal<string | null>(null);
+  readonly shotFor = signal<number | null>(null);
 
   search = '';
   statusFilter = '';
@@ -657,7 +722,7 @@ export class FeedbackComponent implements OnInit {
     this.error.set(null);
     this.info.set(null);
     this.auth
-      .adminUpdateFeedback(f.id, { status: f.status, priority: f.priority, adminNote: f.adminNote })
+      .adminUpdateFeedback(f.id, { status: f.status, priority: f.priority, adminNote: f.adminNote, isHelpful: f.isHelpful })
       .subscribe({
         next: (updated) => {
           this.savingId.set(null);
@@ -690,6 +755,24 @@ export class FeedbackComponent implements OnInit {
         this.fail(e);
       }
     });
+  }
+
+  viewScreenshot(f: FeedbackItem): void {
+    this.closeScreenshot();
+    this.auth.feedbackScreenshotBlob(f.id).subscribe({
+      next: (blob) => {
+        this.shotFor.set(f.id);
+        this.shotUrl.set(URL.createObjectURL(blob));
+      },
+      error: (e) => this.fail(e)
+    });
+  }
+
+  closeScreenshot(): void {
+    const url = this.shotUrl();
+    if (url) URL.revokeObjectURL(url);
+    this.shotUrl.set(null);
+    this.shotFor.set(null);
   }
 
   monthLabel(month: string): string {

@@ -1327,12 +1327,18 @@ namespace EducationalPlatform.Morabbi.Infrastructure.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<bool>("IsHelpful")
+                        .HasColumnType("bit");
+
                     b.Property<string>("Message")
                         .IsRequired()
                         .HasColumnType("nvarchar(4000)");
 
                     b.Property<string>("PageUrl")
                         .HasColumnType("nvarchar(500)");
+
+                    b.Property<bool>("PointsAwarded")
+                        .HasColumnType("bit");
 
                     b.Property<string>("Priority")
                         .IsRequired()
@@ -1344,6 +1350,9 @@ namespace EducationalPlatform.Morabbi.Infrastructure.Migrations
                     b.Property<string>("ResolvedBy")
                         .HasColumnType("nvarchar(200)");
 
+                    b.Property<string>("ScreenshotPath")
+                        .HasColumnType("nvarchar(500)");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasColumnType("nvarchar(20)");
@@ -1353,6 +1362,9 @@ namespace EducationalPlatform.Morabbi.Infrastructure.Migrations
 
                     b.Property<int?>("UserId")
                         .HasColumnType("int");
+
+                    b.Property<DateTime?>("UserSeenAt")
+                        .HasColumnType("datetime2");
 
                     b.HasKey("Id");
 

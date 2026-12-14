@@ -3,6 +3,7 @@ import { Component, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/services/api.service';
+import { FeedbackUiService } from '../../core/services/feedback-ui.service';
 import { QuranVerse } from '../../core/models/morabbi.models';
 
 @Component({
@@ -47,7 +48,10 @@ import { QuranVerse } from '../../core/models/morabbi.models';
       <p class="verse" dir="rtl">{{ v.textAr }}</p>
       <p class="verse-fa" *ngIf="v.textFa">{{ v.textFa }}</p>
     </div>
-    <div class="empty" *ngIf="!searching() && displayed().length === 0">آیه‌ای یافت نشد.</div>
+    <div class="empty" *ngIf="!searching() && displayed().length === 0">
+      آیه‌ای یافت نشد.
+      <button class="btn btn-secondary btn-sm" type="button" (click)="reportEmptySearch()">گزارش کمبود محتوا</button>
+    </div>
     <button class="btn btn-sm" (click)="showMore()" *ngIf="displayed().length > shown()">نمایش ۲۰۰ آیهٔ بعدی</button>
   `,
   styles: `
@@ -84,6 +88,7 @@ import { QuranVerse } from '../../core/models/morabbi.models';
 })
 export class QuranVersesComponent implements OnInit {
   readonly auth = inject(AuthService);
+  private readonly feedbackUi = inject(FeedbackUiService);
   private readonly router = inject(Router);
   private timer: ReturnType<typeof setTimeout> | null = null;
 
@@ -95,6 +100,16 @@ export class QuranVersesComponent implements OnInit {
   private readonly step = 200;
   search = '';
   surahFilter = '';
+
+  reportEmptySearch(): void {
+    const q = this.search.trim();
+    this.feedbackUi.openWith({
+      message: q
+        ? `در جستجوی آیات قرآن برای «${q}» آیه‌ای پیدا نشد.`
+        : 'در فهرست آیات قرآن، موردی که دنبالش بودم نبود.',
+      category: 'content'
+    });
+  }
 
   surahs(): string[] {
     return Array.from(
