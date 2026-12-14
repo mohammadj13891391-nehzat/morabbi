@@ -2,7 +2,7 @@ import { CommonModule } from '@angular/common';
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AuthService } from '../../core/services/api.service';
-import { FeedbackItem, FeedbackListResult, FeedbackStats } from '../../core/models/morabbi.models';
+import { FeedbackDigest, FeedbackItem, FeedbackListResult, FeedbackStats } from '../../core/models/morabbi.models';
 import {
   FEEDBACK_CATEGORY_LABELS,
   FEEDBACK_PRIORITY_LABELS,
@@ -56,6 +56,33 @@ import {
           <span class="stat-num">{{ s.averageResolutionDays }}</span>
           <span class="stat-cap">میانگین روز تا انجام</span>
         </div>
+      </div>
+
+      <div class="digest" *ngIf="digest() as d" [class.due]="digestDue()">
+        <div class="digest-head">
+          <div>
+            <h3>خلاصهٔ هفتگی</h3>
+            <span class="muted">
+              آخرین ارسال: {{ d.lastSentAt ? formatDate(d.lastSentAt) : 'هنوز ارسال نشده' }}
+            </span>
+          </div>
+          <button class="btn btn-sm" type="button" [disabled]="sendingDigest()" (click)="sendDigest()">
+            {{ sendingDigest() ? 'در حال ارسال…' : 'ارسال خلاصه به مدیران' }}
+          </button>
+        </div>
+        <div class="digest-nums">
+          <span>۷ روز اخیر: <strong>{{ d.newCount }}</strong> تازه</span>
+          <span><strong>{{ d.resolvedCount }}</strong> انجام‌شده</span>
+          <span><strong>{{ d.votesCount }}</strong> رأی</span>
+          <span><strong>{{ d.openCount }}</strong> باز</span>
+        </div>
+        <ul class="digest-list" *ngIf="d.topOpen.length > 0">
+          <li *ngFor="let f of d.topOpen">
+            <span class="chip cat">{{ categoryLabel(f.category) }}</span>
+            {{ f.message }}
+            <span class="chip votes">▲ {{ f.votesCount }}</span>
+          </li>
+        </ul>
       </div>
 
       <div class="report-row" *ngIf="stats() as s">
@@ -269,6 +296,50 @@ import {
       gap: 14px;
       margin-bottom: 14px;
     }
+    .digest {
+      border: 1px solid #e5e7eb;
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 14px;
+    }
+    .digest.due {
+      border-color: #f59e0b;
+      background: #fffbeb;
+    }
+    .digest-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .digest-head h3 {
+      margin: 0;
+      font-size: 13px;
+    }
+    .digest-nums {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      margin-top: 8px;
+      font-size: 12px;
+      color: #374151;
+    }
+    .digest-list {
+      list-style: none;
+      margin: 8px 0 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 12px;
+    }
+    .digest-list li {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
     .mini-report h3 {
       margin: 0 0 6px;
       font-size: 13px;
@@ -467,6 +538,8 @@ export class FeedbackComponent implements OnInit {
   readonly adminRows = signal<FeedbackItem[]>([]);
   readonly counters = signal<FeedbackListResult | null>(null);
   readonly stats = signal<FeedbackStats | null>(null);
+  readonly digest = signal<FeedbackDigest | null>(null);
+  readonly sendingDigest = signal(false);
   readonly error = signal<string | null>(null);
   readonly info = signal<string | null>(null);
   readonly loadingAdmin = signal(false);
@@ -539,6 +612,34 @@ export class FeedbackComponent implements OnInit {
         }
       });
     this.auth.feedbackStats().subscribe({ next: (s) => this.stats.set(s), error: (e) => this.fail(e) });
+    this.loadDigest();
+  }
+
+  loadDigest(): void {
+    this.auth.feedbackDigest().subscribe({ next: (d) => this.digest.set(d), error: (e) => this.fail(e) });
+  }
+
+  digestDue(): boolean {
+    const d = this.digest();
+    if (!d) return false;
+    if (!d.lastSentAt) return true;
+    return new Date(d.lastSentAt).getTime() < Date.now() - 7 * 24 * 3600 * 1000;
+  }
+
+  sendDigest(): void {
+    this.sendingDigest.set(true);
+    this.error.set(null);
+    this.auth.sendFeedbackDigest().subscribe({
+      next: (r) => {
+        this.sendingDigest.set(false);
+        this.info.set(r.sent ? r.message + ' (' + r.recipients + ' نفر)' : r.message);
+        this.loadDigest();
+      },
+      error: (e) => {
+        this.sendingDigest.set(false);
+        this.fail(e);
+      }
+    });
   }
 
   totalPages(): number {

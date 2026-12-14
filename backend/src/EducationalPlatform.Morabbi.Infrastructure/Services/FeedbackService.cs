@@ -312,6 +312,119 @@ public class FeedbackService : IFeedbackService
         return new FeedbackStatsDto(total, open, resolvedThisMonth, avgDays, byCategory, months);
     }
 
+    // ===== خلاصهٔ هفتگی =====
+
+    public async Task<FeedbackDigestDto> DigestAsync()
+    {
+        var now = DateTime.UtcNow;
+        var since = now.AddDays(-7);
+
+        var newCount = await _db.UserFeedbacks.CountAsync(f => f.CreatedAt >= since);
+        var resolvedCount = await _db.UserFeedbacks
+            .CountAsync(f => f.Status == "resolved" && f.ResolvedAt != null && f.ResolvedAt >= since);
+        var openCount = await _db.UserFeedbacks.CountAsync(f => OpenStatuses.Contains(f.Status));
+        var votesCount = await _db.FeedbackVotes.CountAsync(v => v.CreatedAt >= since);
+
+        var topOpen = await _db.UserFeedbacks.AsNoTracking()
+            .Where(f => OpenStatuses.Contains(f.Status))
+            .OrderByDescending(f => f.Votes.Count)
+            .ThenByDescending(f => f.CreatedAt)
+            .Take(5)
+            .Select(Project(0))
+            .ToListAsync();
+
+        var byCategory = await _db.UserFeedbacks
+            .Where(f => f.CreatedAt >= since)
+            .GroupBy(f => f.Category)
+            .Select(g => new FeedbackCategoryStat(
+                g.Key,
+                g.Count(),
+                g.Count(f => OpenStatuses.Contains(f.Status))))
+            .ToListAsync();
+
+        var lastSentAt = await _db.Notifications
+            .Where(n => n.Type == "feedback_digest")
+            .MaxAsync(n => (DateTime?)n.CreatedAt);
+
+        return new FeedbackDigestDto(since, newCount, resolvedCount, openCount, votesCount,
+            topOpen, byCategory, lastSentAt);
+    }
+
+    public async Task<FeedbackDigestSendResult> SendDigestAsync()
+    {
+        var digest = await DigestAsync();
+        var recipients = await _db.Users
+            .Where(u => u.Active && (u.Role == RoleNames.Admin || u.Role == RoleNames.Manager
+                || (u.SecondRoleStatus == RoleNames.Approved
+                    && (u.SecondRole == RoleNames.Admin || u.SecondRole == RoleNames.Manager))))
+            .Select(u => u.Id)
+            .ToListAsync();
+
+        if (recipients.Count == 0)
+        {
+            return new FeedbackDigestSendResult(false, 0,
+                "مدیر یا مسئول فعالی برای ارسال یافت نشد.", digest.LastSentAt);
+        }
+
+        var body = BuildDigestBody(digest);
+        foreach (var userId in recipients)
+        {
+            await _notifications.CreateAsync(userId, "feedback_digest", "خلاصهٔ هفتگی بازخورد", body);
+        }
+
+        return new FeedbackDigestSendResult(true, recipients.Count,
+            "خلاصهٔ هفتگی برای مدیران ارسال شد.", DateTime.UtcNow);
+    }
+
+    public async Task<bool> TrySendWeeklyDigestAsync()
+    {
+        var digest = await DigestAsync();
+        if (digest.LastSentAt is { } last && last > DateTime.UtcNow.AddDays(-7))
+        {
+            return false;
+        }
+        if (digest.NewCount == 0 && digest.ResolvedCount == 0 && digest.VotesCount == 0 && digest.OpenCount == 0)
+        {
+            return false;
+        }
+        var result = await SendDigestAsync();
+        return result.Sent;
+    }
+
+    private static readonly Dictionary<string, string> CategoryLabels = new()
+    {
+        ["bug"] = "مشکل فنی",
+        ["idea"] = "ایده",
+        ["content"] = "محتوا",
+        ["ux"] = "تجربهٔ کاربری",
+        ["other"] = "سایر"
+    };
+
+    private static string Cut(string text, int max) =>
+        text.Length <= max ? text : text[..max] + "…";
+
+    private static string BuildDigestBody(FeedbackDigestDto d)
+    {
+        var sb = new System.Text.StringBuilder();
+        sb.AppendLine($"۷ روز اخیر: {d.NewCount} بازخورد تازه، {d.ResolvedCount} انجام‌شده، {d.VotesCount} رأی — {d.OpenCount} مورد باز.");
+        if (d.ByCategory.Count > 0)
+        {
+            sb.AppendLine("دسته‌ها: " + string.Join("، ", d.ByCategory.Select(c =>
+                $"{CategoryLabels.GetValueOrDefault(c.Category, c.Category)} ({c.Total})")));
+        }
+        if (d.TopOpen.Count > 0)
+        {
+            sb.AppendLine("پررأی‌ترین موارد باز:");
+            var i = 1;
+            foreach (var f in d.TopOpen)
+            {
+                sb.AppendLine($"{i++}. [{CategoryLabels.GetValueOrDefault(f.Category, f.Category)}] {Cut(f.Message, 80)} (▲{f.VotesCount})");
+            }
+        }
+        sb.Append("برای تریاژ به صفحۀ بازخورد بروید.");
+        return sb.ToString();
+    }
+
     private async Task<FeedbackItemDto?> GetDtoAsync(int id, int currentUserId)
     {
         return await _db.UserFeedbacks.AsNoTracking()

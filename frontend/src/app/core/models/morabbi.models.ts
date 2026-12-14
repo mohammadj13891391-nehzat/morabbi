@@ -131,6 +131,24 @@ export interface FeedbackVoteResult {
   voted: boolean;
 }
 
+export interface FeedbackDigest {
+  since: string;
+  newCount: number;
+  resolvedCount: number;
+  openCount: number;
+  votesCount: number;
+  topOpen: FeedbackItem[];
+  byCategory: { category: string; total: number; open: number }[];
+  lastSentAt: string | null;
+}
+
+export interface FeedbackDigestSendResult {
+  sent: boolean;
+  recipients: number;
+  message: string;
+  sentAt: string | null;
+}
+
 export interface AiEvaluateResult {
   suggestedPercent: number | null;
   suggestedComment: string | null;

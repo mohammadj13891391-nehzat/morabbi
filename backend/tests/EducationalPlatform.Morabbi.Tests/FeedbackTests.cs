@@ -13,7 +13,7 @@ namespace EducationalPlatform.Morabbi.Tests;
 public class FeedbackTests : IDisposable
 {
     private readonly AppDbContext _db;
-    private readonly FakeNotifications _notifications = new();
+    private readonly FakeNotifications _notifications;
     private readonly FeedbackService _feedback;
 
     public FeedbackTests()
@@ -22,6 +22,7 @@ public class FeedbackTests : IDisposable
             .UseInMemoryDatabase(databaseName: Guid.NewGuid().ToString())
             .Options;
         _db = new AppDbContext(options);
+        _notifications = new FakeNotifications(_db);
         _feedback = new FeedbackService(_db, _notifications);
     }
 
@@ -33,6 +34,13 @@ public class FeedbackTests : IDisposable
 
     private class FakeNotifications : INotificationService
     {
+        private readonly AppDbContext _db;
+
+        public FakeNotifications(AppDbContext db)
+        {
+            _db = db;
+        }
+
         public List<(int UserId, string Type, string Title, string? Body)> Sent { get; } = new();
 
         public Task<List<Notification>> GetByUserAsync(int userId) =>
@@ -42,10 +50,13 @@ public class FeedbackTests : IDisposable
 
         public Task MarkAllReadAsync(int userId) => Task.CompletedTask;
 
-        public Task<Notification> CreateAsync(int userId, string type, string title, string? body = null, string? payload = null)
+        public async Task<Notification> CreateAsync(int userId, string type, string title, string? body = null, string? payload = null)
         {
             Sent.Add((userId, type, title, body));
-            return Task.FromResult(new Notification { UserId = userId, Type = type, Title = title, Body = body });
+            var notification = new Notification { UserId = userId, Type = type, Title = title, Body = body, Payload = payload };
+            _db.Notifications.Add(notification);
+            await _db.SaveChangesAsync();
+            return notification;
         }
     }
 
@@ -300,5 +311,69 @@ public class FeedbackTests : IDisposable
         Assert.InRange(stats.AverageResolutionDays, 1.5, 3.0);
         Assert.Equal(6, stats.LastSixMonths.Count);
         Assert.Contains(stats.ByCategory, c => c.Category == "idea" && c.Total == 2);
+    }
+
+    // ===== خلاصهٔ هفتگی =====
+
+    [Fact]
+    public async Task Digest_CountsLastSevenDays_AndTopOpenByVotes()
+    {
+        var author = await SeedUserAsync("نویسنده");
+        var voter = await SeedUserAsync("رأی‌دهنده");
+        await SeedFeedbackAsync(author.Id, createdAt: DateTime.UtcNow.AddDays(-10), message: "قدیمی");
+        var recent = await SeedFeedbackAsync(author.Id, message: "تازه");
+        var resolved = await SeedFeedbackAsync(author.Id, message: "حل‌شده");
+        await _feedback.ToggleVoteAsync(recent.Id, voter.Id);
+        await _feedback.UpdateAsync(resolved.Id, new UpdateFeedbackRequest("resolved", null, null), "مدیر");
+
+        var digest = await _feedback.DigestAsync();
+
+        Assert.Equal(2, digest.NewCount); // فقط دو مورد ۷ روز اخیر (قدیمی بیرون است)
+        Assert.Equal(1, digest.ResolvedCount);
+        Assert.Equal(2, digest.OpenCount); // تازه + قدیمیِ باز
+        Assert.Equal(1, digest.VotesCount);
+        Assert.Equal("تازه", digest.TopOpen[0].Message);
+        Assert.Null(digest.LastSentAt);
+    }
+
+    [Fact]
+    public async Task SendDigest_NotifiesOnlyAdminsAndManagers()
+    {
+        var admin = await SeedUserAsync("مدیر سامانه");
+        admin.Role = "admin";
+        var manager = await SeedUserAsync("مسئول مرکزی");
+        manager.Role = "manager";
+        var coach = await SeedUserAsync("مربی");
+        await _db.SaveChangesAsync();
+        await SeedFeedbackAsync(admin.Id);
+
+        var result = await _feedback.SendDigestAsync();
+
+        Assert.True(result.Sent);
+        Assert.Equal(2, result.Recipients);
+        Assert.Contains(_notifications.Sent, n => n.UserId == admin.Id && n.Type == "feedback_digest");
+        Assert.Contains(_notifications.Sent, n => n.UserId == manager.Id && n.Type == "feedback_digest");
+        Assert.DoesNotContain(_notifications.Sent, n => n.UserId == coach.Id);
+        Assert.NotNull((await _feedback.DigestAsync()).LastSentAt);
+    }
+
+    [Fact]
+    public async Task TrySendWeekly_SkipsWhenRecentlySent()
+    {
+        var admin = await SeedUserAsync();
+        admin.Role = "admin";
+        await _db.SaveChangesAsync();
+        await SeedFeedbackAsync(admin.Id);
+
+        Assert.True(await _feedback.TrySendWeeklyDigestAsync());
+        _notifications.Sent.Clear();
+        Assert.False(await _feedback.TrySendWeeklyDigestAsync());
+        Assert.Empty(_notifications.Sent);
+    }
+
+    [Fact]
+    public async Task TrySendWeekly_SkipsWhenNoActivity()
+    {
+        Assert.False(await _feedback.TrySendWeeklyDigestAsync());
     }
 }

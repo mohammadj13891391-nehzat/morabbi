@@ -1,6 +1,7 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Text;
 using System.Text.Json.Serialization;
+using EducationalPlatform.Morabbi.API.Jobs;
 using EducationalPlatform.Morabbi.API.Middleware;
 using EducationalPlatform.Morabbi.Application.Interfaces;
 using EducationalPlatform.Morabbi.Infrastructure.Data;
@@ -157,6 +158,8 @@ builder.Services.AddScoped<IBookService, BookService>();
 builder.Services.AddScoped<IPolicyService, PolicyService>();
 builder.Services.AddScoped<IUserAdminService, UserAdminService>();
 builder.Services.AddScoped<IFeedbackService, FeedbackService>();
+// خلاصهٔ هفتگی بازخورد: بررسی دوره‌ای در پس‌زمینه (حداکثر یک ارسال در ۷ روز).
+builder.Services.AddHostedService<FeedbackDigestJob>();
 builder.Services.AddScoped<SampleDataSeeder>();
 
 builder.Services.AddEndpointsApiExplorer();
