@@ -2,7 +2,7 @@ import { CommonModule } from '@angular/common';
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/services/api.service';
-import { DailyTracker, BranchTeamSummary, DashboardData, MorabbiTask, WeeklyKpis, EvaluationMetrics, BranchComparison, SmartReminderResult, StrategicOverview } from '../../core/models/morabbi.models';
+import { DailyTracker, BranchTeamSummary, DashboardData, MorabbiTask, WeeklyKpis, EvaluationMetrics, BranchComparison, SmartReminderResult, StrategicOverview, TrainingReportDigest } from '../../core/models/morabbi.models';
 import { notificationTypeLabel as notificationTypeLabelFn, roleLabel as roleLabelFn } from '../../core/utils/labels';
 
 @Component({
@@ -154,6 +154,57 @@ import { notificationTypeLabel as notificationTypeLabelFn, roleLabel as roleLabe
         <span *ngIf="evalMetrics()!.attendanceRatePercent < 70">⚠ نرخ حضور زیر ۷۰٪ است — پیگیری شاگردان توصیه می‌شود.</span>
         <span *ngIf="evalMetrics()!.evaluationsThisMonth === 0">هیچ ارزیابی این ماه انجام نشده است.</span>
       </div>
+    </div>
+
+    <!-- Training report (manager / branch manager) -->
+    <div class="card" style="margin-top: 16px" *ngIf="auth.isStaff() && trainingReport()">
+      <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap">
+        <h3 class="card-title" style="margin: 0">گزارش آماری تربیتی</h3>
+        <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center">
+          <button class="btn btn-sm" [class.btn-secondary]="trainingPeriod()!=='week'" (click)="setTrainingPeriod('week')">هفتگی</button>
+          <button class="btn btn-sm" [class.btn-secondary]="trainingPeriod()!=='biweek'" (click)="setTrainingPeriod('biweek')">دو هفتگی</button>
+          <button class="btn btn-sm" [class.btn-secondary]="trainingPeriod()!=='month'" (click)="setTrainingPeriod('month')">ماهانه</button>
+          <button class="btn btn-sm" *ngIf="auth.isAdminManager()" (click)="sendTrainingReport()" [disabled]="trainingBusy()">
+            {{ trainingBusy() ? 'در حال ارسال…' : 'ارسال به مدیر/مسئول شعبه' }}
+          </button>
+        </div>
+      </div>
+      <p class="hint" style="margin: 6px 0 10px">
+        بازه: {{ trainingReport()!.from | date:'yyyy-MM-dd' }} تا {{ trainingReport()!.to | date:'yyyy-MM-dd' }}
+        · محدوده: {{ trainingReport()!.scopeLabel }}
+      </p>
+      <div class="today-row">
+        <div class="today-metric">
+          <div class="today-num">{{ trainingReport()!.reportsCount }}</div>
+          <div class="today-label">گزارش (ثبت‌شده: {{ trainingReport()!.reportsSubmittedCount }})</div>
+        </div>
+        <div class="today-metric">
+          <div class="today-num">{{ trainingReport()!.lessonPlansCount }}</div>
+          <div class="today-label">طرح درس (تأیید: {{ trainingReport()!.lessonPlansApprovedCount }})</div>
+        </div>
+        <div class="today-metric">
+          <div class="today-num">{{ trainingReport()!.sessionsHeldCount }}</div>
+          <div class="today-label">جلسات</div>
+        </div>
+        <div class="today-metric">
+          <div class="today-num">{{ trainingReport()!.attendanceRate }}%</div>
+          <div class="today-label">نرخ حضور ({{ trainingReport()!.attendancePresentCount }}/{{ trainingReport()!.attendanceTotalCount }})</div>
+        </div>
+        <div class="today-metric">
+          <div class="today-num">{{ trainingReport()!.evaluationsCount }}</div>
+          <div class="today-label">ارزیابی {{ trainingReport()!.averageEvaluationScore != null ? '(میانگین ' + trainingReport()!.averageEvaluationScore + ')' : '' }}</div>
+        </div>
+        <div class="today-metric">
+          <div class="today-num">{{ trainingReport()!.activeCoachesCount }}</div>
+          <div class="today-label">مربی فعال</div>
+        </div>
+        <div class="today-metric">
+          <div class="today-num">{{ trainingReport()!.recognitionsCount }}</div>
+          <div class="today-label">تشویق</div>
+        </div>
+      </div>
+      <p class="hint" style="margin-top:8px" *ngIf="trainingReport()!.lastSentAt">آخرین ارسال خودکار/دستی: {{ trainingReport()!.lastSentAt | date:'yyyy-MM-dd HH:mm' }}</p>
+      <p class="hint" style="margin-top:8px" *ngIf="trainingMsg()">{{ trainingMsg() }}</p>
     </div>
 
     <!-- Branch comparison (staff only) -->
@@ -653,6 +704,10 @@ export class DashboardComponent implements OnInit {
   readonly reminderResult = signal<SmartReminderResult | null>(null);
   readonly reminderBusy = signal(false);
   readonly strategy = signal<StrategicOverview | null>(null);
+  readonly trainingReport = signal<TrainingReportDigest | null>(null);
+  readonly trainingPeriod = signal<'week' | 'biweek' | 'month'>('week');
+  readonly trainingBusy = signal(false);
+  readonly trainingMsg = signal<string | null>(null);
   readonly error = signal<string | null>(null);
 
   private readonly today = new Date().toISOString().slice(0, 10);
@@ -708,7 +763,41 @@ export class DashboardComponent implements OnInit {
           // Strategic overview card is optional.
         }
       });
+      this.loadTrainingReport();
     }
+  }
+
+  loadTrainingReport(): void {
+    const period = this.trainingPeriod();
+    this.auth.trainingReport(period).subscribe({
+      next: (r) => this.trainingReport.set(r),
+      error: () => {
+        // optional card
+      }
+    });
+  }
+
+  setTrainingPeriod(period: 'week' | 'biweek' | 'month'): void {
+    this.trainingPeriod.set(period);
+    this.trainingMsg.set(null);
+    this.loadTrainingReport();
+  }
+
+  sendTrainingReport(): void {
+    if (this.trainingBusy()) return;
+    this.trainingBusy.set(true);
+    this.trainingMsg.set(null);
+    this.auth.sendTrainingReport(this.trainingPeriod()).subscribe({
+      next: (res) => {
+        this.trainingMsg.set(res.message);
+        this.trainingBusy.set(false);
+        this.loadTrainingReport();
+      },
+      error: (err) => {
+        this.trainingMsg.set(err?.error?.message ?? 'ارسال گزارش ناموفق بود.');
+        this.trainingBusy.set(false);
+      }
+    });
   }
 
   trendBarHeight(reports: number): number {

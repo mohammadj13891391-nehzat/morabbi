@@ -53,7 +53,10 @@ export const NOTIFICATION_TYPE_LABELS: Record<string, string> = {
   plan_returned: 'بازگشت طرح درس',
   evaluation_done: 'ارزیابی انجام شد',
   feedback_new: 'بازخورد تازه',
-  feedback_resolved: 'پاسخ بازخورد'
+  feedback_resolved: 'پاسخ بازخورد',
+  training_report_week: 'گزارش آماری هفتگی',
+  training_report_biweek: 'گزارش آماری دو هفتگی',
+  training_report_month: 'گزارش آماری ماهانه'
 };
 
 export const FEEDBACK_CATEGORY_LABELS: Record<string, string> = {

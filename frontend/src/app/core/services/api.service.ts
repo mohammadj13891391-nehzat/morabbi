@@ -49,6 +49,8 @@ import {
   FeedbackItem,
   FeedbackDigest,
   FeedbackDigestSendResult,
+  TrainingReportDigest,
+  TrainingReportSendResult,
   FeedbackListResult,
   FeedbackStats,
   FeedbackVoteResult,
@@ -88,6 +90,7 @@ import {
 
 const TOKEN_KEY = 'morabbi_token';
 const USER_KEY = 'morabbi_user';
+const VIEW_AS_KEY = 'morabbi_view_as_role';
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
@@ -96,6 +99,38 @@ export class AuthService {
 
   readonly user = signal<AuthUserDto | null>(this.restoreUser());
   readonly isAuthenticated = signal<boolean>(!!localStorage.getItem(TOKEN_KEY));
+  /** فقط برای ادمین واقعی: نقشِ نمایشیِ فعال (مشاهدهٔ سامانه به‌عنوان آن نقش). */
+  readonly viewAsRole = signal<string | null>(this.restoreViewAsRole());
+
+  /** نقش واقعی کاربرِ لاگین‌شده (بدون توجه به حالت مشاهده). */
+  realRole(): string | null {
+    return this.user()?.role ?? null;
+  }
+
+  /** آیا کاربر واقعاً ادمین است؟ (حالت مشاهده این را تغییر نمی‌دهد) */
+  isRealAdmin(): boolean {
+    const r = this.realRole();
+    return r?.toLowerCase() === 'admin';
+  }
+
+  /** نقش مؤثر برای نمایش/دسترسی UI: در حالت مشاهده برای ادمین، نقشِ انتخاب‌شده. */
+  effectiveRole(): string | null {
+    const view = this.viewAsRole();
+    if (view && this.isRealAdmin()) return view;
+    return this.realRole();
+  }
+
+  /** فعال/غیرفعال کردن مشاهده به‌عنوان یک نقش (فقط ادمین واقعی). */
+  setViewAsRole(role: string | null): void {
+    if (!this.isRealAdmin()) return;
+    if (role) {
+      localStorage.setItem(VIEW_AS_KEY, role);
+      this.viewAsRole.set(role);
+    } else {
+      localStorage.removeItem(VIEW_AS_KEY);
+      this.viewAsRole.set(null);
+    }
+  }
 
   get token(): string | null {
     return localStorage.getItem(TOKEN_KEY);
@@ -108,6 +143,7 @@ export class AuthService {
         localStorage.setItem(USER_KEY, JSON.stringify(res.user));
         this.user.set(res.user);
         this.isAuthenticated.set(true);
+        this.clearViewAs();
       })
     );
   }
@@ -276,6 +312,18 @@ export class AuthService {
   /** ارسال خلاصهٔ هفتگی به مدیران/مسئولین. */
   sendFeedbackDigest(): Observable<FeedbackDigestSendResult> {
     return this.http.post<FeedbackDigestSendResult>(`${this.base}/api/feedback/digest/send`, null);
+  }
+
+  /** گزارش آماری تربیتی (هفتگی/دو هفتگی/ماهانه). */
+  trainingReport(period: 'week' | 'biweek' | 'month' = 'week', branchId?: number): Observable<TrainingReportDigest> {
+    let params = new HttpParams().set('period', period);
+    if (branchId != null) params = params.set('branchId', branchId.toString());
+    return this.http.get<TrainingReportDigest>(`${this.base}/api/training-report`, { params });
+  }
+
+  sendTrainingReport(period: 'week' | 'biweek' | 'month' = 'week'): Observable<TrainingReportSendResult> {
+    const params = new HttpParams().set('period', period);
+    return this.http.post<TrainingReportSendResult>(`${this.base}/api/training-report/send`, null, { params });
   }
 
   getDashboard(): Observable<DashboardData> {
@@ -668,6 +716,7 @@ export class AuthService {
   logout(): void {
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(USER_KEY);
+    this.clearViewAs();
     this.user.set(null);
     this.isAuthenticated.set(false);
   }
@@ -675,6 +724,11 @@ export class AuthService {
   hasRole(...roles: string[]): boolean {
     const u = this.user();
     if (!u) return false;
+    // حالت «مشاهده به‌عنوان نقش» فقط برای ادمین واقعی: UI دقیقاً نقش انتخاب‌شده را می‌بیند.
+    const view = this.viewAsRole();
+    if (view && this.isRealAdmin()) {
+      return roles.some((r) => r.toLowerCase() === view.toLowerCase());
+    }
     const active = new Set<string>([u.role.toLowerCase()]);
     if (u.secondRole && u.secondRoleStatus === 'approved') active.add(u.secondRole.toLowerCase());
     return roles.some((r) => active.has(r.toLowerCase()));
@@ -713,5 +767,19 @@ export class AuthService {
     } catch {
       return null;
     }
+  }
+
+  private restoreViewAsRole(): string | null {
+    try {
+      const raw = localStorage.getItem(VIEW_AS_KEY);
+      return raw ? raw : null;
+    } catch {
+      return null;
+    }
+  }
+
+  private clearViewAs(): void {
+    localStorage.removeItem(VIEW_AS_KEY);
+    this.viewAsRole.set(null);
   }
 }
