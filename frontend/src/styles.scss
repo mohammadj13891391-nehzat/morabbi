@@ -138,6 +138,14 @@ label {
   border-radius: var(--lp-radius);
   box-shadow: var(--lp-shadow);
   padding: 18px;
+  min-width: 0;
+}
+
+/* جدول‌های پهن در موبایل: داخل کارت اسکرول افقی داشته باشند، نه overflow کل صفحه */
+@media (max-width: 800px) {
+  .card:has(> table.lp-table) {
+    overflow-x: auto;
+  }
 }
 
 .card-title {
