@@ -415,6 +415,9 @@ interface GsGroup {
       .sidebar {
         width: 100%;
       }
+      .main {
+        padding: 14px; /* موبایل: padding کمتر تا فضا بیشتر شود */
+      }
     }
   `
 })
