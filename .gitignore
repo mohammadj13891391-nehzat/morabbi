@@ -58,6 +58,10 @@ backups/
 
 # Publish output
 backend/publish/
+backend/publish_tmp/
+
+# Ad-hoc API response dumps (debug only)
+resp*.json
 
 # Opencode config
 opencode.json
