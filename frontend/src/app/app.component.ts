@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthService } from './core/services/api.service';
 import { GlobalSearchResult, Notification, SearchHit } from './core/models/morabbi.models';
-import { roleLabel as roleLabelFn } from './core/utils/labels';
+import { roleLabel as roleLabelFn, ALL_ROLES } from './core/utils/labels';
 import { FeedbackWidgetComponent } from './features/feedback/feedback-widget.component';
 
 interface GsGroup {
@@ -108,12 +108,24 @@ interface GsGroup {
         <div class="sidebar-footer">
           <div class="user-chip" *ngIf="auth.user()">
             <div class="user-name">{{ auth.user()!.name }}</div>
-            <div class="user-role">{{ roleLabel(auth.user()!.role) }}</div>
+            <div class="user-role">{{ roleLabel(auth.effectiveRole()) }}</div>
+            <div class="user-real-role" *ngIf="auth.viewAsRole()">نقش واقعی: {{ roleLabel(auth.realRole()) }}</div>
+          </div>
+          <div class="viewas" *ngIf="auth.isRealAdmin()">
+            <label class="viewas-label">مشاهده به‌عنوان نقش</label>
+            <select class="viewas-select" [ngModel]="auth.viewAsRole() ?? ''" (ngModelChange)="onViewAsChange($event)">
+              <option value="">— نقش واقعی (حالت عادی) —</option>
+              <option *ngFor="let r of viewAsRoles" [value]="r">{{ roleLabel(r) }}</option>
+            </select>
           </div>
           <button class="btn btn-secondary btn-sm" (click)="logout()">خروج از حساب</button>
         </div>
       </aside>
       <main class="main">
+        <div class="viewas-banner" *ngIf="auth.isRealAdmin() && auth.viewAsRole()">
+          <span>حالت مشاهده فعال است: شما دقیقاً مانند <strong>{{ roleLabel(auth.viewAsRole()) }}</strong> می‌بینید (نقش واقعی شما: {{ roleLabel(auth.realRole()) }})</span>
+          <button type="button" class="btn btn-secondary btn-sm" (click)="exitViewAs()">بازگشت به نقش واقعی</button>
+        </div>
         <router-outlet />
       </main>
     </div>
@@ -256,6 +268,33 @@ interface GsGroup {
       font-size: 13px;
       color: var(--lp-muted, #666);
     }
+
+    .viewas-banner {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin: 12px 16px 0;
+      padding: 10px 14px;
+      background: #fff8e1;
+      border: 1px solid #f0d77a;
+      color: #6b4f00;
+      border-radius: 10px;
+      font-size: 13px;
+    }
+    .viewas { display: flex; flex-direction: column; gap: 6px; }
+    .viewas-label { font-size: 11px; opacity: .8; }
+    .viewas-select {
+      width: 100%;
+      padding: 8px;
+      border-radius: 8px;
+      border: 1px solid rgba(255,255,255,.2);
+      background: rgba(255,255,255,.08);
+      color: #fff;
+      font-size: 12px;
+    }
+    .viewas-select option { color: #111; }
+    .user-real-role { font-size: 11px; color: #ffd966; margin-top: 2px; }
     .notif-list {
       list-style: none;
       margin: 0;
@@ -382,6 +421,19 @@ interface GsGroup {
 export class AppComponent {
   readonly auth = inject(AuthService);
   readonly roleLabel = roleLabelFn;
+
+  readonly viewAsRoles = ALL_ROLES.filter((r) => r !== 'admin');
+
+  onViewAsChange(value: string): void {
+    this.auth.setViewAsRole(value || null);
+    // نقش نمایشی جدید باید guard ها را دوباره اجرا کند → بازگشت به داشبورد
+    this.router.navigate(['/']);
+  }
+
+  exitViewAs(): void {
+    this.auth.setViewAsRole(null);
+    this.router.navigate(['/']);
+  }
   private readonly router = inject(Router);
 
   gq = '';
