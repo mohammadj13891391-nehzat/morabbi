@@ -511,12 +511,15 @@ export class AppComponent {
   gsGroups(): GsGroup[] {
     const r = this.gsResult();
     if (!r) return [];
+    const hadiths = r.hadiths.filter((h) => h.type !== 'book');
+    const books = r.hadiths.filter((h) => h.type === 'book');
     return [
       { label: 'گزارش‌ها', hits: r.reports },
       { label: 'طرح‌های درس', hits: r.lessonPlans },
       { label: 'افراد', hits: r.people },
       { label: 'آیات قرآن', hits: r.quranVerses },
-      { label: 'احادیث', hits: r.hadiths },
+      { label: 'احادیث', hits: hadiths },
+      { label: 'کتاب‌ها', hits: books },
       { label: 'کارها', hits: r.tasks }
     ].filter((g) => g.hits.length > 0);
   }
@@ -537,6 +540,8 @@ export class AppComponent {
         return '/quran-verses';
       case 'hadith':
         return '/hadiths';
+      case 'book':
+        return '/books';
       case 'task':
         return '/tasks';
       default:

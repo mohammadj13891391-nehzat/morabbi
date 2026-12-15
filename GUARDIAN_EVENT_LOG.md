@@ -656,3 +656,22 @@
   نقش‌های مسئول قرآن (عمومی/برادران/خواهران) + تقویت تعامل بازخورد
 - تست: `npx ng build` ✅ (۰ خطا) + مرورگر: ورود ادمین → انتخاب «مربی» → منو ۱۹→۱۶، بنر فعال،
   `/users` مسدود و ریدایرکت به داشبورد، بازگشت به نقش واقعی → ۱۹؛ بدون خطای کنسول
+
+## 🗓 ۱۴۰۵/۰۹/۲۴ — جستجوی سریع قرآن/احادیث/کتب با Meilisearch (حجم DB ثابت)
+- **پشتیبان پیش از تغییر:** بکاپ `COPY_ONLY` از `Morabbi_Dev` (`Morabbi_Dev_copyonly_20261215_145703.bak`، ~۱٫۵MB)
+- **Meilisearch (سایدکار محلی):** باینری رسمی v1.60.1 در `services/meilisearch.exe` (gitignored)؛
+  `scripts/meili.ps1` برای start/stop/status/restart روی `127.0.0.1:7700`؛ داده در `services/meili-data`
+  (خارج از SQL Server و خارج از git). `Meili:BaseUrl` در `appsettings*.json`.
+- **DB فقط متا:** جدول `morabbi.Morabbi_ref_books` (اسکریپت `Migrations/Sql/20261215_AddRefBooks.sql`) +
+  entity `RefBook`؛ متن کامل ۱٫۳۷GB در SQL ریخته نمی‌شود. `ReferenceBookImporter` اسکنِ فقط-خواندنی
+  مسیرهای `E:\بحارالانوار` و `D:\1-متن اصلی ط دارالاحیاء التراث -نقشه مفهومی` → ۳۲۹ کتاب / ۱۴۵۴ جلد متا
+- **اندپوینت‌های ادمین (`AdminReferenceController`):** `POST /api/admin/import-reference-books`،
+  `GET /api/admin/reference-books`، `POST /api/admin/meili-index?scope=core|books|all` (ثبت ایندکس
+  `quran`/`hadiths`/`books` با primaryKey صریح؛ کتاب‌ها به‌صورت chunk ~۴۰۰ کلمه‌ای و صفحه‌بندی skip/take)
+- **جستجو (`SearchService` + `MeiliSearchService`):** ابتدا Meili (سه ایندکس موازی، بدون health call)؛
+  اگر Meili خاموش/در دسترس نبود → fallback دقیقاً به LIKE قبلی (بدون رگرسیون). نتایج Meili فقط
+  قرآن/حدیث/کتاب را جایگزین می‌کند و گزارش/طرح/افراد/کارها همچنان از SQL می‌آیند. `SearchHit.type="book"`.
+- **فرانت (`app.component.ts`):** گروه جدا «کتاب‌ها» در نتایج جستجوی سراسری + مسیر `/books`.
+- **تست‌شده:** `dotnet test` ۹۶/۹۶ ✅، `npx ng build` ✅؛ Meili core: قرآن ۶۲۳۶ سند، حدیث ۲۰ سند؛
+  جستجوی گرم ~۷۲–۸۶ms (قبلاً ~۲٫۲s با LIKE)؛ تست کتاب نمونه (۲۲KB → ۶ chunk) و نمایش در نتایج؛
+  تست Meili-down → fallback LIKE ✅. ایندکس کامل ۳۲۹ کتاب با `scripts/index-books.ps1` (آماده، هنوز اجرا نشده).

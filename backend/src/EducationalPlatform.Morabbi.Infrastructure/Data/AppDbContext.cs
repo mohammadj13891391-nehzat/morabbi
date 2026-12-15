@@ -33,6 +33,7 @@ public class AppDbContext : DbContext
     public DbSet<PolicyBranch> PolicyBranches => Set<PolicyBranch>();
     public DbSet<UserFeedback> UserFeedbacks => Set<UserFeedback>();
     public DbSet<FeedbackVote> FeedbackVotes => Set<FeedbackVote>();
+    public DbSet<RefBook> RefBooks => Set<RefBook>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -265,6 +266,12 @@ public class AppDbContext : DbContext
                 .WithMany()
                 .HasForeignKey(e => e.UserId)
                 .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<RefBook>(entity =>
+        {
+            entity.HasIndex(e => e.ExternalRef).IsUnique();
+            entity.HasIndex(e => e.Title);
         });
 
         modelBuilder.Entity<FeedbackVote>(entity =>

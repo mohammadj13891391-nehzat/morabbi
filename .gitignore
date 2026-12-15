@@ -66,6 +66,9 @@ resp*.json
 # Opencode config
 opencode.json
 
+# Meilisearch service (local binary + data, not in repo)
+/services/
+
 # FTP scripts (local only)
 scripts/ftp-*.ps1
 
