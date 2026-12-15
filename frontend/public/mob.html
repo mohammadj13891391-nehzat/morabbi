@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>mobile-check harness</title>
+<style>
+  body { font-family: Tahoma, sans-serif; margin: 0; background: #e5e5e5; }
+  .bar { padding: 8px; background: #1e1e1e; color: #fff; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 13px; }
+  .bar button { padding: 4px 10px; cursor: pointer; }
+  iframe { border: 0; display: block; background: #fff; margin: 10px auto; box-shadow: 0 0 10px rgba(0,0,0,.4); }
+  pre { background: #111; color: #7fff7f; padding: 8px; font-size: 11px; white-space: pre-wrap; margin: 0 10px 20px; max-height: 260px; overflow: auto; direction: ltr; }
+</style>
+</head>
+<body>
+<div class="bar">
+  <b>mobile-check</b>
+  <button data-w="360" data-h="740">360×740</button>
+  <button data-w="390" data-h="844">390×844</button>
+  <button data-w="414" data-h="896">414×896</button>
+  <span id="info"></span>
+</div>
+<iframe id="f" src="/" width="390" height="844"></iframe>
+<pre id="out">در حال بررسی...</pre>
+<script>
+  const f = document.getElementById('f');
+  const out = document.getElementById('out');
+  const info = document.getElementById('info');
+  document.querySelectorAll('.bar button').forEach(b => b.onclick = () => {
+    f.width = b.dataset.w; f.height = b.dataset.h;
+    setTimeout(check, 1200);
+  });
+  function check() {
+    try {
+      const w = f.contentWindow, d = f.contentDocument;
+      if (!w || !d || !d.documentElement) { out.textContent = 'iframe not ready'; return; }
+      const vw = w.innerWidth;
+      const doc = d.documentElement;
+      const hOverflow = Math.max(doc.scrollWidth, d.body ? d.body.scrollWidth : 0) - vw;
+      const bad = [];
+      d.querySelectorAll('body *').forEach(el => {
+        const r = el.getBoundingClientRect();
+        if (r.width > 0 && (r.right > vw + 1 || r.left < -1)) {
+          const cls = (el.className && el.className.toString ? el.className.toString() : '').slice(0, 50);
+          const tag = el.tagName.toLowerCase() + (cls ? '.' + cls.split(/\s+/).join('.') : '');
+          if (bad.length < 40) bad.push(tag + '  w=' + Math.round(r.width) + ' left=' + Math.round(r.left) + ' right=' + Math.round(r.right));
+        }
+      });
+      info.textContent = 'url=' + w.location.href + ' | vw=' + vw + ' | overflow=' + hOverflow + 'px';
+      out.textContent =
+        'URL: ' + w.location.href + '\n' +
+        'viewport: ' + vw + 'x' + w.innerHeight + '\n' +
+        'horizontal overflow: ' + hOverflow + 'px\n' +
+        'overflowing elements (' + bad.length + '):\n' + bad.join('\n');
+    } catch (e) { out.textContent = 'ERR: ' + e.message; }
+  }
+  setInterval(check, 4000);
+  window.addEventListener('load', () => setTimeout(check, 1500));
+  check();
+</script>
+</body>
+</html>
