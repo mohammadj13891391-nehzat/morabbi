@@ -1,11 +1,11 @@
 <#
 .SYNOPSIS
-    Morabbi watchdog - keeps backend (:3010) and frontend (:4210) running.
+    Morabbi watchdog - keeps backend (:3010), frontend (:4210) and Meilisearch (:7700) running.
 
 .DESCRIPTION
-    Every check-interval seconds it verifies that the backend and frontend ports
-    are listening. If a service is down, it (re)starts it in a hidden window and
-    logs the action. Press Ctrl+C to stop the watchdog.
+    Every check-interval seconds it verifies that the service ports are listening.
+    If a service is down, it (re)starts it in a hidden window and logs the action.
+    Meilisearch is restarted through scripts\meili.ps1. Press Ctrl+C to stop.
 
 .PARAMETER Interval
     Seconds between checks (default 15).
@@ -16,24 +16,30 @@
 .PARAMETER FrontendOnly
     Watch only the frontend.
 
+.PARAMETER NoMeili
+    Do not watch/restart Meilisearch.
+
 .EXAMPLE
     powershell -NoProfile -ExecutionPolicy Bypass -File scripts\watchdog.ps1
 #>
 param(
     [int]$Interval = 15,
     [switch]$BackendOnly,
-    [switch]$FrontendOnly
+    [switch]$FrontendOnly,
+    [switch]$NoMeili
 )
 
 $Root = Split-Path -Parent $PSScriptRoot
 $BackendDir = Join-Path $Root "backend"
 $FrontendDir = Join-Path $Root "frontend"
+$MeiliScript = Join-Path $PSScriptRoot "meili.ps1"
 $LogDir = Join-Path $Root "logs"
 if (-not (Test-Path $LogDir)) { New-Item -ItemType Directory -Path $LogDir | Out-Null }
 $LogPath = Join-Path $LogDir "watchdog.log"
 
 $WatchBackend = -not $FrontendOnly
 $WatchFrontend = -not $BackendOnly
+$WatchMeili = -not $BackendOnly -and -not $FrontendOnly -and -not $NoMeili
 
 function Write-Log([string]$Message) {
     $line = "{0:yyyy-MM-dd HH:mm:ss}  {1}" -f (Get-Date), $Message
@@ -112,12 +118,23 @@ function Start-Frontend {
     return $proc
 }
 
+function Start-Meili {
+    # Delegates to scripts\meili.ps1 so the same logic (paths, health wait) is used.
+    if (-not (Test-Path $MeiliScript)) { throw "meili.ps1 not found at $MeiliScript" }
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.FileName = "powershell.exe"
+    $psi.Arguments = "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$MeiliScript`" start"
+    $psi.UseShellExecute = $false
+    $psi.CreateNoWindow = $true
+    return [System.Diagnostics.Process]::Start($psi)
+}
+
 $BackendLog = Join-Path $LogDir "backend.out"
 $BackendErrLog = Join-Path $LogDir "backend.err"
 $FrontendLog = Join-Path $LogDir "frontend.out"
 $FrontendErrLog = Join-Path $LogDir "frontend.err"
 
-Write-Log "Watchdog started (interval=${Interval}s, backend=$WatchBackend, frontend=$WatchFrontend)"
+Write-Log "Watchdog started (interval=${Interval}s, backend=$WatchBackend, frontend=$WatchFrontend, meili=$WatchMeili)"
 
 # Build backend once at startup so restarts are fast and reliable.
 if ($WatchBackend) {
@@ -135,8 +152,10 @@ if ($WatchBackend) {
 # would spawn a new instance every tick and they would fight for the port.
 $lastBackendStart = [DateTime]::MinValue
 $lastFrontendStart = [DateTime]::MinValue
+$lastMeiliStart = [DateTime]::MinValue
 $backendStartupCooldown = 60
 $frontendStartupCooldown = 90
+$meiliStartupCooldown = 30
 
 while ($true) {
     if ($WatchBackend) {
@@ -157,6 +176,16 @@ while ($true) {
             Write-Log "Frontend :4210 is DOWN - starting npm start..."
             try { Start-Frontend | Out-Null; $lastFrontendStart = Get-Date; Write-Log "Frontend start issued." }
             catch { Write-Log "Frontend start FAILED: $($_.Exception.Message)" }
+        }
+    }
+    if ($WatchMeili) {
+        if (Test-PortListening 7700) {
+            $lastMeiliStart = [DateTime]::MinValue
+        }
+        elseif (((Get-Date) - $lastMeiliStart).TotalSeconds -ge $meiliStartupCooldown) {
+            Write-Log "Meilisearch :7700 is DOWN - starting via meili.ps1..."
+            try { Start-Meili | Out-Null; $lastMeiliStart = Get-Date; Write-Log "Meili start issued." }
+            catch { Write-Log "Meili start FAILED: $($_.Exception.Message)" }
         }
     }
     Start-Sleep -Seconds $Interval

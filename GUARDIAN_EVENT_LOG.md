@@ -683,3 +683,14 @@
   ✅ (تست زنده: «الرحمن» ۴۵ مورد، «صبر» ۲ مورد، «عصر» ۰ مورد). با `language=fa`روی ترجمه‌های فارسی هم
   جستجو می‌کند («خدا» ۴۶ مورد، «شکیبایی» ۵۸ مورد با ترجمهٔ فارسی). مناسب جستجوی عربی و فارسیِ قرآن؛
   برای احادیث نیاز به API کلیددار (Sunnah.com/HadithAPI) یا ایندکس محلی است.
+- **استارت‌خودکار و پرتابلیتی Meili (`scripts/meili.ps1` بازنویسی، `scripts/watchdog.ps1`):** `meili.ps1`
+  حالا مسیرها را از `PSScriptRoot` می‌سازد (دیگر `D:\morabbi` سخت‌کد نشده) و اکشن‌های `configure`/`install`/
+  `uninstall` دارد؛ `install` یک Scheduled Task روی لاگین کاربر (و روی boot اگر elevated) یا به‌عنوان فالبک
+  یک Run entry در HKCU می‌سازد تا بعد از ری‌بوت Meili دوباره بالا بیاید. `watchdog.ps1` حالا پورت `:7700` را
+  هم چک می‌کند و با `meili.ps1 start` آن را دوباره روشن می‌کند (سوئیچ `-NoMeili` برای غیرفعال‌کردن).
+- **تنظیمات کیفیت جستجوی عربی/فارسی (۱۴۰۵/۰۹/۲۴):** روی هر سه ایندکس `typoTolerance.minWordSizeForTypos`
+  روی `{oneTypo:2, twoTypos:6}` و `localizedAttributes [{locales:["ara","fa"], patterns:["text","title","meta"]}]`
+  اعمال شد تا تحمل غلط‌تایپی کلمات کوتاه («صبه») + توکنایزیشن عربی/فارسی فعال شود؛ برای `books` هم
+  `filterableAttributes=["bookId","type"]` اضافه شد (برای صفحهٔ کتاب). تست زندهٔ `quran`: «صبه» از ۰ → ۵۷،
+  «صبر» از ۴۱ → ۱۵۴، «رحمن» ۳۱۵. اعمال از `scripts/meili.ps1 configure`؛ re-index کتاب‌ها به‌صورت background
+  در حال پردازش است.
