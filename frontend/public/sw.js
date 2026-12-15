@@ -1,30 +1,49 @@
-const TYPE_URLS = {
-  report_returned: '/#/reports',
-  plan_returned: '/#/lesson-plans',
-  evaluation_done: '/#/reports',
-  recognition: '/#/recognition'
-};
+/* مورابی PWA service worker — cache-first روی shell + network-first روی API
+   هدف: قابل‌نصب روی گوشی (Add to Home Screen) + دسترسی آفلاین به صفحات. */
+const CACHE = 'morabbi-v1';
+const SHELL = ['/', '/index.html'];
 
-self.addEventListener('push', (event) => {
-  let data = { title: 'سامانه مربی', body: '', type: '' };
-  try {
-    if (event.data) data = Object.assign(data, JSON.parse(event.data.text()));
-  } catch (e) {
-    if (event.data) data.body = event.data.text();
-  }
-  event.waitUntil(
-    self.registration.showNotification(data.title, {
-      body: data.body || undefined,
-      tag: data.tag || data.type || undefined,
-      dir: 'rtl',
-      lang: 'fa-IR',
-      data: { url: TYPE_URLS[data.type] || '/#/' }
-    })
+self.addEventListener('install', (e) => {
+  e.waitUntil(
+    caches.open(CACHE).then((c) => c.addAll(SHELL)).catch(() => {})
   );
+  self.skipWaiting();
 });
 
-self.addEventListener('notificationclick', (event) => {
-  event.notification.close();
-  const url = (event.notification.data && event.notification.data.url) || '/#/';
-  event.waitUntil(self.clients.openWindow(url));
+self.addEventListener('activate', (e) => {
+  e.waitUntil(
+    caches.keys()
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+  );
+  self.clients.claim();
+});
+
+self.addEventListener('fetch', (e) => {
+  const req = e.request;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+
+  // API را offline نمی‌کشیم؛ فقط network-first
+  if (url.pathname.startsWith('/api/')) {
+    e.respondWith(
+      fetch(req).catch(() => caches.match(req).then((c) => c || Response.error()))
+    );
+    return;
+  }
+
+  // Shell/assetها: cache-first + بروزرسی در پس‌زمینه
+  e.respondWith(
+    caches.match(req).then((hit) => {
+      const network = fetch(req)
+        .then((res) => {
+          if (res && res.status === 200) {
+            const copy = res.clone();
+            caches.open(CACHE).then((c) => c.put(req, copy));
+          }
+          return res;
+        })
+        .catch(() => hit);
+      return hit || network;
+    })
+  );
 });

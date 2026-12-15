@@ -28,6 +28,7 @@ body {
   margin: 0;
   padding: 0;
   height: 100%;
+  overflow-x: hidden; /* موبایل: سرریز کل صفحه را ممنوع؛ اسکرول‌های داخلی باقی می‌ماند */
 }
 
 body {
