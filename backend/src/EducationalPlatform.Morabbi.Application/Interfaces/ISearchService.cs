@@ -10,3 +10,15 @@ public interface ISearchService
 {
     Task<GlobalSearchResult> SearchAsync(string q, int userId, string role, int? branchId, int perType = 10);
 }
+
+/// <summary>
+/// Meilisearch-backed fast search. Returns null when Meili is unavailable
+/// so callers can fall back to SQL LIKE (existing behavior, zero regression).
+/// ponytail: raw HttpClient + System.Text.Json to avoid a NuGet dependency;
+/// upgrade path: Meilisearch.Official.Client NuGet when we add facet/filter needs.
+/// </summary>
+public interface IFallbackSearchService
+{
+    /// <summary>Fast deep-text search. Returns null if Meilisearch is down or has no index.</summary>
+    Task<GlobalSearchResult?> FastSearchAsync(string q, int perType = 10);
+}

@@ -8,10 +8,12 @@ namespace EducationalPlatform.Morabbi.Infrastructure.Services;
 public class SearchService : ISearchService
 {
     private readonly AppDbContext _db;
+    private readonly IFallbackSearchService? _fastSearch;
 
-    public SearchService(AppDbContext db)
+    public SearchService(AppDbContext db, IFallbackSearchService? fastSearch = null)
     {
         _db = db;
+        _fastSearch = fastSearch;
     }
 
     public async Task<GlobalSearchResult> SearchAsync(string q, int userId, string role, int? branchId, int perType = 10)
@@ -21,6 +23,16 @@ public class SearchService : ISearchService
         {
             return new GlobalSearchResult([], [], [], [], [], []);
         }
+
+        // Try Meilisearch first — returns null when Meili is down (zero regression).
+        // Fast hits only cover Quran/Hadith/books; local SQL queries below still run
+        // for reports/plans/people/tasks so global search stays complete.
+        GlobalSearchResult? fast = null;
+        if (_fastSearch is not null)
+        {
+            fast = await _fastSearch.FastSearchAsync(query, perType);
+        }
+
         var isStaff = role is "admin" or "manager" or "branch_manager" or "evaluator"
             or "brothers_skills_supervisor" or "sisters_skills_supervisor"
             or "quran_officer" or "quran_officer_brothers" or "quran_officer_sisters";
@@ -58,21 +70,39 @@ public class SearchService : ISearchService
         }).ToList();
 
         // ===== quran verses =====
-        var quranRows = await _db.QuranVerses
-            .Where(v => v.TextAr.Contains(query) || (v.TextFa != null && v.TextFa.Contains(query)) || (v.Topic != null && v.Topic.Contains(query)))
-            .OrderBy(v => v.Surah).Take(perType).ToListAsync();
-        var quran = quranRows.Select(v => new SearchHit("quran", v.Id,
-            $"سوره {v.Surah} — آیه {v.VerseNo}",
-            Truncate(v.TextFa ?? v.TextAr, 120), null, null)).ToList();
+        // When Meili answered (fast != null), trust its deep-text results and skip
+        // the expensive SQL LIKE scan. Only fall back to LIKE when Meili is down.
+        List<SearchHit> quran;
+        if (fast is not null)
+        {
+            quran = fast.QuranVerses;
+        }
+        else
+        {
+            var quranRows = await _db.QuranVerses
+                .Where(v => v.TextAr.Contains(query) || (v.TextFa != null && v.TextFa.Contains(query)) || (v.Topic != null && v.Topic.Contains(query)))
+                .OrderBy(v => v.Surah).Take(perType).ToListAsync();
+            quran = quranRows.Select(v => new SearchHit("quran", v.Id,
+                $"سوره {v.Surah} — آیه {v.VerseNo}",
+                Truncate(v.TextFa ?? v.TextAr, 120), null, null)).ToList();
+        }
 
         // ===== hadiths =====
-        var hadithQuery = _db.Hadiths.AsNoTracking()
-            .Where(h => (h.Source != null && h.Source.Contains(query))
-                || (h.Narrator != null && h.Narrator.Contains(query))
-                || (h.Topic != null && h.Topic.Contains(query)));
-        var hadithRows = await hadithQuery.OrderBy(h => h.Source).Take(perType).ToListAsync();
-        var hadiths = hadithRows.Select(h => new SearchHit("hadith", h.Id, h.Source,
-            $"{h.Narrator}{(h.Topic is null ? "" : " • " + h.Topic)}", null, null)).ToList();
+        List<SearchHit> hadiths;
+        if (fast is not null)
+        {
+            hadiths = fast.Hadiths;
+        }
+        else
+        {
+            var hadithQuery = _db.Hadiths.AsNoTracking()
+                .Where(h => (h.Source != null && h.Source.Contains(query))
+                    || (h.Narrator != null && h.Narrator.Contains(query))
+                    || (h.Topic != null && h.Topic.Contains(query)));
+            var hadithRows = await hadithQuery.OrderBy(h => h.Source).Take(perType).ToListAsync();
+            hadiths = hadithRows.Select(h => new SearchHit("hadith", h.Id, h.Source,
+                $"{h.Narrator}{(h.Topic is null ? "" : " • " + h.Topic)}", null, null)).ToList();
+        }
 
         // ===== tasks =====
         var tasks = new List<SearchHit>();
