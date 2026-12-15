@@ -108,19 +108,50 @@ public class SampleDataSeeder
         }
         await _db.SaveChangesAsync();
 
-        var hash = PasswordHasher.Hash("password123");
-        var users = new[]
-        {
-            new MorabbiUser { Name = "مدیر سامانه", Phone = "09120000001", PasswordHash = hash, Role = "admin", ApprovalStatus = "approved" },
-            new MorabbiUser { Name = "مسئول مرکزی", Phone = "09120000002", PasswordHash = hash, Role = "manager", ApprovalStatus = "approved" },
-            new MorabbiUser { Name = "مسئول شعبه", Phone = "09120000003", PasswordHash = hash, Role = "branch_manager", BranchId = 1, ApprovalStatus = "approved" },
-            new MorabbiUser { Name = "ارزیاب", Phone = "09120000004", PasswordHash = hash, Role = "evaluator", ApprovalStatus = "approved" },
-            new MorabbiUser { Name = "مربی نمونه", Phone = "09120000005", PasswordHash = hash, Role = "coach", BranchId = 1, ApprovalStatus = "approved" }
-        };
-        _db.Users.AddRange(users);
-        await _db.SaveChangesAsync();
+        _logger.LogInformation("✅ داده‌های اولیه Morabbi ایجاد شد (۴ مکتب، ۶ شعبه، ۳۱ معیار)");
+    }
 
-        _logger.LogInformation("✅ داده‌های اولیه Morabbi ایجاد شد (۴ مکتب، ۶ شعبه، ۳۱ معیار، ۵ کاربر توسعه)");
+    private async Task EnsureDemoUsersAsync()
+    {
+        var hash = PasswordHasher.Hash("password123");
+        var defaultBranchId = await _db.Branches.OrderBy(b => b.Id).Select(b => (int?)b.Id).FirstOrDefaultAsync();
+        var demos = new[]
+        {
+            new { Name = "مدیر سامانه", Phone = "09120000001", Role = "admin", BranchId = (int?)null },
+            new { Name = "مسئول مرکزی", Phone = "09120000002", Role = "manager", BranchId = (int?)null },
+            new { Name = "مسئول شعبه", Phone = "09120000003", Role = "branch_manager", BranchId = defaultBranchId },
+            new { Name = "ارزیاب", Phone = "09120000004", Role = "evaluator", BranchId = (int?)null },
+            new { Name = "مربی نمونه", Phone = "09120000005", Role = "coach", BranchId = defaultBranchId }
+        };
+
+        foreach (var demo in demos)
+        {
+            var user = await _db.Users.FirstOrDefaultAsync(u => u.Phone == demo.Phone);
+            if (user is null)
+            {
+                _db.Users.Add(new MorabbiUser
+                {
+                    Name = demo.Name,
+                    Phone = demo.Phone,
+                    PasswordHash = hash,
+                    Role = demo.Role,
+                    BranchId = demo.BranchId,
+                    ApprovalStatus = "approved",
+                    Active = true
+                });
+                continue;
+            }
+
+            user.Name = demo.Name;
+            user.PasswordHash = hash;
+            user.Role = demo.Role;
+            if (demo.BranchId.HasValue) user.BranchId = demo.BranchId;
+            user.ApprovalStatus = "approved";
+            user.Active = true;
+        }
+
+        await _db.SaveChangesAsync();
+        _logger.LogInformation("✅ حساب‌های دمو Morabbi فعال/به‌روزرسانی شد (۵ کاربر)");
     }
 
     private async Task SeedReferenceCatalogsAsync()
