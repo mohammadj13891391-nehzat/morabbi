@@ -75,3 +75,4 @@ scripts/ftp-*.ps1
 # Deploy artifacts
 deploy/
 
+/publish/

@@ -1,0 +1,130 @@
+# دیپلوی پروداکشن مورابی روی هاست Plesk/Windows (فقط FTP)
+
+راهنمای عملیِ همان مسیری که نسخهٔ **v3.1.0** با آن دیپلوی شد (v3.0.2 هم همین‌طور).
+همهٔ دستور‌ها از روی ماشین توسعه و با **FTP** اجرا می‌شوند؛ دسترسی RDP/IIS نداریم.
+
+## ۱) نقشهٔ هاست
+
+| سرویس | دامنه | پوشۀ فیزیکی (FTP) |
+|---|---|---|
+| بکند مورابی | `https://api.nehzat128.ir/morabi` | `httpdocs/api/morabi` |
+| otuh2 (SSO provider) | `https://api.nehzat128.ir/oauth` | `httpdocs/api/oauth` |
+| فرانت مورابی | `https://app.nehzat128.ir/morabi/` | `httpdocs/app/morabi` |
+
+- هر اپ با `web.config` خودش و `hostingModel="outofprocess"` + `processPath="dotnet"` اجرا می‌شود.
+- ⚠️ فایل‌های حذف‌شدهٔ فرانت (chunk های قدیمی) سمت سرور پاک نمی‌شوند؛ `ftp-sync.ps1` فقط آپدیت/اضافه می‌کند.
+
+## ۲) ساخت و همگام‌سازی
+
+```powershell
+# بکند
+cd D:\morabbi\backend
+dotnet publish src/EducationalPlatform.Morabbi.API -c Release -o D:\morabbi\publish\api --nologo
+# فرانت
+cd D:\morabbi\frontend
+npx ng build
+
+# همگام‌سازی افزایشی (appsettings* و web.config هرگز آپلود نمی‌شوند)
+cd D:\morabbi
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\ftp-sync.ps1 -LocalDir D:\morabbi\publish\api -RemoteDir httpdocs/api/morabi -DryRun
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\ftp-sync.ps1 -LocalDir frontend\dist\morabbi-frontend\browser -RemoteDir httpdocs/app/morabi
+```
+
+اعتبار نام‌ها روی سرور: `EducationalPlatform.Morabbi.API.dll` باید همان `arguments` در `web.config` باشد.
+
+## ۳) ⚠️ landmine: قفل DLL روی IIS (`550 ... used by another process`)
+
+هنگام آپلود باینریِ جایگزین، ANCM/worker قدیمی فایل را در حافظه دارد:
+
+```
+< 550 The process cannot access the file because it is being used by another process.
+```
+
+ترفندهای بی‌فایده (تجربه شد): `app_offline.htm` (سایت 503 می‌شود ولی قفل می‌ماند)، لمس/ویرایش `web.config`،
+`<processModel idleTimeout>`، و حتی `DELE`.
+
+✅ **راه‌حل قطعی = تغییرنام_then_آپلود** (در ویندوز، rename فایل in-use مجاز است):
+
+```powershell
+$cred = '<ftp-user>:<ftp-pass>'
+$root = 'ftp://<host>/httpdocs/api/morabi'
+$n    = 'EducationalPlatform.Morabbi.Infrastructure.dll'
+curl.exe -s --ftp-pasv -Q "-RNFR /httpdocs/api/morabi/$n" -Q "-RNTO /httpdocs/api/morabi/$n.old1" $root -o NUL -u $cred
+curl.exe -s --ftp-pasv -T "D:\morabbi\publish\api\$n" "$root/$n" -u $cred
+curl.exe -s --ftp-pasv -Q "-DELE /httpdocs/api/morabi/$n.old1" $root -o NUL -u $cred   # بعد از بالا آمدن اپ
+```
+
+> اگر فقط یک فایل جا بیفتد، باینری مخلوط می‌شود و اپ بالا نمی‌آید. نشانهٔ تیپیکال در
+> `httpdocs/api/morabi/logs/stdout_*.log`:
+> `System.TypeLoadException: Method 'OidcLoginAsync' ... does not have an implementation.`
+
+## ۴) آیا Plesk این هاست دکمهٔ Recycle دارد؟ (پاسخ: نه در این سطح حساب)
+
+با حساب اشتراک (customer) بررسی شد:
+
+| مسیر | نتیجه |
+|---|---|
+| `https://<panel>:8443/login_up.php` | ✅ پنل باز می‌شود (Obsidian 18.0.83) |
+| `/api/v1/version` | ❌ 404 → Plesk REST API برای این حساب غیرفعال است |
+| `/tools/server-management` (Tools & Settings / IIS Manager) | ❌ 404 → سطح server/tools بسته است |
+| صفحهٔ **.NET Core** سایت | فقط اپ **ریشۀ سایت** (`\httpdocs\api`) را می‌شناسد؛ `/morabi` را لیست نمی‌کند (`hasMorabi=false`). فقط «Edit...» برای env + stdout |
+| **Hosting Settings → Save** | ⚠️ باعث recycle **کل Application Pool** می‌شود → `oauth` و بقیۀ اپ‌های همان سایت هم restart می‌شوند |
+| ردیف سایت / منوی «...» | هیچ آیتم «Recycle / Restart App Pool» برای این حساب نیست |
+
+پس روش‌های restart به ترتیب ترجیح:
+1. **لمس `web.config` همان اپ** (با FTP آپلود مجدد) → ANCM فقط همان اپ را restart می‌کند.
+2. **`app_offline.htm`** برای پایین‌آوردن موقت همان اپ (بالا: 503 تعمیرات).
+3. **Hosting Settings → Save** در پنل → recycle کل pool (آخرین راه‌حل؛ روی بقیۀ سرویس‌ها هم اثر دارد).
+
+## ۵) تنظیمات SSO (v3.1.0) روی پروداکشن
+
+`appsettings.Production.json` روی سرور می‌ماند و `Otuh2Bff` در آن **خاموش** است؛ فعال‌سازی فقط با
+`<environmentVariables>` داخل `<aspNetCore>` در `httpdocs/api/morabi/web.config`:
+
+```xml
+<environmentVariable name="Otuh2Bff__Authority"        value="https://api.nehzat128.ir/oauth" />
+<environmentVariable name="Otuh2Bff__ClientId"         value="morabbi-service" />
+<environmentVariable name="Otuh2Bff__ClientSecret"     value="…" />
+<environmentVariable name="Otuh2Bff__FrontendCallbackUrl" value="https://app.nehzat128.ir/morabi/#/auth/callback" />
+<environmentVariable name="Otuh2Bff__FrontendLoginUrl"    value="https://app.nehzat128.ir/morabi/#/login" />
+<environmentVariable name="Otuh2Bff__RedirectUri"      value="https://api.nehzat128.ir/morabi/api/auth/otuh2/callback" />
+```
+
+- `ClientSecret` در `web.config` خودِ otuh2 (`httpdocs/api/oauth/web.config`) به‌صورت
+  `Bootstrap__Clients__3__ClientSecret` ذخیره شده؛ همان را بردارید (کلید/سِرِکست در گیت **نویسه‌گذاری نشود**).
+- `RedirectUri` را **صریح** ست کنید: روی Plesk تشخیص scheme/host از پروکسی همیشه درست انجام نمی‌شود
+  و در otuh2 با `invalid_redirect_uri` (400) می‌خوانید.
+- `FrontendCallbackUrl` باید **هش‌روتر** باشد (`#/auth/callback?token=…`)، وگرنه 404 می‌گیرد.
+
+## ۶) چک‌لیست راستی‌آزمایی (بعد از هر دیپلوی بکند)
+
+```powershell
+$api = 'https://api.nehzat128.ir/morabi'
+curl.exe -s "$api/api/health"                       # {"status":"ok","service":"morabbi"}
+curl.exe -s "$api/api/auth/sso-status"              # {"enabled":true,"loginUrl":"api/auth/login"}
+curl.exe -s -o NUL -w "%{http_code} %{redirect_url}\n" "$api/api/auth/login?returnTo=/"   # 302 → /oauth/connect/authorize
+curl.exe -s -X POST "$api/api/auth/local" -H 'Content-Type: application/json' `
+     -d '{"phone":"09120000001","password":"password123"}' -o NUL -w "local=%{http_code}\n"   # 200
+# مسیر خطای callback (بدون نوشتن در DB):
+curl.exe -s -o NUL -w "%{http_code} %{redirect_url}\n" "$api/api/auth/otuh2/callback?code=bad&state=bad"  # 302 → #/login?error=…
+```
+
+- تست لاگین کامل SSO در پروداکشن **یک رکورد کاربر در DB تولیدی می‌سازد/لینک می‌کند** → فقط با تأیید انجام شود.
+- اگر اپ بالا نیامد: تازه‌ترین `httpdocs/api/morabi/logs/stdout_*.log` را بخوانید.
+- لاگین مرورگری: فرانت cache-first است (`frontend/public/sw.js`، `CACHE = 'morabbi-v2'`)؛
+  پس از دیپلوی، کاربرهای قبلی **یک ریلود دیرتر** باندل جدید را می‌بینند (برای اطمینان Hard Reload).
+- خطای شناخته‌شدهٔ کنسول: `A bad HTTP response code (404) … fetching the script` — ناشی از
+  `navigator.serviceWorker.register('/sw.js')` در `app.component.ts` (ریشۀ دامنه). ثبت درست در `main.ts` است.
+
+## ۷) بازگشت (Rollback)
+
+هیچ migration دیتابیسی در v3.1.0 نیست؛ بازگشت = آپلود باینری‌های نسخهٔ قبل + حذف ۶ کلید `Otuh2Bff__*`:
+
+```powershell
+git -C D:\morabbi worktree add $env:TEMP\mr-old ecc5718
+cd $env:TEMP\mr-old\backend; dotnet publish src/EducationalPlatform.Morabbi.API -c Release -o ..\publish --nologo
+# سپس با ترفند §۳ فایل‌های قفل‌شده را جایگزین کنید
+```
+
+نسخۀ پشتیبان `web.config` اصلی پروداکشن (۵۰۶ بایت، بدون env) در `C:\Users\<you>\AppData\Local\Temp\opencode\prod-web.config` بود؛
+پس از هر بار بازیابی، یک کپی نسخهٔ معتبر در جای امن نگه دارید.
