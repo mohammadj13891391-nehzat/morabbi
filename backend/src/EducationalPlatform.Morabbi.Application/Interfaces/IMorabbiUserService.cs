@@ -19,4 +19,10 @@ public interface IMorabbiUserService
     Task<List<AuthUserDto>> GetAllAsync();
     Task<MorabbiUser> CreateFromOidcAsync(string subject, string role, string? name = null);
     Task UpdateRoleFromClaimsAsync(int userId, string role);
+    /// <summary>
+    /// ورود از طریق سرویس احراز هویت متمرکز (مدل BFF): حساب را می‌یابد یا می‌سازد،
+    /// هویت (OidcSubject/NationalId) را پیوند می‌زند و توکن محلی صادر می‌کند.
+    /// در وضعیت غیرمجاز (ردشده/معلق/غیرفعال) InvalidOperationException می‌دهد.
+    /// </summary>
+    Task<LocalLoginResponse> OidcLoginAsync(OidcUserProfile profile);
 }

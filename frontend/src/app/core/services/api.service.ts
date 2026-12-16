@@ -1,6 +1,6 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Observable, map, of, tap } from 'rxjs';
+import { Observable, catchError, map, of, tap } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import {
   AiAssistantResult,
@@ -134,6 +134,52 @@ export class AuthService {
 
   get token(): string | null {
     return localStorage.getItem(TOKEN_KEY);
+  }
+
+  /** ذخیره نشست پس از بازگشت از ورود SSO (توکن محلی صادرشده توسط BFF). */
+  storeSession(token: string, user: AuthUserDto): void {
+    localStorage.setItem(TOKEN_KEY, token);
+    localStorage.setItem(USER_KEY, JSON.stringify(user));
+    this.user.set(user);
+    this.isAuthenticated.set(true);
+    this.clearViewAs();
+  }
+
+  /** توکن محلی را می‌گیرد تا interceptor (مثلاً در me()) از آن استفاده کند. */
+  adoptLocalToken(token: string): void {
+    localStorage.setItem(TOKEN_KEY, token);
+    this.isAuthenticated.set(true);
+  }
+
+  /** حذف توکن محلی بدون پاک‌کردن cache کاربر (برای مسیر خطای callback). */
+  dropLocalToken(): void {
+    localStorage.removeItem(TOKEN_KEY);
+    this.isAuthenticated.set(false);
+  }
+
+  /** آدرس callback که BFF پس از موفقیت به آن ریدایرکت می‌کند (با hash-routing). */
+  ssoCallbackPath(): string {
+    return '/auth/callback';
+  }
+
+  /** ورود با حساب نهضت (otuh2): ناوبری کامل مرورگر به BFF بک‌اند. */
+  ssoLogin(returnTo?: string): void {
+    const target = returnTo || this.currentHashRoute() || '/dashboard';
+    window.location.href = `${this.base}/api/auth/login?returnTo=${encodeURIComponent(target)}`;
+  }
+
+  /** آیا SSO روی این سرور پیکربندی شده؟ (برای نمایش/عدم نمایش دکمه) */
+  ssoStatus(): Observable<{ enabled: boolean }> {
+    return this.http.get<{ enabled: boolean }>(`${this.base}/api/auth/sso-status`).pipe(
+      catchError(() => of({ enabled: false }))
+    );
+  }
+
+  /** مسیر فعلی داخل hash (با hash-location، pathname همیشه پایه است). */
+  private currentHashRoute(): string {
+    const hash = window.location.hash || '';
+    const path = hash.replace(/^#/, '').split('?')[0];
+    return path.startsWith('/') ? path : '';
   }
 
   login(phone: string, password: string): Observable<LoginResponse> {

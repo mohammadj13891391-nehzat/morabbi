@@ -28,6 +28,19 @@ public record LocalLoginRequest(string Phone, string Password);
 
 public record LocalLoginResponse(string Token, AuthUserDto User);
 
+/// <summary>
+/// هویت کاربر همان‌طور که از access_token سرویس احراز هویت متمرکز (otuh2) استخراج می‌شود.
+/// sub = کد ملی؛ نقش‌ها پیشوند سیستم (mr:/sy:/...) دارند و قبل از این نرمال‌ شده‌اند.
+/// طبق otuh2 «۱.۶»، کاربر بدون تلفن اصلاً claim تلفن ندارد ⇒ Phone می‌تواند null باشد.
+/// </summary>
+public record OidcUserProfile(
+    string Subject,
+    string? Name,
+    string? Phone,
+    string? Role,
+    IReadOnlyList<string>? Roles = null
+);
+
 public record RegisterRequest(
     string Phone,
     string Name,

@@ -7,6 +7,10 @@ export const appRoutes: Routes = [
     loadComponent: () => import('./features/auth/login.component').then((m) => m.LoginComponent)
   },
   {
+    path: 'auth/callback',
+    loadComponent: () => import('./features/auth/auth-callback.component').then((m) => m.AuthCallbackComponent)
+  },
+  {
     path: '',
     canActivate: [authGuard],
     children: [

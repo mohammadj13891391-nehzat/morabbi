@@ -71,6 +71,13 @@ import { roleLabel, REQUESTABLE_ROLES, BRANCH_REQUIRED_ROLES } from '../../core/
             <a (click)="mode.set('login')">وارد شوید</a>
           </div>
         </form>
+
+        <ng-container *ngIf="ssoAvailable() && mode() === 'login'">
+          <div class="sso-divider"><span>یا</span></div>
+          <button type="button" class="btn btn-sso" style="width: 100%" (click)="ssoLogin()">
+            ورود با حساب نهضت (SSO)
+          </button>
+        </ng-container>
       </div>
     </div>
   `,
@@ -113,6 +120,27 @@ import { roleLabel, REQUESTABLE_ROLES, BRANCH_REQUIRED_ROLES } from '../../core/
       color: #d33;
       font-size: 12px;
     }
+    .sso-divider {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin: 18px 0 12px;
+      color: var(--lp-muted);
+      font-size: 12px;
+    }
+    .sso-divider::before,
+    .sso-divider::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: rgba(0, 0, 0, 0.12);
+    }
+    .btn-sso {
+      width: 100%;
+      background: transparent;
+      border: 1px solid var(--lp-primary, #333);
+      color: var(--lp-primary, #333);
+    }
   `
 })
 export class LoginComponent implements OnInit {
@@ -127,17 +155,31 @@ export class LoginComponent implements OnInit {
   readonly needsBranch = signal(true);
 
   readonly requestableRoles = REQUESTABLE_ROLES;
+  readonly ssoAvailable = signal(false);
 
   phone = '';
   password = '';
   reg: RegisterPayload = { phone: '', name: '', password: '', requestedRole: 'coach', branchId: null };
 
   ngOnInit(): void {
+    // پیام خطای بازگشتی از BFF: «#/login?error=...»
+    const hash = window.location.hash || '';
+    const queryAt = hash.indexOf('?');
+    if (queryAt >= 0) {
+      const ssoError = new URLSearchParams(hash.slice(queryAt + 1)).get('error');
+      if (ssoError) this.error.set(ssoError);
+    }
     this.auth.publicBranches().subscribe({
       next: (list) => this.branches.set(list ?? []),
       error: () => this.branches.set([])
     });
+    this.auth.ssoStatus().subscribe({ next: (s) => this.ssoAvailable.set(!!s.enabled), error: () => this.ssoAvailable.set(false) });
     this.onRoleChange();
+  }
+
+  /** ورود با حساب متمرکز نهضت (otuh2) — ناوبری کامل به BFF بک‌اند. */
+  ssoLogin(): void {
+    this.auth.ssoLogin('/dashboard');
   }
 
   onRoleChange(): void {

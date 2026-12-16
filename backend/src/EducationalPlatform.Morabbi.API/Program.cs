@@ -135,6 +135,8 @@ builder.Services.AddAuthentication(options =>
 builder.Services.AddAuthorization();
 
 builder.Services.AddHttpClient();
+builder.Services.AddHttpClient("otuh2");
+builder.Services.AddSingleton<EducationalPlatform.Morabbi.API.Services.Otuh2BffService>();
 builder.Services.AddSingleton<ITokenService, TokenService>();
 builder.Services.AddScoped<INehzatHubClient, NehzatHubClient>();
 builder.Services.AddScoped<IMorabbiUserService, MorabbiUserService>();
