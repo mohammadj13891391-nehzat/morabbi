@@ -550,11 +550,8 @@ export class AppComponent {
   }
 
   constructor() {
-    window.addEventListener('load', () => {
-      if ('serviceWorker' in navigator) {
-        navigator.serviceWorker.register('/sw.js').catch(() => undefined);
-      }
-    });
+    // ثبت service worker فقط در main.ts انجام می‌شود (با مسیر <base href>);
+    // ثبت اینجا باعث 404 روی ریشهٔ دامنه (/sw.js) می‌شد.
     if (this.auth.isAuthenticated()) {
       this.loadNotifs();
     }

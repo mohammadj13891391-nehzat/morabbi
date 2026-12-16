@@ -1,10 +1,28 @@
-/* مورابی PWA service worker — cache-first روی shell + network-first روی API
+/* مورابی PWA service worker
    هدف: قابل‌نصب روی گوشی (Add to Home Screen) + دسترسی آفلاین به صفحات.
+
+   استراتژی:
+   • API هرگز کش نمی‌شود (وگرنه دادهٔ کاربران بعد از logout یا تغییر، کهنه سرو می‌شود).
+   • ناوبری/HTML: network-first → بلافاصله پس از دیپلوی، باندل جدید دیده می‌شود
+     و در آفلاین از کشِ shell برمی‌گردد.
+   • فایل‌های هش‌دار (main-XXXX.js / chunk-XXXX.js / styles-XXXX.css): cache-first
+     (نام آن‌ها با هر تغییر محتوا عوض می‌شود، پس کشیدنشان امن است).
+   • بقیهٔ منابع هم‌مبدأ: network-first + fallback به کش.
+
    توجه: اپ روی زیرمسیر /morabi/ نصب می‌شود؛ همهٔ مسیرها نسبت به خودِ SW
    (self.location) ساخته می‌شوند تا با ریشهٔ دامنه اشتباه نشوند. */
-const CACHE = 'morabbi-v2';
+const CACHE = 'morabbi-v3';
 const BASE = new URL('./', self.location).pathname; // "/morabi/" یا "/"
 const SHELL = [BASE, `${BASE}index.html`];
+const HASHED = /(?:main|chunk|styles|polyfills)-[A-Z0-9]{6,}\.(?:js|css)$/;
+
+const putInCache = (req, res) => {
+  if (res && res.status === 200) {
+    const copy = res.clone();
+    caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => {});
+  }
+  return res;
+};
 
 self.addEventListener('install', (e) => {
   e.waitUntil(
@@ -26,29 +44,50 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
 
-  // درخواست‌های API (روی دامنهٔ api. و زیرمسیر /api/): هرگز کش نمی‌شوند،
-  // وگرنه دادهٔ کاربران پس از logout یا تغییر، به‌صورت کهنه سرو می‌شود.
+  // ۱) درخواست‌های API (دامنهٔ api. و هر زیرمسیر /api/): فقط شبکه
   if (url.pathname.includes('/api/')) {
     e.respondWith(fetch(req).catch(() => Response.error()));
     return;
   }
 
-  // منابع cross-origin (فونت و ...): مستقیم از شبکه، بدون کش.
+  // ۲) منابع cross-origin (فونت و ...): مستقیم از شبکه، بدون کش
   if (url.origin !== self.location.origin) return;
 
-  // Shell/assetهای خود اپ: cache-first + بروزرسی در پس‌زمینه
-  e.respondWith(
-    caches.match(req).then((hit) => {
-      const network = fetch(req)
+  // ۳) خودِ SW و manifest: هرگز دخالت نکنیم (وگرنه به‌روزرسانی SW قفل می‌شود)
+  if (/\/sw\.js$/.test(url.pathname) || /manifest\.webmanifest$/.test(url.pathname)) return;
+
+  const isShell = req.mode === 'navigate' || req.destination === 'document' ||
+    url.pathname === `${BASE}index.html`;
+
+  // ۴) HTML/ناوبری: network-first با برگشت به کش (کلید ثابت BASE)
+  if (isShell) {
+    e.respondWith(
+      fetch(req)
         .then((res) => {
           if (res && res.status === 200) {
             const copy = res.clone();
-            caches.open(CACHE).then((c) => c.put(req, copy));
+            caches.open(CACHE).then((c) => c.put(BASE, copy)).catch(() => {});
           }
           return res;
         })
-        .catch(() => hit);
-      return hit || network;
-    })
+        .catch(() => caches.match(BASE).then((hit) => hit || Response.error()))
+    );
+    return;
+  }
+
+  // ۵) assetهای هش‌دار: cache-first
+  if (HASHED.test(url.pathname)) {
+    e.respondWith(
+      caches.match(req).then((hit) => hit || fetch(req).then((res) => putInCache(req, res))
+        .catch(() => Response.error()))
+    );
+    return;
+  }
+
+  // ۶) بقیهٔ فایل‌ها (تصویر/آیکون/... بدون هش): network-first + fallback کش
+  e.respondWith(
+    fetch(req)
+      .then((res) => putInCache(req, res))
+      .catch(() => caches.match(req).then((hit) => hit || Response.error()))
   );
 });
