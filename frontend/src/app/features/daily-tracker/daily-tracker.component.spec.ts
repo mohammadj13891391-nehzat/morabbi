@@ -96,7 +96,7 @@ describe('DailyTrackerComponent', () => {
     component.form.salat_fajr = true;
     component.save();
     expect(authSpy.upsertTracker).toHaveBeenCalled();
-    expect(component.info()).toBe('ثبت شد. امتیازهای جدید محاسبه شد.');
+    expect(component.info()).toBe('فعالیت‌های روزانه با موفقیت ثبت شد.');
     expect(component.busy()).toBe(false);
   });
 });
