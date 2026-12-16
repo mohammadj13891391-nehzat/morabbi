@@ -203,6 +203,8 @@ GET https://your-domain/             → صفحهٔ ورود Angular
 | `401` روی همهٔ API | `LocalAuth__Secret` تنظیم نشده یا Issuer/Audience با توکن نمی‌خواند |
 | حلقهٔ redirect / خطای پورت | binding https ندارید |
 | خطای استارت app | لاگ: Event Viewer → Application → منبع **ASP.NET Core Module** |
+| `550 … used by another process` هنگام آپلود dll | فایل در حافظۀ worker است؛ با FTP `RNFR/RNTO` تغییرنام دهید سپس آپلود کنید (بکاپ: `docs/PROD_DEPLOY_WINDOWS_FTP.md` §۳) |
+| `TypeLoadException: … does not have an implementation` | باینری مخلوط روی سرور (یک dll جا افتاده) — همهٔ `EducationalPlatform.Morabbi.*.dll` را هم‌نسخه کنید |
 
 ### چک‌لیست امنیتی production
 
@@ -228,4 +230,5 @@ GET https://your-domain/             → صفحهٔ ورود Angular
 |---|---|
 | [docs/INTEGRATION_ARCHITECTURE.md](docs/INTEGRATION_ARCHITECTURE.md) | یکپارچگی با nehzat-plus |
 | [docs/DEPLOYMENT_GUIDE.md](docs/DEPLOYMENT_GUIDE.md) | راهنمای استقرار |
+| [docs/PROD_DEPLOY_WINDOWS_FTP.md](docs/PROD_DEPLOY_WINDOWS_FTP.md) | دیپلوی واقعی روی هاست Plesk/Windows با FTP (ترفند قفل DLL، envهای SSO، چک‌لیست) |
 | [docs/DEVELOPMENT_LOG.md](docs/DEVELOPMENT_LOG.md) | ⚠️ نسل قدیمی — فقط تاریخچه |
