@@ -269,6 +269,68 @@ public class MorabbiUserService : IMorabbiUserService
         await _db.SaveChangesAsync();
     }
 
+    public async Task<LocalLoginResponse> OidcLoginAsync(OidcUserProfile profile)
+    {
+        var subject = profile.Subject?.Trim();
+        if (string.IsNullOrWhiteSpace(subject))
+            throw new InvalidOperationException("هیت بازگشتی از سرویس احراز هویت نامعتبر است.");
+
+        // طبق قرارداد otuh2 (D3): sub = کد ملی. فقط وقتی معتبر به نظر برسد به‌عنوان کد ملی استفاده می‌شود.
+        var nationalId = subject is { Length: >= 8 and <= 10 } && subject.All(char.IsDigit) ? subject : null;
+        var phone = string.IsNullOrWhiteSpace(profile.Phone) ? null : profile.Phone!.Trim();
+
+        var user = await _db.Users.FirstOrDefaultAsync(u => u.OidcSubject == subject);
+        if (user is null && nationalId is not null)
+            user = await _db.Users.FirstOrDefaultAsync(u => u.NationalId == nationalId);
+        if (user is null && phone is not null)
+            user = await _db.Users.FirstOrDefaultAsync(u => u.Phone == phone);
+
+        if (user is not null)
+        {
+            // پیوند یک‌بارهٔ هویت با حساب موجود؛ نقش محلی بازنویسی نمی‌شود
+            // (تأیید نقش/نقش دوم در مورابی توسط مدیر انجام می‌شود و منبع حقیقت دیتابیس است).
+            if (string.IsNullOrEmpty(user.OidcSubject)) user.OidcSubject = subject;
+            if (nationalId is not null && string.IsNullOrEmpty(user.NationalId) &&
+                !await _db.Users.AnyAsync(u => u.NationalId == nationalId && u.Id != user.Id))
+            {
+                user.NationalId = nationalId;
+            }
+        }
+        else
+        {
+            var knownRole = profile.Role is not null && RoleNames.All.Contains(profile.Role)
+                ? profile.Role : RoleNames.Coach;
+            // یکتایی Phone (ایندکس بدون filter): هرگز رشتهٔ خالی نوشته نمی‌شود؛
+            // در نبود claim تلفن، شناسهٔ پایدار «oidc-{sub}» جایگزین می‌شود.
+            var phoneForRow = phone ?? $"oidc-{subject}";
+            if (nationalId is not null && await _db.Users.AnyAsync(u => u.NationalId == nationalId))
+                nationalId = null; // کد ملی قبلاً با حساب دیگری پیوند خورده — رکورد جدید تکراری نسازد
+            user = new MorabbiUser
+            {
+                Name = string.IsNullOrWhiteSpace(profile.Name) ? phoneForRow : profile.Name!.Trim(),
+                Phone = phoneForRow,
+                NationalId = nationalId,
+                OidcSubject = subject,
+                Role = knownRole,
+                // کاربر در IdP متمرکز احراز هویت شده؛ تأیید محلی لازم نیست.
+                ApprovalStatus = RoleNames.Approved,
+                Active = true
+            };
+            _db.Users.Add(user);
+        }
+
+        if (!user.Active)
+            throw new InvalidOperationException("حساب شما غیرفعال شده است؛ با مدیر سامانه تماس بگیرید.");
+        if (user.ApprovalStatus == RoleNames.Rejected)
+            throw new InvalidOperationException("درخواست شما رد شده است؛ با مدیر شعبه تماس بگیرید.");
+        if (user.ApprovalStatus == RoleNames.Pending)
+            throw new InvalidOperationException("حساب شما هنوز در انتظار تأیید مدیر است.");
+
+        user.UpdatedAt = DateTime.UtcNow;
+        await _db.SaveChangesAsync();
+        return new LocalLoginResponse(_tokenService.CreateToken(user), ToDto(user));
+    }
+
     private static AuthUserDto ToDto(MorabbiUser u) => new(
         u.Id, u.Name, u.Phone, u.NationalId, u.Role,
         u.BranchId, u.MaktabId, u.ApprovalStatus, u.TotalPoints, u.RecognitionsCount,

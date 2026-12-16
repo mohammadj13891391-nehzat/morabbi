@@ -10,7 +10,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const router = inject(Router);
   const feedbackUi = inject(FeedbackUiService);
   const token = auth.token;
-  const isPublicPath = /\/api\/auth\/(local|register)|\/api\/health|\/api\/branches\/public/.test(req.url);
+  const isPublicPath = /\/api\/auth\/(local|register|sso-status)|\/api\/health|\/api\/branches\/public/.test(req.url);
 
   if (token && !isPublicPath) {
     req = req.clone({ setHeaders: { Authorization: `Bearer ${token}` } });
