@@ -32,6 +32,19 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\ftp-sync.ps1 -LocalD
 
 اعتبار نام‌ها روی سرور: `EducationalPlatform.Morabbi.API.dll` باید همان `arguments` در `web.config` باشد.
 
+### ۲-ب) پاک‌سازی باندل‌های کهنه (فقط فرانت)
+`ftp-sync` فقط آپلود می‌کند؛ chunkهای نسخه‌های قبلی روی سرور می‌مانند. برای حذف آن‌ها:
+
+```powershell
+# DryRun (پیش‌فرض): فهرست «ناموجود در بیلد فعلی» را نشان می‌دهد
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\ftp-prune.ps1 -LocalDir frontend\dist\morabbi-frontend\browser -RemoteDir httpdocs/app/morabi
+# حذف واقعی
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\ftp-prune.ps1 -LocalDir frontend\dist\morabbi-frontend\browser -RemoteDir httpdocs/app/morabi -Delete
+```
+- فقط فایل‌هایی حذف می‌شوند که ۱) در بیلد فعلی نیستند و ۲) نامشان الگوی بیلد است (`main-*.js`, `chunk-*.js`, `styles-*.css`, `polyfills-*.js`, `.map`, `ngsw*`, `index.html`, `sw.js`, …)؛ هر فایل دیگر (مثلاً `web.config`، `*.log`، هرچیزی که ما نساخته‌ایم) **دست نمی‌خورد** و در بخش «NOT build output» لیست می‌شود.
+- بهترین زمان: بعد از دیپلوی فرانت، وقتی SW نسخهٔ جدید فعال شده. کاربری که هنوز `index.html` قدیمی در کش دارد ممکن است `404` روی chunk قدیمی بگیرد → با یک ریلود درست می‌شود (shell در `morabbi-v3` network-first است).
+- (تجربۀ v3.1.0: ۱۷۸ فایل / ۳.۲۹MB کهنه حذف شد؛ سرور از ۲۲۵ فایل به ۴۷ = دقیقاً بیلد فعلی رسید.)
+
 ## ۳) ⚠️ landmine: قفل DLL روی IIS (`550 ... used by another process`)
 
 هنگام آپلود باینریِ جایگزین، ANCM/worker قدیمی فایل را در حافظه دارد:
