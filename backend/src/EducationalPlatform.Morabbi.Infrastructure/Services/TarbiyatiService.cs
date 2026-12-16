@@ -32,6 +32,21 @@ public class TarbiyatiService : ITarbiyatiService
             .Select(c => new { c.HadithId, c.ChunkIndex, c.TextAr, c.Reference })
             .ToListAsync();
         var list = rows.Select(r => (r.HadithId, r.ChunkIndex, r.TextAr, (string?)r.Reference)).ToList();
+
+        // Fallback: when the chunk table is empty (fresh dev DB), synthesize one chunk
+        // per hadith from the inline text so deep search still works. Production keeps
+        // its real 250MB chunk corpus, so this never triggers there.
+        if (list.Count == 0)
+        {
+            var hads = await _db.Hadiths.AsNoTracking()
+                .Select(h => new { h.Id, h.TextAr, h.TextFa, h.Source })
+                .ToListAsync();
+            list = hads
+                .Where(h => !string.IsNullOrWhiteSpace(h.TextAr) || !string.IsNullOrWhiteSpace(h.TextFa))
+                .Select(h => (h.Id, 0, (h.TextAr + " " + (h.TextFa ?? "")).Trim(), (string?)(h.Source ?? "")))
+                .ToList();
+        }
+
         lock (_cacheLock) { _chunkCache = list; }
         return list;
     }
