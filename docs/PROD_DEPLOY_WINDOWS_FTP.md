@@ -110,11 +110,15 @@ curl.exe -s -o NUL -w "%{http_code} %{redirect_url}\n" "$api/api/auth/otuh2/call
 ```
 
 - تست لاگین کامل SSO در پروداکشن **یک رکورد کاربر در DB تولیدی می‌سازد/لینک می‌کند** → فقط با تأیید انجام شود.
+  (تست v3.1.0: لاگین با `5843615693` → کاربر `id=36` با نقش admin از claim نقش otuh2؛ ورود مجدد همان رکورد را لینک کرد.)
 - اگر اپ بالا نیامد: تازه‌ترین `httpdocs/api/morabi/logs/stdout_*.log` را بخوانید.
-- لاگین مرورگری: فرانت cache-first است (`frontend/public/sw.js`، `CACHE = 'morabbi-v2'`)؛
-  پس از دیپلوی، کاربرهای قبلی **یک ریلود دیرتر** باندل جدید را می‌بینند (برای اطمینان Hard Reload).
-- خطای شناخته‌شدهٔ کنسول: `A bad HTTP response code (404) … fetching the script` — ناشی از
-  `navigator.serviceWorker.register('/sw.js')` در `app.component.ts` (ریشۀ دامنه). ثبت درست در `main.ts` است.
+- PWA: `frontend/public/sw.js` نسخهٔ `morabbi-v3` — shell **network-first** است، پس باندل جدید با همان اولین ریلود
+  سرو می‌شود؛ assetهای هش‌دار cache-first‌اند. برای هر دیپلوی فقط کافی است فایل‌ها را آپلود کنید؛
+  (نام `CACHE` را تنها وقتی بالا ببرید که منطق SW عوض شده باشد تا کش‌های قدیمی در `activate` پاک شوند.)
+  ⚠️ هرگز `sw.js` را با کش‌کردن در خود SW درگیر نکنید؛ مسیرهای `/sw.js` و `manifest.webmanifest` از interception خارج‌اند.
+- کش HTTP روی IIS: `index.html` و `sw.js` هدر `Cache-Control` ندارند (هیچ `web.config` در `httpdocs/app/morabi` نیست).
+  اگر خواستید قطعی‌تر شود، `web.config` با `httpProtocol/customHeaders` اضافه کنید — **اول در یک پوشهٔ آزمایشی
+  بسنجید**؛ اگر بخش `httpProtocol` روی هاست lock باشد `500.19` می‌گیرید و با حذف فایل برمی‌گردد.
 
 ## ۷) بازگشت (Rollback)
 
