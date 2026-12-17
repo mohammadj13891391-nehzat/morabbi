@@ -98,12 +98,16 @@ public class Otuh2AuthController : ControllerBase
         return Redirect(url);
     }
 
-    /// <summary>پاک‌سازی کوکی state (خروج سمت سرور). فرانت توکن محلی خودش را پاک می‌کند.</summary>
+    /// <summary>
+    /// خروج: کوکی state پاک می‌شود و اگر SSO فعال باشد به end-session otuh2 هدایت می‌شیم
+    /// تا نشست SSO هم بسته شود (دفعهٔ بعد دوباره رمز نهضت پرسیده می‌شود).
+    /// فرانت توکن محلی خودش را پاک می‌کند.
+    /// </summary>
     [HttpGet("otuh2/logout")]
     public IActionResult Logout()
     {
         _bff.ReadAndClearStateCookie(HttpContext);
-        return NoContent();
+        return _bff.IsEnabled ? Redirect(_bff.BuildEndSessionUrl()) : NoContent();
     }
 
     /// <summary>اطلاعات flow برای فرانت (نمایش/عدم نمایش دکمهٔ SSO).</summary>

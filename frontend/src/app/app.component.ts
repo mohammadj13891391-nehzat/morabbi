@@ -559,6 +559,9 @@ export class AppComponent {
 
   logout(): void {
     this.auth.logout();
+    // بستن نشست SSO نهضت (اگر فعال باشد) تا دفعهٔ بعد دوباره رمز پرسیده شود؛
+    // توکن محلی مورابی همین الان پاک شد، پس این خط خطری برای نشست فعلی ندارد.
+    this.auth.endSsoSession();
     this.router.navigate(['/login']);
   }
 }
