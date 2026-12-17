@@ -101,6 +101,8 @@ export class AuthService {
   readonly isAuthenticated = signal<boolean>(!!localStorage.getItem(TOKEN_KEY));
   /** فقط برای ادمین واقعی: نقشِ نمایشیِ فعال (مشاهدهٔ سامانه به‌عنوان آن نقش). */
   readonly viewAsRole = signal<string | null>(this.restoreViewAsRole());
+  /** آخرین پاسخ sso-status؛ برای بستن هم‌زمان نشست SSO هنگام خروج استفاده می‌شود. */
+  private ssoEnabledFlag = false;
 
   /** نقش واقعی کاربرِ لاگین‌شده (بدون توجه به حالت مشاهده). */
   realRole(): string | null {
@@ -171,8 +173,31 @@ export class AuthService {
   /** آیا SSO روی این سرور پیکربندی شده؟ (برای نمایش/عدم نمایش دکمه) */
   ssoStatus(): Observable<{ enabled: boolean }> {
     return this.http.get<{ enabled: boolean }>(`${this.base}/api/auth/sso-status`).pipe(
+      tap((s) => (this.ssoEnabledFlag = !!s.enabled)),
       catchError(() => of({ enabled: false }))
     );
+  }
+
+  /**
+   * بستن نشست SSO نهضت (end-session). فقط با ناوبری top-level ممکن است، نه fetch/iframe؛
+   * پس در یک پنجرهٔ کوچک باز می‌شود و بعد از اتمام، بسته می‌شود.
+   * اگر SSO فعال نباشد کاری نمی‌کند. توکن محلی جداگانه در logout() پاک می‌شود.
+   */
+  endSsoSession(): void {
+    if (!this.ssoEnabledFlag) return;
+    const w = window.open(
+      `${this.base}/api/auth/otuh2/logout`,
+      'morabbi-sso-logout',
+      'popup,width=64,height=64,left=0,top=0'
+    );
+    if (!w) return;
+    setTimeout(() => {
+      try {
+        w.close();
+      } catch {
+        /* پنجرهٔ cross-origin؛ close همیشه مجاز است ولی خطا را نادیده می‌گیریم */
+      }
+    }, 4000);
   }
 
   /** مسیر فعلی داخل hash (با hash-location، pathname همیشه پایه است). */

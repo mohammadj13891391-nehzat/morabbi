@@ -69,6 +69,13 @@ public sealed class Otuh2BffService
         $"&scope={Uri.EscapeDataString(Scope)}" +
         $"&state={Uri.EscapeDataString(state)}";
 
+    /// <summary>
+    /// آدرس end-session otuh2: نشست SSO نهضت را در مرورگر می‌بندد.
+    /// post_logout_redirect_uri برای این کلاینت ثبت نشده، پس فقط ناوبری top-level انجام می‌شود
+    /// (بدون پارامتر بازگشت؛ otuh2 خودش بعد از خروج به ریشهٔ سایت خودش می‌رود).
+    /// </summary>
+    public string BuildEndSessionUrl() => $"{Authority}/connect/logout";
+
     public static string CreateState() =>
         Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
 
