@@ -73,7 +73,7 @@
 | **طرح درس دوهفتگی** | فقط یک بار نام برده شده | `[کتاب ص ۳۱]`: «مربی باید در ابتدای هر سال تحصیلی بر اساس اصول معین، بین هدف‌های آموزشی و **برنامۀ دوهفتگی** ترتیبی اتخاذ کند… [تا] مجموعه فعالیت‌های تربیتی، آموزشی و مهارتی به موقع و بدون وقفه در طول یک بازۀ زمانی مشخص (تقویم آموزشی) اجرا شود.» · `[نقشه]` |
 | **طرح درس روزانه (جلسه‌ای)** | پوشش کامل کتاب | `[کتاب ص ۸، ۱۴–۳۰]` |
 | **جدول زمان‌بندی تدریس** | پوشش کامل (۴ گام) | `[کتاب ص ۳۲–۳۴]` — بخش ۷ همین سند |
-| **ارزش‌های `planType` در سامانه** | هیچ فهرست بسته‌ای ندارد؛ ورودی آزاد است | `[سامانه]` `frontend/src/app/features/lesson-plans/lesson-plan-form.component.ts:289` (input آزاد) · پیش‌فرض `biweekly` (`backend/.../LessonPlanService.cs:60`) · در فرم گزارش: `daily`، `session`، `biweekly` (`frontend/src/app/features/reports/report-form.component.ts:403,418,432`) و `weekly` (`:596,612`) |
+| **ارزش‌های `planType` در سامانه** | هیچ فهرست بسته‌ای ندارد؛ ورودی آزاد است | `[سامانه]` `frontend/src/app/features/lesson-plans/lesson-plan-form.component.ts:373` (input آزاد، بدون `select`) · پیش‌فرض `biweekly` در سه جا: فرم طرح درس `:156`، `backend/src/EducationalPlatform.Morabbi.Infrastructure/Services/LessonPlanService.cs:60`، `LessonPlan.cs:95` · در فرم گزارش فقط سه قالب `daily` / `session` / `weekly` وجود دارد (`frontend/src/app/features/reports/report-form.component.ts:149-151` دکمه‌ها، `:749` کلید `applyTemplate`، مقدار در `:764,779,793`)؛ `biweekly` در فرم گزارش **نیست** (پیش‌فرض `DailyReport.cs:72` = `daily`) |
 
 **رابطۀ منطقی سطوح (بر پایهٔ `[کتاب ص ۱۵]`):** اهداف کلی دورۀ آموزشی ← اهداف کلی هر جلسه (عناصر/مراحل رسیدن به اهداف دوره) ← اهداف جزئی (بر اساس عناوین فرعی) ← اهداف رفتاری (قابل مشاهده و اندازه‌گیری).
 
@@ -248,7 +248,7 @@
 ## ۱۱) نگاشت به سامانۀ مورابی (از کد، بدون ابداع)
 
 ### ۱۱-الف) پنج بلوک فرم ثبت طرح درس `[سامانه]`
-rontend/src/app/features/lesson-plans/lesson-plan-form.component.ts:70-124 (آرایۀ SECTIONS؛ عنوان پنج بلوک در سطرها ۷۲، ۸۳، ۹۴، ۱۰۴، ۱۱۲)
+frontend/src/app/features/lesson-plans/lesson-plan-form.component.ts:74-128 (آرایۀ SECTIONS؛ عنوان پنج بلوک در سطرها ۷۶، ۸۷، ۹۸، ۱۰۸، ۱۱۶)
 
 | بلوک (عنوان tab) | فیلدها (برچسب فارسی = فیلد) |
 |---|---|
@@ -276,7 +276,7 @@
 | شخصی‌سازی سه‌گروهی (در کتاب نیست) | `GroupEndurance` · `GroupSemiSpeed` · `GroupSpeed` (`LessonPlan.cs:115-121`) — برچسب‌های گروه در `labels.ts:120-125` = **استقامتی / نیمه‌سرعتی / سرعتی** و روی هر متربی در `Person.cs:28` (`Group`)؛ همان سه فیلد در `DailyReport.cs:92-98` نیز هست |
 
 ### ۱۱-ج) ۱۷ معیار ارزیابی طرح درس در سامانه `[سامانه]`
-`backend/.../Seeders/SampleDataSeeder.cs:66-85` · ربریک هر معیار: «عالی / متوسط / ضعیف» (`:48`) · جمع وزن‌ها: **۳۲**
+`backend/src/EducationalPlatform.Morabbi.Infrastructure/Seeders/SampleDataSeeder.cs:66-85` · ربریک هر معیار: «عالی / متوسط / ضعیف» (`:48`) · جمع وزن‌ها: **۳۲**
 
 | # | عنوان معیار | توضیح seed | وزن | رکن کتاب (ص) |
 |---|---|---|---|---|
@@ -306,7 +306,7 @@
 
 کتاب وعده می‌دهد که گزارش‌نویسی را هم پوشش دهد `[کتاب ص ۶]`، اما در ۵۲ صفحۀ موجود نیامده است. ساختار گزارش فقط در سامانه مستند شده:
 
-| سازه | مقدار `[سامانه: AiService.cs:64-75]` |
+| سازه | مقدار `[سامانه: backend/src/EducationalPlatform.Morabbi.Infrastructure/Services/AiService.cs:64-68]` |
 |---|---|
 | ساختار گزارش | عنوان، چکیده، بدنه (تقسیم‌بندی موضوعات)، توصیه‌ها |
 | الگو | تقدّم زمانی، قیاسی، استقرایی |
@@ -361,9 +361,9 @@
 
 | برچسب | منبع |
 |---|---|
-| `[کتاب]` | `اصول و روش طرح درس نویسی.pdf` — ۵۲ ص، ~۳۶٬۰۰۰ نویسه، چاپ اول زمستان ۱۴۰۳، آماده‌سازی و ویراستاری: مکتب جناب جون (سلام‌الله‌علیه) — نهضت تربیتی حضرت سیدالشهدا ® · منبع در شناسنامه: «سایت‌های متعدد». متن با `pypdf` استخراج و نرمال‌سازی شد: `…\Temp\opencode\tarh_dars_pdf.txt` |
+| `[کتاب]` | `اصول و روش طرح درس نویسی.pdf` — ۵۲ ص، ~۳۶٬۰۰۰ نویسه، چاپ اول زمستان ۱۴۰۳، آماده‌سازی و ویراستاری: مکتب جناب جون (سلام‌الله‌علیه) — نهضت تربیتی حضرت سیدالشهدا ® · منبع در شناسنامه: «سایت‌های متعدد». متن با `pypdf` استخراج شد: `python docs/lesson-plan/tools/extract-pdf.py "<PDF>"` → `docs/lesson-plan/tools/_build/tarh-dars-pdf.txt` |
 | `[نقشه]` | ساختار درختی ارسالی شما در همین گفت‌وگو |
-| `[سامانه]` | `D:\morabbi` — فقط **خوانده** شد: `frontend/src/app/features/lesson-plans/lesson-plan-form.component.ts` · `frontend/src/app/core/utils/labels.ts` · `frontend/src/app/features/reports/report-form.component.ts` · `backend/src/EducationalPlatform.Morabbi.Domain/Entities/LessonPlan.cs` · `…/DailyReport.cs` · `…/Person.cs` · `backend/…/Services/AiService.cs` · `backend/…/Services/LessonPlanService.cs` · `backend/…/Seeders/SampleDataSeeder.cs` |
+| `[سامانه]` | `D:\morabbi` — فقط **خوانده** شد: `frontend/src/app/features/lesson-plans/lesson-plan-form.component.ts` · `frontend/src/app/core/utils/labels.ts` · `frontend/src/app/features/reports/report-form.component.ts` · `backend/src/EducationalPlatform.Morabbi.Domain/Entities/LessonPlan.cs` · `backend/src/EducationalPlatform.Morabbi.Domain/Entities/DailyReport.cs` · `backend/src/EducationalPlatform.Morabbi.Domain/Entities/Person.cs` · `backend/src/EducationalPlatform.Morabbi.Infrastructure/Services/AiService.cs` · `backend/src/EducationalPlatform.Morabbi.Infrastructure/Services/LessonPlanService.cs` · `backend/src/EducationalPlatform.Morabbi.Infrastructure/Seeders/SampleDataSeeder.cs` |
 | اسناد جانبی | `docs/lesson-plan/LESSON_PLAN_BOOK_AUDIT.md` (ارزیابی و آسیب‌شناسی) · `docs/lesson-plan/LESSON_PLAN_GUIDE.md` (پیش‌نویس نامعتبر؛ بخش‌های تالیفی دارد و باید بازنویسی/حذف شود) · سند حاضر: `docs/lesson-plan/LESSON_PLAN_REFERENCE.md` |
 
 **محدودیت:** تا روشن نشدن مجوز (بخش ۱۳)، این سند فقط «مرجع داخلی» است و نباید به‌عنوان متن آموزشی در سامانه بازنشر شود.

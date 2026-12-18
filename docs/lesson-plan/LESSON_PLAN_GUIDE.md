@@ -95,9 +95,11 @@
 
 | سطح | افق زمانی | پرسش محوری | خروجی | فیلد `PlanType` |
 |---|---|---|---|---|
-| **کلی (دوره‌ای)** | سال/ترم | «در پایان دوره متربی چه کسی می‌شود و چه می‌داند؟» | نقشۀ موضوعی + اهداف کل + سنجه‌های پایانی | `annual` |
-| **دوهفتگی** | ۲ هفته | «در این دو هفته چه می‌گذرد و کجا باید باشیم؟» | تقسیم محتوا + تکالیف + زمان ارزشیابی‌ها | `biweekly` (پیش‌فرض سامانه) |
-| **روزانه (حلقه‌ای)** | یک جلسه | «در این حلقه دقیقاً چه می‌کنم؟» | ۸ مرحلۀ نگارش + ۶ مرحلۀ اجرا | `daily` |
+| **کلی (دوره‌ای)** | سال/ترم | «در پایان دوره متربی چه کسی می‌شود و چه می‌داند؟» | نقشۀ موضوعی + اهداف کل + سنجه‌های پایانی | `annual` ⛔ در کد نیست — پیشنهاد این سند |
+| **دوهفتگی** | ۲ هفته | «در این دو هفته چه می‌گذرد و کجا باید باشیم؟» | تقسیم محتوا + تکالیف + زمان ارزشیابی‌ها | `biweekly` (پیش‌فرض سامانه: `LessonPlan.cs:95`) |
+| **روزانه (حلقه‌ای)** | یک جلسه | «در این حلقه دقیقاً چه می‌کنم؟» | ۸ مرحلۀ نگارش + ۶ مرحلۀ اجرا | `daily` (پیش‌فرض فرم گزارش: `DailyReport.cs:72`) |
+
+> ⚠️ **راستی‌آزمایی کد (۱٫۰٫۱):** `PlanType` در سامانه فهرست بسته ندارد — در هر دو فرم یک `input` آزاد است (`frontend/src/app/features/lesson-plans/lesson-plan-form.component.ts:373` و `frontend/src/app/features/reports/report-form.component.ts:350`)، در مدل فرانت `planType: string` است (`frontend/src/app/core/models/morabbi.models.ts:338`) و بکند هر رشته‌ای را می‌پذیرد (`backend/src/EducationalPlatform.Morabbi.Infrastructure/Services/LessonPlanService.cs:60`). مقادیر واقعیِ درون کد: `biweekly` (پیش‌فرض طرح درس، `LessonPlan.cs:95`) و `daily`/`session`/`weekly` (کلید سه قالب فرم گزارش، `frontend/src/app/features/reports/report-form.component.ts:764,779,793`). **`annual` و `monthly` و `final` به‌عنوان نوع طرح یا قالب گزارش در کد وجود ندارند** — `monthly` تنها در `backend/src/EducationalPlatform.Morabbi.Infrastructure/Services/ExportService.cs:308` (خروجی PDF ماهانۀ گزارش‌ها) و `FINAL` تنها وضعیت ارزیابی است (`frontend/src/app/features/reports/report-detail.component.ts:145`). پس `annual` در جدول بالا پیشنهاد این سند است، نه واقعیت سامانه.
 
 > قاعدۀ سرازیری: هر سطح فقط به سطح پایین‌تر «هدف و زمان» می‌دهد؛ جزئیات رفتار در سطح پایین نوشته می‌شود. بازگشت هم ممکن است: اگر در طرح روزانه ببینیم هدف محقق نمی‌شود، دوهفتگی اصلاح می‌شود.
 
