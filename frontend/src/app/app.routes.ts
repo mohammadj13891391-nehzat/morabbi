@@ -84,6 +84,10 @@ export const appRoutes: Routes = [
         loadComponent: () => import('./features/feedback/feedback.component').then((m) => m.FeedbackComponent)
       },
       {
+        path: 'guide',
+        loadComponent: () => import('./features/guide/guide.component').then((m) => m.GuideComponent)
+      },
+      {
         path: 'people',
         loadComponent: () => import('./features/people/people.component').then((m) => m.PeopleComponent)
       },

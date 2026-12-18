@@ -20,7 +20,7 @@ import { FEEDBACK_CATEGORY_LABELS } from '../../core/utils/labels';
     </div>
 
     <button class="fb-fab" type="button" (click)="toggle()" [class.open]="open()" title="ارسال بازخورد">
-      <span>{{ open() ? '✕' : '✉' }}</span>
+      <span>{{ open() ? '❌' : '📮' }}</span>
       <span class="fb-fab-label">{{ open() ? 'بستن' : 'بازخورد' }}</span>
       <span class="fb-badge" *ngIf="unread() > 0 && !open()">{{ unread() }}</span>
     </button>

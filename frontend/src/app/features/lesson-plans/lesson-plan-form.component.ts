@@ -4,6 +4,8 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AuthService } from '../../core/services/api.service';
 import { FeedbackUiService } from '../../core/services/feedback-ui.service';
+import { extractDocText } from '../../core/utils/docx';
+import { LESSON_PLAN_RULES, prefillFromText } from '../../core/utils/text-prefill';
 import {
   BookSummary,
   Branch,
@@ -56,6 +58,8 @@ interface FieldDef {
   key: keyof PlanForm;
   label: string;
   ta?: boolean;
+  /** در حالت ساده (بازخورد #۷) فقط فیلدهای core نمایش داده می‌شوند */
+  core?: boolean;
 }
 
 interface SectionDef {
@@ -67,8 +71,8 @@ const SECTIONS: SectionDef[] = [
   {
     title: 'حوزه‌های عمومی',
     fields: [
-      { key: 'generalObjective', label: 'هدف کلی', ta: true },
-      { key: 'objectives', label: 'اهداف (با ویرگول جدا کنید)' },
+      { key: 'generalObjective', label: 'هدف کلی', ta: true, core: true },
+      { key: 'objectives', label: 'اهداف (با ویرگول جدا کنید)', core: true },
       { key: 'behavioralObjectives', label: 'اهداف رفتاری', ta: true },
       { key: 'subHeadings', label: 'زیرمباحث', ta: true },
       { key: 'prerequisites', label: 'پیش‌نیازها', ta: true },
@@ -80,8 +84,8 @@ const SECTIONS: SectionDef[] = [
     fields: [
       { key: 'preparationPhase', label: 'مرحله آمادگی', ta: true },
       { key: 'introductionPhase', label: 'مرحله مقدمه‌سازی', ta: true },
-      { key: 'presentationPhase', label: 'مرحله ارائه', ta: true },
-      { key: 'summaryPhase', label: 'مرحله جمع‌بندی', ta: true },
+      { key: 'presentationPhase', label: 'مرحله ارائه', ta: true, core: true },
+      { key: 'summaryPhase', label: 'مرحله جمع‌بندی', ta: true, core: true },
       { key: 'evaluationPhase', label: 'مرحله ارزشیابی', ta: true },
       { key: 'supplementaryActivities', label: 'فعالیت‌های تکمیلی', ta: true }
     ]
@@ -89,7 +93,7 @@ const SECTIONS: SectionDef[] = [
   {
     title: 'روش تدریس',
     fields: [
-      { key: 'teachingMethod', label: 'روش تدریس' },
+      { key: 'teachingMethod', label: 'روش تدریس', core: true },
       { key: 'teachingAids', label: 'وسایل کمک‌آموزشی' },
       { key: 'evaluationQuestions', label: 'سؤالات ارزشیابی', ta: true },
       { key: 'contentOutline', label: 'طرح محتوا', ta: true },
@@ -101,7 +105,7 @@ const SECTIONS: SectionDef[] = [
     fields: [
       { key: 'quranRefs', label: 'ارجاعات قرآنی (با ویرگول جدا کنید)' },
       { key: 'hadithRefs', label: 'ارجاعات حدیثی (با ویرگول جدا کنید)' },
-      { key: 'sources', label: 'منابع (با ویرگول جدا کنید)' }
+      { key: 'sources', label: 'منابع (با ویرگول جدا کنید)', core: true }
     ]
   },
   {
@@ -165,6 +169,11 @@ const emptyForm = (): PlanForm => ({
   template: `
     <div class="page-header">
       <h1 class="page-title">{{ editId() ? 'ویرایش طرح درس' : 'طرح درس جدید' }}</h1>
+      <div style="display:flex;gap:8px;margin-top:6px">
+        <button type="button" class="btn btn-secondary btn-sm" (click)="toggleSimple()">
+          {{ simple() ? 'نمایش همهٔ بخش‌ها' : 'حالت ساده (فقط کادرهای اصلی)' }}
+        </button>
+      </div>
     </div>
 
     <div class="alert alert-error" *ngIf="error()">{{ error() }}</div>
@@ -213,7 +222,29 @@ const emptyForm = (): PlanForm => ({
         </div>
       </div>
 
+      <!-- بازخورد #۷: واردکردن متن طرح درس از فایل ورد/متن و پیش‌پرکردن کادرها -->
       <div class="card" style="margin-top: 16px">
+        <h3 class="card-title">واردکردن متن (فایل ورد یا متن آماده)</h3>
+        <p class="import-hint">
+          فایل <strong>.docx</strong> یا متن طرح درس را بدهید تا کادرهای خالی از روی تیترها
+          (هدف کلی، ارائه، جمع‌بندی، منابع و…) پیش‌پر شود. کادرهای پرشده تغییر نمی‌کنند.
+        </p>
+        <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center">
+          <button type="button" class="btn btn-secondary btn-sm" [disabled]="importBusy()" (click)="fileInput.click()">
+            {{ importBusy() ? 'در حال خواندن…' : '📂 انتخاب فایل ورد/متن' }}
+          </button>
+          <input #fileInput type="file" accept=".docx,.txt,.md" style="display:none" (change)="onDocxFile($event)" />
+        </div>
+        <div class="field" style="margin-top: 10px">
+          <label>یا متن را همین‌جا بچسبانید</label>
+          <textarea name="importText" rows="5" [(ngModel)]="importText" placeholder="مثلاً کل متن طرح درس را از فایل ورد کپی کنید…"></textarea>
+          <button type="button" class="btn btn-sm" style="margin-top:6px" [disabled]="!importText.trim()" (click)="applyImportText()">
+            پیش‌پرکردن از متن بالا
+          </button>
+        </div>
+      </div>
+
+      <div class="card" *ngIf="!simple()" style="margin-top: 16px">
         <h3 class="card-title">کتابخانهٔ آموزشی (مطابق حلقهٔ تربیتی شما)</h3>
         <p class="book-hint" *ngIf="userLoop()">
           حلقهٔ شما: <strong>{{ userLoop() }}</strong>
@@ -239,10 +270,10 @@ const emptyForm = (): PlanForm => ({
         </div>
       </div>
 
-      <div class="card" *ngFor="let s of sections" style="margin-top: 16px">
+      <div class="card" *ngFor="let s of visibleSections()" style="margin-top: 16px">
         <h3 class="card-title">{{ s.title }}</h3>
         <div class="grid-2">
-          <div class="field" *ngFor="let f of s.fields">
+          <div class="field" *ngFor="let f of visibleFields(s)">
             <label>{{ f.label }}</label>
             <textarea *ngIf="f.ta" [name]="f.key" [(ngModel)]="form[f.key]"></textarea>
             <input *ngIf="!f.ta" [name]="f.key" [(ngModel)]="form[f.key]" />
@@ -250,7 +281,7 @@ const emptyForm = (): PlanForm => ({
         </div>
       </div>
 
-      <div class="card" style="margin-top: 16px">
+      <div class="card" *ngIf="!simple()" style="margin-top: 16px">
         <h3 class="card-title">سایر</h3>
         <div class="grid-2">
           <div class="field">
@@ -307,7 +338,69 @@ export class LessonPlanFormComponent implements OnInit {
   readonly bookContents = signal<Record<number, string>>({});
   readonly aiBusy = signal(false);
   readonly info = signal<string | null>(null);
+  // بازخورد #۷: حالت ساده + واردکردن ورد/متن
+  readonly simple = signal(localStorage.getItem('morabbi.plan.simple') === '1');
+  readonly importBusy = signal(false);
+  importText = '';
   form: PlanForm = emptyForm();
+
+  toggleSimple(): void {
+    const v = !this.simple();
+    this.simple.set(v);
+    localStorage.setItem('morabbi.plan.simple', v ? '1' : '0');
+  }
+
+  visibleSections(): SectionDef[] {
+    if (!this.simple()) return this.sections;
+    return this.sections.filter((s) => s.fields.some((f) => f.core));
+  }
+
+  visibleFields(s: SectionDef): FieldDef[] {
+    return this.simple() ? s.fields.filter((f) => f.core) : s.fields;
+  }
+
+  /** فایل ورد/متن → متن → پیش‌پرکردن. */
+  async onDocxFile(ev: Event): Promise<void> {
+    const input = ev.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    this.importBusy.set(true);
+    this.error.set(null);
+    this.info.set(null);
+    try {
+      const text = await extractDocText(file);
+      this.importText = text;
+      this.applyImportText(`فایل «${file.name}»`);
+    } catch (err) {
+      this.error.set(err instanceof Error ? err.message : 'خواندن فایل ممکن نشد.');
+    } finally {
+      this.importBusy.set(false);
+    }
+  }
+
+  applyImportText(source = 'متن واردشده'): void {
+    const fields = this.form as unknown as Record<string, string>;
+    const res = prefillFromText(
+      this.importText,
+      LESSON_PLAN_RULES,
+      (k) => fields[k] ?? '',
+      (k, v) => {
+        fields[k] = v;
+      }
+    );
+    if (res.leftover && !fields.contentOutline.trim()) {
+      fields.contentOutline = res.leftover;
+      res.filled.push('طرح محتوا (متن بدون تیتر)');
+    }
+    if (res.filled.length === 0) {
+      this.info.set(`${source}: فیلد خالیِ قابل‌پرکردنی یافت نشد (تیترهای آشنا در متن نبود).`);
+      return;
+    }
+    const extra = res.skipped.length ? ` — ${res.skipped.length} کادر پر بود و دست‌نخورده ماند.` : '';
+    this.info.set(`${source}: ${res.filled.length} کادر پر شد (${res.filled.join('، ')})${extra} پیش از ذخیره بررسی کنید.`);
+    this.importText = '';
+  }
 
   userLoop(): string | null {
     return this.auth.user()?.trainingLoop ?? null;

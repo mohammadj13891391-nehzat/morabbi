@@ -112,7 +112,7 @@ interface EditForm {
           </tr>
         </thead>
         <tbody>
-          <tr *ngFor="let u of rows()">
+          <tr *ngFor="let u of rows(); trackBy: trackUser">
             <td>
               <strong>{{ u.name }}</strong>
               <div class="note" *ngIf="u.nationalId">کد ملی {{ u.nationalId }}</div>
@@ -462,6 +462,10 @@ export class UsersAdminComponent implements OnInit {
 
   secondOf(user: UserListItem): string {
     return userSecondRole(user) ?? '';
+  }
+
+  trackUser(_: number, u: UserListItem): number {
+    return u.id;
   }
 
   approvalLabel(status: string): string {
