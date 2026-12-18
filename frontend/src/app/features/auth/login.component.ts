@@ -5,6 +5,7 @@ import { Router } from '@angular/router';
 import { AuthService } from '../../core/services/api.service';
 import { RegisterPayload } from '../../core/models/morabbi.models';
 import { roleLabel, REQUESTABLE_ROLES, BRANCH_REQUIRED_ROLES } from '../../core/utils/labels';
+import { isValidMobile, normalizePhone } from '../../core/utils/phone';
 
 @Component({
   selector: 'app-login',
@@ -192,8 +193,15 @@ export class LoginComponent implements OnInit {
     this.error.set(null);
     this.info.set(null);
     if (this.mode() === 'login') {
+      // نرمال‌سازی: ارقام فارسی/عربی، جداکننده‌ها، «912...» و «+98...» → «0912...»
+      const phone = normalizePhone(this.phone);
+      if (!phone) {
+        this.error.set('شماره تلفن را وارد کنید.');
+        return;
+      }
+      this.phone = phone;
       this.busy.set(true);
-      this.auth.login(this.phone.trim(), this.password).subscribe({
+      this.auth.login(phone, this.password.trim()).subscribe({
         next: () => this.router.navigate(['/dashboard']),
         error: (err) => {
           this.busy.set(false);
@@ -201,6 +209,12 @@ export class LoginComponent implements OnInit {
         }
       });
     } else {
+      if (!isValidMobile(this.reg.phone)) {
+        this.error.set('شماره تلفن معتبر نیست؛ شمارهٔ همراه ۱۱ رقمی (مثل 09121110001) وارد کنید.');
+        return;
+      }
+      this.reg.phone = normalizePhone(this.reg.phone);
+      if (this.reg.nationalId) this.reg.nationalId = normalizePhone(this.reg.nationalId) || this.reg.nationalId.trim();
       this.busy.set(true);
       this.auth.register(this.reg).subscribe({
         next: () => {
@@ -219,8 +233,12 @@ export class LoginComponent implements OnInit {
   }
 
   private message(err: unknown): string | null {
-    const body = (err as { error?: { message?: string } })?.error;
-    return body?.message ?? null;
+    const e = err as { status?: number; error?: { message?: string } };
+    // خطای شبکه/سرور (بدون پاسخ HTTP) نباید «رمز اشتباه» به نظر برسد
+    if (!e?.status || e.status === 0) {
+      return 'ارتباط با سرور برقرار نشد. اتصال اینترنت یا در دسترس بودن سرور را بررسی کنید و دوباره تلاش کنید.';
+    }
+    return e.error?.message ?? null;
   }
 
   protected readonly roleLabel = roleLabel;

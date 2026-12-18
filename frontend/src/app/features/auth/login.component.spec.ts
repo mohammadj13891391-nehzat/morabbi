@@ -46,12 +46,38 @@ describe('LoginComponent', () => {
   });
 
   it('should set error on failed login', () => {
-    authSpy.login.mockReturnValue(throwError(() => ({ error: { message: 'ورود ناموفق بود.' } })));
+    authSpy.login.mockReturnValue(throwError(() => ({ status: 401, error: { message: 'ورود ناموفق بود.' } })));
     component.phone = '09120000001';
     component.password = 'wrong';
     component.submit();
     expect(component.error()).toBe('ورود ناموفق بود.');
     expect(component.busy()).toBe(false);
+  });
+
+  it('should normalize Persian digits before login', () => {
+    authSpy.login.mockReturnValue(of({ token: 't', user: {} as never }));
+    component.phone = '۰۹۱۲۰۰۰۰۰۰۱';
+    component.password = ' password123 ';
+    component.submit();
+    expect(authSpy.login).toHaveBeenCalledWith('09120000001', 'password123');
+  });
+
+  it('should show distinct message when server is unreachable', () => {
+    authSpy.login.mockReturnValue(throwError(() => ({ status: 0, statusText: 'Unknown Error' })));
+    component.phone = '09120000001';
+    component.password = 'x';
+    component.submit();
+    expect(component.error()).toContain('ارتباط با سرور برقرار نشد');
+  });
+
+  it('should show backend message for pending account (403)', () => {
+    authSpy.login.mockReturnValue(
+      throwError(() => ({ status: 403, error: { message: 'حساب شما هنوز در انتظار تأیید مدیر است' } }))
+    );
+    component.phone = '09120000001';
+    component.password = 'x';
+    component.submit();
+    expect(component.error()).toContain('در انتظار تأیید');
   });
 
   it('should switch to register mode on link click', () => {

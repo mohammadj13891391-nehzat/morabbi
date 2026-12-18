@@ -280,7 +280,9 @@ public class UserRolesAdminTests : IDisposable
     public async Task LocalLoginAsync_RejectsInactiveUser()
     {
         var user = await SeedUserAsync(active: false);
-        Assert.Null(await _users.LocalLoginAsync(user.Phone, "password123"));
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            _users.LocalLoginAsync(user.Phone, "password123"));
+        Assert.Contains("غیرفعال", ex.Message);
     }
 
     // ===== نقش دوم =====
@@ -479,6 +481,7 @@ public class UserRolesAdminTests : IDisposable
         var dto = await _admin.SetActiveAsync(user.Id, false, "مدیر");
         Assert.False(dto.Active);
         Assert.Equal(1, await _db.DailyReports.CountAsync(r => r.InstructorId == user.Id));
-        Assert.Null(await _users.LocalLoginAsync(user.Phone, "password123"));
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            _users.LocalLoginAsync(user.Phone, "password123"));
     }
 }
