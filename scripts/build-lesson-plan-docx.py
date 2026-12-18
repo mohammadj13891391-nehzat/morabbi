@@ -3,7 +3,11 @@
 
    ورودی  : docs/lesson-plan/LESSON_PLAN_MASTER.md  (تولیدشدۀ build-lesson-plan-master.py)
    خروجی  : docs/lesson-plan/LESSON_PLAN_MASTER-v<version>.docx
-   اجرا   : python scripts/build-lesson-plan-docx.py
+   اجرا   : python scripts/build-lesson-plan-docx.py            (با شمارۀ ذخاره‌شدۀ pagemap.json)
+            python scripts/build-lesson-plan-docx.py --pagemap  (دو-گذره: گذر ۱ با Word به PDF رندر
+            می‌شود تا صفحۀ هر عنوان دست بیاید؛ گذر ۲ همان شماره‌ها را در قلم‌های فیلد TOC می‌نشاند.
+            پیش‌نیاز: Microsoft Word + pymupdf؛ اگر نباشند فهرست بی‌شماره («…») می‌ماند
+            و verify-docx.py همان را می‌گیرد.)
    لازم   : python-docx  (pip install python-docx)
 
    اصل کاری: هیچ متنی در این اسکریپت نوشته نمی‌شود؛ سند Markdown بلوک‌به‌بلوک
@@ -12,6 +16,7 @@
 from __future__ import annotations
 
 import datetime
+import json
 import pathlib
 import re
 import sys
@@ -26,6 +31,7 @@ from docx.shared import Cm, Pt, RGBColor
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 DOCS = ROOT / "docs" / "lesson-plan"
 SRC = DOCS / "LESSON_PLAN_MASTER.md"
+TMP = DOCS / "tools" / "_build"          # خروجی‌های موقت (gitignore شده)
 
 FA = "۰۱۲۳۴۵۶۷۸۹"
 BODY_FONT = "Tahoma"
@@ -71,9 +77,13 @@ def put(parent, order, name, **attrs):
     return el
 
 
-def rtl_paragraph(par, indent_cm=None, hanging=False):
-    """جهت راست‌به‌چپ برای پاراگراف (w:bidi) + تورفتگی فیزیکی راست."""
-    put(par._p.get_or_add_pPr(), PPR, "bidi", val="1")
+def rtl_paragraph(par, indent_cm=None, hanging=False, on=True):
+    """جهت پاراگراف: راست‌به‌چپ (w:bidi=1) یا چپ‌به‌راست (w:bidi=0).
+
+    ⚠️ مقدار صریح لازم است: استایل Normal در این سند bidi=1 دارد، پس اگر اینجا
+    چیزی نگذاریم، پاراگراف از استایل ارث می‌برد و «چپ‌به‌راست» نمی‌شود.
+    """
+    put(par._p.get_or_add_pPr(), PPR, "bidi", val="1" if on else "0")
     if indent_cm:
         ind = par._p.get_or_add_pPr().find(qn("w:ind"))
         if ind is None:
@@ -123,8 +133,9 @@ def run_rtl(run, name=None, size=None, mono=False, color=None, bold=None, italic
     # cs = قلم نوشتار پیچیده؛ برای ران مونواسپیس باید فارسی‌پسند بماند
     # (وگرنه واژۀ داخل `کد` در Consolas چاپ نمی‌شود و Word به Times New Roman می‌افتد)
     rf.set(qn("w:cs"), BODY_FONT)
-    if not ltr:
-        put(rpr, RPR, "rtl")
+    # جهت صریح روی هر ران: Normal دارای w:rtl است، پس ران لاتین/مونواسپیس هم
+    # باید rtl=0 بگیرد؛ وگرنه مسیرها و دستورهای لاتین وارونه/به‌هم‌ریخته چاپ می‌شوند.
+    put(rpr, RPR, "rtl", val="0" if ltr else "1")
     if size:
         put(rpr, RPR, "sz", val=str(int(size * 2)))
         put(rpr, RPR, "szCs", val=str(int(size * 2)))
@@ -308,9 +319,12 @@ def para(doc, style=None, indent=None, hanging=False, rtl=True):
     p = doc.add_paragraph(style=style)
     if rtl:
         rtl_paragraph(p, indent_cm=indent, hanging=hanging)
-    elif indent:
-        p.paragraph_format.left_indent = Cm(indent)
+    else:
+        rtl_paragraph(p, on=False)                      # صریح: چپ‌به‌راست
         p.alignment = WD_ALIGN_PARAGRAPH.LEFT
+        if indent:
+            p.paragraph_format.left_indent = Cm(indent)
+            p.paragraph_format.first_line_indent = Cm(-indent) if hanging else None
     return p
 
 
@@ -339,12 +353,19 @@ def quote(doc, lines):
 
 
 def code_block(doc, lines):
-    for ln in lines:
+    """بلوک کد: پاراگراف چپ‌به‌راست، مونواسپیس، پس‌زمینهٔ روشن (بدون w:rtl)."""
+    for n, ln in enumerate(lines):
         p = para(doc, indent=0.4, rtl=False)
         shade(p._p.get_or_add_pPr(), PPR, "F5F5F5")
-        r = p.add_run((ln or " ").strip())
+        put(p._p.get_or_add_pPr(), PPR, "keepLines")
+        if n < len(lines) - 1:
+            put(p._p.get_or_add_pPr(), PPR, "keepNext")
+        r = p.add_run((ln or " ").rstrip() or " ")
         run_rtl(r, size=9, mono=True, ltr=True, color="333333")
         p.paragraph_format.space_after = Pt(0)
+        p.paragraph_format.space_before = Pt(0)
+        p.paragraph_format.line_spacing = 1.0
+        p.paragraph_format.left_indent = Cm(0.35)
 
 
 def table(doc, rows):
@@ -415,9 +436,229 @@ def page_break(doc):
     return p
 
 
-def render(doc, blocks, ver):
-    n_h = n_t = n_p = 0
+# ---------------- فهرست مطالب: TOC فیلدِ واقعی Word ----------------
+# فهرست md یک لیست ۶۸ خطی از عنوان‌هاست؛ در Word همان اطلاعات به شکل «فیلد فهرست
+# مطالب» (\o "1-4" + hyperlink) درمی‌آید: سطح‌بندی، نقطه‌چین و شمارۀ صفحۀ واقعی.
+# شمارۀ صفحه‌ها از رندر خودِ Word گرفته می‌شود (دو-گذره)، و dirty=1 است تا با F9
+# دوباره حساب شود.
+CONTENT_TW = 9638
+TOC_SIZES = {1: 11.0, 2: 10.5, 3: 10.0, 4: 9.5}
+PAGEMAP = DOCS / "tools" / "_build" / "pagemap.json"
+
+
+def plain(txt: str) -> str:
+    """حذف نشانه‌های inline برای مقایسهٔ متن عنوان‌ها."""
+    t = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", txt)
+    t = t.replace("**", "").replace("`", "")
+    t = re.sub(r"\s+", " ", t.replace(LRM, "")).strip()
+    return t.split(" ← ")[0].strip()
+
+
+def heading_levels(blocks):
+    """نگاشت «متن سادهٔ عنوان» → سطح (۱..۴) برای تشخیص تورفتگی قلم‌های فهرست."""
+    out = {}
     for kind, payload in blocks:
+        if kind == "h":
+            lvl, text = payload
+            out.setdefault(plain(clean(text)), min(lvl, 4))
+    return out
+
+
+def _fld(par, kind, dirty=False, instr=None):
+    r = OxmlElement("w:r")
+    if instr is not None:
+        el = OxmlElement("w:instrText")
+        el.set(qn("xml:space"), "preserve")
+        el.text = instr
+        r.append(el)
+    else:
+        el = OxmlElement("w:fldChar")
+        el.set(qn("w:fldCharType"), kind)
+        if dirty:
+            el.set(qn("w:dirty"), "1")
+        r.append(el)
+    par._p.append(r)
+    return r
+
+
+def toc_block(doc, items, levels, pagemap):
+    """لیست md → بدنهٔ فیلد TOC (نخستین/آخرین q‌لم داخل همان فیلد می‌نشینند)."""
+    entries = []
+    for _lvl_md, text in items:
+        core = plain(text)
+        if not core:
+            continue
+        lvl = levels.get(core, 2)
+        entries.append((lvl, text, core))
+    if not entries:
+        return
+
+    for n, (lvl, text, core) in enumerate(entries):
+        p = doc.add_paragraph()
+        rtl_paragraph(p)
+        ppr = p._p.get_or_add_pPr()
+        put(ppr, PPR, "tabs")
+        put(ppr.find(qn("w:tabs")), ["tab"], "tab", val="right", leader="dot", pos=str(CONTENT_TW))
+        ind = put(ppr, PPR, "ind", right=str(227 * (lvl - 1)))
+        ind.set(qn("w:left"), "0")
+        pf = p.paragraph_format
+        pf.space_after = Pt(1)
+        pf.space_before = Pt(3 if lvl == 1 else 0)
+        pf.line_spacing = 1.0
+        if n == 0:
+            _fld(p, "begin", dirty=True)
+            _fld(p, None, instr=' TOC \\o "1-4" \\h \\z \\u ')
+            _fld(p, "separate")
+        for piece in re.split(r"(\*\*.+?\*\*|`[^`]+`)", text):
+            if not piece:
+                continue
+            if piece.startswith("**") and piece.endswith("**"):
+                add_inline(p, piece, size=TOC_SIZES[lvl])
+            elif piece.startswith("`"):
+                emit(p, piece.strip("`"), size=8.5, mono=True, color="8A1C1C")
+            else:
+                add_inline(p, piece, size=TOC_SIZES[lvl], color="1A1A1A")
+        pg = (pagemap or {}).get(core)
+        tr = p.add_run("\t" + (fa_num(str(pg)) if pg else "…"))
+        run_rtl(tr, size=TOC_SIZES[lvl], color="1F4E79" if pg else "999999")
+        if n == len(entries) - 1:
+            _fld(p, "end")
+
+
+# ---------------- شمارۀ صفحات از رندر Word (دو-گذره) ----------------
+# «حروف» تنها — سطرِ جداساز: \u060c و \u061b و \u061F و اعراب (\u064B+) بیرون می‌مانند
+LETTERS = r"\u0621-\u064A\u0660-\u0669\u0671-\u06D3\u06F0-\u06F9"
+
+
+def tokens(s: str):
+    return {w for w in re.split(r"[^%s0-9A-Za-z]+" % LETTERS, plain(s)) if len(w) >= 3}
+
+
+def charbag(s: str):
+    """کیسۀ حروف (بی‌ترتیب) — برای مقاومت در برابر دِگرگونیِ استخراج PDF."""
+    from collections import Counter
+    t = plain(s)
+    t = t.replace("ي", "ی").replace("ك", "ک").replace("\u0623", "\u0627")
+    t = t.replace("\u0625", "\u0627").replace("\u0622", "\u0627").replace("\u0629", "ه")
+    return Counter(re.sub(r"[^%s0-9A-Za-z]" % LETTERS, "", t).lower())
+
+
+def heading_lines(pdf):
+    """خط‌های تیترمانند (سایز ≥ ۱۱٫۴) به ترتیب خوانش.
+
+    Word هر نگاشتِ فارسی را با نیم‌فاصله/نگهبان bidi به چند «خط» جدا در PDF
+    می‌شکند؛ پس قطعه‌ها بر پایهٔ همان ارتفاع بصری (y) دوباره به یک خط کامل
+    وصل می‌شوند، وگرنه تطبیق عنوان‌ها شکست می‌خورد.
+    """
+    import fitz
+    rows = []
+    d = fitz.open(pdf)
+    for pno, pg in enumerate(d, 1):
+        for blk in pg.get_text("dict")["blocks"]:
+            for ln in blk.get("lines", []):
+                spans = [s for s in ln["spans"] if s["text"].strip()]
+                if not spans:
+                    continue
+                size = max(s["size"] for s in spans)
+                if size < 11.4:
+                    continue
+                y = sum(s["bbox"][1] + s["bbox"][3] for s in spans) / (2 * len(spans))
+                x = min(s["bbox"][0] for s in spans)
+                rows.append([pno, round(y, 1), x, size,
+                             "".join(s["text"] for s in spans), 1])
+    d.close()
+    rows.sort(key=lambda r: (r[0], r[1], r[2]))
+    out = []
+    for r in rows:
+        # همان صفحۀ نزدیکِ هم‌ارتفاع → یک خط واحد
+        if out and out[-1][0] == r[0] and abs(out[-1][1] - r[1]) <= 3.0:
+            out[-1][4] += " " + r[4]
+        else:
+            out.append(r)
+    return [(r[0], r[4]) for r in out]
+
+
+def measure_pages(pdf, cores):
+    """تطبیق ترتیبی عنوان‌های سند با خطوط تیترِ رندرشده (مقاوم به وارونگی bidi).
+
+    گذر ۱: توکن‌ها (سریع و دقیق). گذر ۲: برای عنوان‌های نمانده، «دربرگیری حروف»
+    فقط میان صفحۀ دو همسایۀ یافت‌شده — Word در رندرِ PDF برخی واژه‌ها را جابه‌جا
+    استخراج می‌کند (خلاصه ← خالصه، کتاب ← ک تاب) که با کیسۀ حروف بی‌ترتیب بی‌اثر است.
+    """
+    lines = heading_lines(pdf)
+    tagged = [(pno, txt, tokens(txt), charbag(txt)) for pno, txt in lines]
+    hits, map_, li = {}, {}, 0
+    for idx, core in enumerate(cores):
+        ct = tokens(core)
+        if not ct:
+            continue
+        need = 2 if len(ct) <= 3 else 3
+        for k in range(li, len(tagged)):
+            pno, _txt, ot, _bag = tagged[k]
+            if not ot:
+                continue
+            if len(ct & ot) >= need and len(ct & ot) / len(ct) >= 0.6:
+                hits[idx] = (k, pno)
+                map_[core] = pno
+                li = k + 1
+                break
+
+    for idx, core in enumerate(cores):
+        if idx in hits:
+            continue
+        cb = charbag(core)
+        if not cb:
+            continue
+        pages = [hits[q][1] for q in (idx - 1, idx + 1) if q in hits]
+        lo = max(1, min(pages)) if pages else 1
+        hi = max(pages) if pages else len(lines)
+        best = None
+        for k, (pno, _txt, _ot, lb) in enumerate(tagged):
+            if not (lo <= pno <= hi):
+                continue
+            got = sum((cb & lb).values()) / sum(cb.values())
+            if got >= 0.8 and (best is None or got > best[0] + 1e-9):
+                best = (got, pno)
+        if best:
+            map_[core] = best[1]
+    return map_
+
+
+def render_pdf(docx_path, pdf_path):
+    """تبدیل docx → PDF با Word (COM) تا شمارۀ صفحه‌ها واقعی باشد."""
+    import subprocess
+    ps = (
+        '$w = New-Object -ComObject Word.Application; $w.Visible = $false; try {'
+        ' $d = $w.Documents.Open("%s", $false, $true);'
+        ' $d.ExportAsFixedFormat("%s", 17); $d.Close($false)'
+        ' } finally { $w.Quit() }' % (str(docx_path).replace('"', '`"'),
+                                      str(pdf_path).replace('"', '`"'))
+    )
+    r = subprocess.run(["powershell", "-NoProfile", "-Command", ps],
+                       capture_output=True, text=True, timeout=420)
+    if not pathlib.Path(pdf_path).exists():
+        print("⚠️ رندر Word ناموفق (فهرست بدون شمارۀ صفحه ساخته می‌شود):",
+              (r.stderr or "")[:220])
+        return None
+    return pdf_path
+
+
+def render(doc, blocks, ver, pagemap=None):
+    n_h = n_t = n_p = 0
+    levels = heading_levels(blocks)
+    i = 0
+    while i < len(blocks):
+        kind, payload = blocks[i]
+        nxt = blocks[i + 1] if i + 1 < len(blocks) else None
+        if kind == "h" and "فهرست مطالب" in plain(payload[1]) and nxt and nxt[0] == "ul":
+            lvl, text = payload
+            h = doc.add_heading(level=min(lvl, 5))
+            rtl_paragraph(h)
+            add_inline(h, clean(text), size={1: 19, 2: 15, 3: 12.5, 4: 11.5, 5: 11}.get(min(lvl, 5), 11))
+            n_h += 1
+            toc_block(doc, nxt[1], levels, pagemap)
+            i += 2
+            continue
         if kind == "h":
             lvl, text = payload
             text = clean(text)
@@ -451,6 +692,7 @@ def render(doc, blocks, ver):
             code_block(doc, payload)
         elif kind == "hr":
             hrule(doc)
+        i += 1
     return n_h, n_t, n_p
 
 
@@ -495,14 +737,22 @@ def header(sec, ver):
         val="single", sz="4", space="2", color="D9D9D9")
 
 
-def main():
-    md = SRC.read_text(encoding="utf-8")
-    ver = version_of(md)
-    fa2en = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789")
-    ver_ascii = ver.replace("٫", ".").translate(fa2en)
+def toc_cores(md):
+    """ترتیب قلم‌های فهرست (برای تطبیق با رندر و پرکردن شمارۀ صفحه)."""
+    blocks = parse_blocks(md)
+    out = []
+    for i, (kind, payload) in enumerate(blocks):
+        if kind == "h" and "فهرست مطالب" in plain(payload[1]):
+            if i + 1 < len(blocks) and blocks[i + 1][0] == "ul":
+                out = [plain(t) for _lvl, t in blocks[i + 1][1] if plain(t)]
+            break
+    return out
+
+
+def build(md, ver, ver_ascii, pagemap=None, out=None):
     doc = Document()
     sec = setup(doc)
-    nh, nt, npg = render(doc, parse_blocks(md), ver_ascii)
+    nh, nt, npg = render(doc, parse_blocks(md), ver, pagemap)
     footer(sec, ver)
     header(sec, ver)
 
@@ -516,10 +766,43 @@ def main():
                    "python scripts/build-lesson-plan-docx.py — ویرایش دستی در Word نکنید")
     cp.created = cp.modified = datetime.datetime.now()
 
-    out = DOCS / ("LESSON_PLAN_MASTER-v%s.docx" % ver_ascii)
+    out = pathlib.Path(out or (DOCS / ("LESSON_PLAN_MASTER-v%s.docx" % ver_ascii)))
     doc.save(out)
+    return out, (nh, nt, npg)
+
+
+def main():
+    md = SRC.read_text(encoding="utf-8")
+    ver = version_of(md)
+    fa2en = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789")
+    ver_ascii = ver.replace("٫", ".").translate(fa2en)
+    out = DOCS / ("LESSON_PLAN_MASTER-v%s.docx" % ver_ascii)
+    pagemap = None
+
+    if "--pagemap" in sys.argv:
+        # گذر ۱: نسخۀ موقت → رندر Word → شمارۀ صفحۀ هر عنوان
+        TMP.mkdir(parents=True, exist_ok=True)
+        tmp = TMP / ("pass1-v%s.docx" % ver_ascii)
+        build(md, ver, ver_ascii, None, tmp)
+        pdf = render_pdf(tmp, TMP / ("pass1-v%s.pdf" % ver_ascii))
+        if pdf:
+            try:
+                pagemap = measure_pages(pdf, toc_cores(md))
+            except ImportError:
+                print("⚠️ pymupdf نصب نیست؛ فهرست بدون شمارۀ صفحه.")
+            if pagemap:
+                PAGEMAP.parent.mkdir(parents=True, exist_ok=True)
+                PAGEMAP.write_text(json.dumps(pagemap, ensure_ascii=False, indent=0),
+                                   encoding="utf-8")
+                print("  pagemap: %d/%d عنوان" % (len(pagemap), len(toc_cores(md))))
+
+    if pagemap is None and PAGEMAP.exists():
+        pagemap = json.loads(PAGEMAP.read_text(encoding="utf-8"))
+
+    out, (nh, nt, npg) = build(md, ver, ver_ascii, pagemap, out)
     print("written:", out)
-    print("  %d heading · %d table · %d paragraph · %s bytes" % (nh, nt, npg, out.stat().st_size))
+    print("  %d heading · %d table · %d paragraph · %s bytes · pagemap=%s"
+          % (nh, nt, npg, out.stat().st_size, len(pagemap or {})))
     return 0
 
 
