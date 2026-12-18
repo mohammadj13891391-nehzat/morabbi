@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using EducationalPlatform.Morabbi.Application.Constants;
 using EducationalPlatform.Morabbi.Application.DTOs;
 using EducationalPlatform.Morabbi.Application.Interfaces;
+using EducationalPlatform.Morabbi.Application.Serialization;
 using EducationalPlatform.Morabbi.Domain.Entities;
 using EducationalPlatform.Morabbi.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
@@ -46,7 +47,7 @@ public class EvaluationService : IEvaluationService
             Title = request.Title.Trim(),
             Description = request.Description,
             Weight = Math.Clamp(request.Weight, 1, 10),
-            RubricLevels = string.IsNullOrWhiteSpace(request.RubricLevels) ? "[\"عالی\",\"متوسط\",\"ضعیف\"]" : request.RubricLevels,
+            RubricLevels = string.IsNullOrWhiteSpace(request.RubricLevels) ? "[\"عالی\",\"متوسط\",\"ضعیف\"]" : JsonList.Normalize(request.RubricLevels),
             Active = true,
             DefinedBy = actor?.Name
         };
@@ -62,7 +63,7 @@ public class EvaluationService : IEvaluationService
         if (request.Title is not null) criterion.Title = request.Title.Trim();
         if (request.Description is not null) criterion.Description = request.Description;
         if (request.Weight is not null) criterion.Weight = Math.Clamp(request.Weight.Value, 1, 10);
-        if (request.RubricLevels is not null) criterion.RubricLevels = request.RubricLevels;
+        if (request.RubricLevels is not null) criterion.RubricLevels = JsonList.Normalize(request.RubricLevels);
         if (request.Active is not null) criterion.Active = request.Active.Value;
         criterion.UpdatedAt = DateTime.UtcNow;
         await _db.SaveChangesAsync();

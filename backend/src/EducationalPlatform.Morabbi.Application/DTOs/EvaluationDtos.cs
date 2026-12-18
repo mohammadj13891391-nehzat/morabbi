@@ -1,3 +1,6 @@
+using EducationalPlatform.Morabbi.Application.Serialization;
+using System.Text.Json.Serialization;
+
 namespace EducationalPlatform.Morabbi.Application.DTOs;
 
 public record CreateEvaluationRequest(
@@ -19,6 +22,7 @@ public record CreateEvaluationCriterionRequest(
     string Title,
     string? Description,
     int Weight,
+    [property: JsonConverter(typeof(JsonStringListConverter))]
     string? RubricLevels
 );
 
@@ -26,6 +30,7 @@ public record UpdateEvaluationCriterionRequest(
     string? Title,
     string? Description,
     int? Weight,
+    [property: JsonConverter(typeof(JsonStringListConverter))]
     string? RubricLevels,
     bool? Active
 );

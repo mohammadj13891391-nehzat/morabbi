@@ -152,13 +152,30 @@ export function attendanceStatusLabel(s: string | null | undefined): string {
 
 export function parseJsonList(raw: string | null | undefined): string[] {
   if (!raw) return [];
+  const text = raw.trim();
+  if (!text) return [];
   try {
-    const v = JSON.parse(raw);
-    if (Array.isArray(v)) return v.map((x) => (typeof x === 'string' ? x : JSON.stringify(x)));
+    const v = JSON.parse(text);
+    if (Array.isArray(v)) {
+      return v
+        .map((x) => (typeof x === 'string' ? x : JSON.stringify(x)))
+        .map((s) => s.trim())
+        .filter((s) => s.length > 0);
+    }
+    if (typeof v === 'string') return splitList(v);
     return [];
   } catch {
-    return [];
+    // دادهٔ قدیمی/دست‌نویس: رشتهٔ آزاد (مثلاً «a، b») — پنهانش نمی‌کنیم
+    return splitList(text);
   }
+}
+
+function splitList(text: string): string[] {
+  let inner = text.trim().replace(/^\[/, '').replace(/\]$/, '');
+  return inner
+    .split(/[،,؛;\n]/)
+    .map((s) => s.trim().replace(/^["']|["']$/g, ''))
+    .filter((s) => s.length > 0);
 }
 
 export function parseJsonRecord(raw: string | null | undefined): Record<string, unknown> {
