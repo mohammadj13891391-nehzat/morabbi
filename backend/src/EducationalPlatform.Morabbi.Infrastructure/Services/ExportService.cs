@@ -2,6 +2,7 @@ using EducationalPlatform.Morabbi.Application.Constants;
 using System.Globalization;
 using System.Text;
 using EducationalPlatform.Morabbi.Application.Interfaces;
+using EducationalPlatform.Morabbi.Application.Serialization;
 using EducationalPlatform.Morabbi.Domain.Entities;
 using EducationalPlatform.Morabbi.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
@@ -282,7 +283,7 @@ public class ExportService : IExportService
                     MetaRow(col, "تعداد جلسات", plan.SessionCount.ToString(), ff);
                     MetaRow(col, "وضعیت", plan.Status, ff);
                     Section(col, "هدف کلی", plan.GeneralObjective, ff);
-                    Section(col, "اهداف جزئی", plan.Objectives, ff);
+                    Section(col, "اهداف جزئی", JsonList.ToDisplay(plan.Objectives), ff);
                     Section(col, "اهداف رفتاری", plan.BehavioralObjectives, ff);
                     Section(col, "پیش‌نیازها", plan.Prerequisites, ff);
                     Section(col, "ارزشیابی تشخیصی", plan.DiagnosticEvaluation, ff);
@@ -294,7 +295,7 @@ public class ExportService : IExportService
                     Section(col, "فعالیت‌های تکمیلی", plan.SupplementaryActivities, ff);
                     Section(col, "روش تدریس", plan.TeachingMethod, ff);
                     Section(col, "وسایل آموزشی", plan.TeachingAids, ff);
-                    Section(col, "منابع", plan.Sources, ff);
+                    Section(col, "منابع", JsonList.ToDisplay(plan.Sources), ff);
                     Section(col, "نتیجه ارزیاب", plan.EvaluationResult, ff);
                 });
                 PageFooter(page, ff);

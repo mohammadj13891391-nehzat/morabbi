@@ -1,3 +1,6 @@
+using EducationalPlatform.Morabbi.Application.Serialization;
+using System.Text.Json.Serialization;
+
 namespace EducationalPlatform.Morabbi.Application.DTOs;
 
 public record CreateDailyReportRequest(
@@ -11,7 +14,9 @@ public record CreateDailyReportRequest(
     string? Recommendations,
     string? Audience,
     int? AttendeesCount,
+    [property: JsonConverter(typeof(JsonStringListConverter))]
     string? QuranRefs,
+    [property: JsonConverter(typeof(JsonStringListConverter))]
     string? HadithRefs,
     string? Challenges,
     string? Solutions,
@@ -41,7 +46,9 @@ public record UpdateDailyReportRequest(
     string? Recommendations,
     string? Audience,
     int? AttendeesCount,
+    [property: JsonConverter(typeof(JsonStringListConverter))]
     string? QuranRefs,
+    [property: JsonConverter(typeof(JsonStringListConverter))]
     string? HadithRefs,
     string? Challenges,
     string? Solutions,

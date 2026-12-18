@@ -1,6 +1,7 @@
 using EducationalPlatform.Morabbi.Application.Constants;
 using EducationalPlatform.Morabbi.Application.DTOs;
 using EducationalPlatform.Morabbi.Application.Interfaces;
+using EducationalPlatform.Morabbi.Application.Serialization;
 using EducationalPlatform.Morabbi.Domain.Entities;
 using EducationalPlatform.Morabbi.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
@@ -37,7 +38,7 @@ public class LessonPlanService : ILessonPlanService
             Grade = request.Grade,
             SessionCount = request.SessionCount ?? 1,
             GeneralObjective = request.GeneralObjective,
-            Objectives = request.Objectives ?? "[]",
+            Objectives = JsonList.Normalize(request.Objectives),
             BehavioralObjectives = request.BehavioralObjectives,
             SubHeadings = request.SubHeadings,
             Prerequisites = request.Prerequisites,
@@ -53,9 +54,9 @@ public class LessonPlanService : ILessonPlanService
             EvaluationQuestions = request.EvaluationQuestions,
             ContentOutline = request.ContentOutline,
             EvaluationMethod = request.EvaluationMethod,
-            QuranRefs = request.QuranRefs ?? "[]",
-            HadithRefs = request.HadithRefs ?? "[]",
-            Sources = request.Sources ?? "[]",
+            QuranRefs = JsonList.Normalize(request.QuranRefs),
+            HadithRefs = JsonList.Normalize(request.HadithRefs),
+            Sources = JsonList.Normalize(request.Sources),
             PlanType = request.PlanType ?? "biweekly",
             Approach = request.Approach,
             TraineeCount = request.TraineeCount ?? 0,
@@ -154,7 +155,7 @@ public class LessonPlanService : ILessonPlanService
         if (r.Grade is not null) plan.Grade = r.Grade;
         if (r.SessionCount.HasValue) plan.SessionCount = r.SessionCount.Value;
         if (r.GeneralObjective is not null) plan.GeneralObjective = r.GeneralObjective;
-        if (r.Objectives is not null) plan.Objectives = r.Objectives;
+        if (r.Objectives is not null) plan.Objectives = JsonList.Normalize(r.Objectives);
         if (r.BehavioralObjectives is not null) plan.BehavioralObjectives = r.BehavioralObjectives;
         if (r.SubHeadings is not null) plan.SubHeadings = r.SubHeadings;
         if (r.Prerequisites is not null) plan.Prerequisites = r.Prerequisites;
@@ -170,9 +171,9 @@ public class LessonPlanService : ILessonPlanService
         if (r.EvaluationQuestions is not null) plan.EvaluationQuestions = r.EvaluationQuestions;
         if (r.ContentOutline is not null) plan.ContentOutline = r.ContentOutline;
         if (r.EvaluationMethod is not null) plan.EvaluationMethod = r.EvaluationMethod;
-        if (r.QuranRefs is not null) plan.QuranRefs = r.QuranRefs;
-        if (r.HadithRefs is not null) plan.HadithRefs = r.HadithRefs;
-        if (r.Sources is not null) plan.Sources = r.Sources;
+        if (r.QuranRefs is not null) plan.QuranRefs = JsonList.Normalize(r.QuranRefs);
+        if (r.HadithRefs is not null) plan.HadithRefs = JsonList.Normalize(r.HadithRefs);
+        if (r.Sources is not null) plan.Sources = JsonList.Normalize(r.Sources);
         if (r.PlanType is not null) plan.PlanType = r.PlanType;
         if (r.Approach is not null) plan.Approach = r.Approach;
         if (r.TraineeCount.HasValue) plan.TraineeCount = r.TraineeCount.Value;

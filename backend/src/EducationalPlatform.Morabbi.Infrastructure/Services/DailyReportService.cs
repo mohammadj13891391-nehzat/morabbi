@@ -1,6 +1,7 @@
 using EducationalPlatform.Morabbi.Application.Constants;
 using EducationalPlatform.Morabbi.Application.DTOs;
 using EducationalPlatform.Morabbi.Application.Interfaces;
+using EducationalPlatform.Morabbi.Application.Serialization;
 using EducationalPlatform.Morabbi.Domain.Entities;
 using EducationalPlatform.Morabbi.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
@@ -43,8 +44,8 @@ public class DailyReportService : IDailyReportService
             Recommendations = request.Recommendations,
             Audience = request.Audience,
             AttendeesCount = request.AttendeesCount ?? 0,
-            QuranRefs = request.QuranRefs ?? "[]",
-            HadithRefs = request.HadithRefs ?? "[]",
+            QuranRefs = JsonList.Normalize(request.QuranRefs),
+            HadithRefs = JsonList.Normalize(request.HadithRefs),
             Challenges = request.Challenges,
             Solutions = request.Solutions,
             PedagogicalNotes = request.PedagogicalNotes,
@@ -157,8 +158,8 @@ public class DailyReportService : IDailyReportService
         if (r.Recommendations is not null) report.Recommendations = r.Recommendations;
         if (r.Audience is not null) report.Audience = r.Audience;
         if (r.AttendeesCount.HasValue) report.AttendeesCount = r.AttendeesCount.Value;
-        if (r.QuranRefs is not null) report.QuranRefs = r.QuranRefs;
-        if (r.HadithRefs is not null) report.HadithRefs = r.HadithRefs;
+        if (r.QuranRefs is not null) report.QuranRefs = JsonList.Normalize(r.QuranRefs);
+        if (r.HadithRefs is not null) report.HadithRefs = JsonList.Normalize(r.HadithRefs);
         if (r.Challenges is not null) report.Challenges = r.Challenges;
         if (r.Solutions is not null) report.Solutions = r.Solutions;
         if (r.PedagogicalNotes is not null) report.PedagogicalNotes = r.PedagogicalNotes;
