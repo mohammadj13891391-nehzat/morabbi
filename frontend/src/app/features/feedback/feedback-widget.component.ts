@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, effect, inject, OnInit, signal } from '@angular/core';
+import { Component, effect, inject, OnDestroy, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/services/api.service';
@@ -15,7 +15,8 @@ import { FEEDBACK_CATEGORY_LABELS } from '../../core/utils/labels';
   selector: 'app-feedback-widget',
   imports: [CommonModule, FormsModule, RouterLink],
   template: `
-    <div class="fb-nudge" *ngIf="ui.nudge() && !open()" (click)="toggle()">
+    <!-- حباب راهنما: فقط نمایش داده می‌شود (pointer-events: none) تا هیچ دکمه‌ای زیر آن کلیک‌ناپذیر نشود -->
+    <div class="fb-nudge" *ngIf="ui.nudge() && !open()">
       {{ ui.nudge() }}
     </div>
 
@@ -99,7 +100,8 @@ import { FEEDBACK_CATEGORY_LABELS } from '../../core/utils/labels';
       position: fixed;
       left: 18px;
       bottom: 18px;
-      z-index: 1200;
+      /* عمداً زیر مودال‌ها (done-overlay:60 / shot-overlay:1300) تا روی کارت «ثبت شد» و نمایش تصویر نیفتد */
+      z-index: 40;
       display: flex;
       align-items: center;
       gap: 8px;
@@ -130,7 +132,7 @@ import { FEEDBACK_CATEGORY_LABELS } from '../../core/utils/labels';
       position: fixed;
       left: 18px;
       bottom: 66px;
-      z-index: 1201;
+      z-index: 41;
       max-width: 260px;
       background: #1f2937;
       color: #fff;
@@ -138,7 +140,7 @@ import { FEEDBACK_CATEGORY_LABELS } from '../../core/utils/labels';
       line-height: 1.6;
       border-radius: 10px;
       padding: 8px 10px;
-      cursor: pointer;
+      pointer-events: none; /* راهنمای غیرمزاحم — روی دکمه‌ها را نمی‌گیرد */
       box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
     }
     .fb-nudge::after {
@@ -154,7 +156,7 @@ import { FEEDBACK_CATEGORY_LABELS } from '../../core/utils/labels';
       position: fixed;
       left: 18px;
       bottom: 70px;
-      z-index: 1199;
+      z-index: 39;
       width: min(400px, calc(100vw - 36px));
       background: #fff;
       color: #1f2937;
@@ -278,9 +280,30 @@ import { FEEDBACK_CATEGORY_LABELS } from '../../core/utils/labels';
       font-size: 12px;
       color: var(--lp-primary, #1f6f5c);
     }
+    /* موبایل: دکمه کوچک‌تر (فقط آیکون) تا جای کمتری از ردیف دکمه‌ها را بگیرد */
+    @media (max-width: 700px) {
+      .fb-fab {
+        left: 12px;
+        bottom: 12px;
+        padding: 10px 13px;
+      }
+      .fb-fab-label {
+        display: none;
+      }
+      .fb-nudge {
+        left: 12px;
+        bottom: 60px;
+        max-width: calc(100vw - 24px);
+      }
+      .fb-panel {
+        left: 12px;
+        bottom: 62px;
+        width: calc(100vw - 24px);
+      }
+    }
   `
 })
-export class FeedbackWidgetComponent implements OnInit {
+export class FeedbackWidgetComponent implements OnInit, OnDestroy {
   readonly auth = inject(AuthService);
   readonly ui = inject(FeedbackUiService);
   private readonly router = inject(Router);
@@ -302,6 +325,9 @@ export class FeedbackWidgetComponent implements OnInit {
   contact = '';
   private screenshot: File | null = null;
 
+  /** حباب پیشنهاد خیلی زود خودش پنهان می‌شود تا روی دکمه‌های پایین صفحه نماند. */
+  private nudgeTimer?: number;
+
   constructor() {
     effect(() => {
       const p = this.ui.prefill();
@@ -309,6 +335,16 @@ export class FeedbackWidgetComponent implements OnInit {
       if (p.message) this.message = p.message;
       if (p.category) this.category = p.category;
     });
+    effect(() => {
+      const text = this.ui.nudge();
+      window.clearTimeout(this.nudgeTimer);
+      if (!text) return;
+      this.nudgeTimer = window.setTimeout(() => this.ui.nudge.set(null), 7000);
+    });
+  }
+
+  ngOnDestroy(): void {
+    window.clearTimeout(this.nudgeTimer);
   }
 
   ngOnInit(): void {
