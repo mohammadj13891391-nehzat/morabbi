@@ -79,3 +79,7 @@ deploy/
 
 # Lesson-plan sensors: local build output (book PDF + extracted text + reports)
 docs/lesson-plan/tools/_build/
+
+# Python bytecode
+__pycache__/
+*.pyc

@@ -79,20 +79,61 @@ print("  bidi:", xml.count("<w:bidi "), " rtl:", xml.count("<w:rtl"),
       " breaks:", xml.count('w:type="page"'))
 print("  footer fields:", hf.count('instr="PAGE'), hf.count('instr="NUMPAGES'))
 
-# bidi: هیچ رانِ لاتین/عددی خالص نباید w:rtl بگیرد
+# bidi: هیچ رانِ لاتین/عددی خالص نباید «راست‌به‌چپ» باشد (w:rtl val=1)
+WRTL = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+
+
+def is_rtl(el):
+    """w:rtl / w:bidi فقط وقتی «روشن» است که مقدارش صریحاً 0 نباشد."""
+    if el is None:
+        return False
+    return (el.get(WRTL + "val") or "1") not in ("0", "false")
+
+
 bad = []
 for p in paras:
     for r in p.runs:
         rpr = r._r.find(qn("w:rPr"))
-        rtl = rpr is not None and rpr.find(qn("w:rtl")) is not None
+        rtl = rpr is not None and is_rtl(rpr.find(qn("w:rtl")))
         t = r.text.strip()
         if rtl and t and re.search(r"[A-Za-z0-9]", t) and not re.search(r"[\u0600-\u06FF]", t):
             bad.append(t[:30])
 print("  UNSAFE latin runs with w:rtl:", len(bad), bad[:6])
+
+# فهرست مطالب: یک فیلد واقعی TOC + شمارۀ صفحۀ پرشده (نه «…»)
+toc_instr = xml.count('TOC \\o "1-4"')
+dots = xml.count('w:leader="dot"')
+blank_pg = sum(1 for p in paras if p.text.strip().endswith("…")
+               and re.search(r"\t", p.text))
+
+
+def tabs_of(p):
+    pPr = p._p.find(qn("w:pPr"))
+    return pPr is not None and pPr.find(qn("w:tabs")) is not None
+
+
+toc_paged = sum(1 for p in paras
+                if tabs_of(p) and re.search("[۰-۹]{1,3}$", p.text.strip()))
+print("  TOC field:", toc_instr, " dot-leader tabs:", dots,
+      " toc entries without page:", blank_pg, " with page:", toc_paged)
+
+# جهت پاراگراف‌های سایه‌دار باید با «نخستین نویسۀ قوی» بخواند (کد → چپ‌به‌راست)
+STRONG = re.compile(r"[A-Za-z\u0600-\u06FF]")
+wrong_dir = []
+for p in paras:
+    t = p.text.strip().replace("\u200e", "").replace("\u200f", "")
+    pPr = p._p.find(qn("w:pPr"))
+    if not t or pPr is None or pPr.find(qn("w:shd")) is None:
+        continue
+    hit = STRONG.search(t)
+    if hit and is_rtl(pPr.find(qn("w:bidi"))) != (ord(hit.group(0)) >= 0x0600):
+        wrong_dir.append(t[:28])
+print("  shaded paragraphs with wrong direction:", len(wrong_dir), wrong_dir[:4])
 nolrm = sum(1 for p in paras for r in p.runs
             if re.search(r"[A-Za-z]{3}", r.text) and "\u200e" not in r.text and "Consolas" not in
             (r.font.name or ""))
 print("  latin runs without LRM guard:", nolrm)
-hard = len(missing) or z.testzip() is not None or bad or nolrm or not hf.count('instr="PAGE')
+hard = (len(missing) or z.testzip() is not None or bad or nolrm or not hf.count('instr="PAGE')
+        or toc_instr < 1 or blank_pg or wrong_dir or toc_paged < dots)
 print("\nRESULT:", "OK — سخت‌گیرانه قبول" if not hard else "FAIL")
 raise SystemExit(0 if not hard else 1)
