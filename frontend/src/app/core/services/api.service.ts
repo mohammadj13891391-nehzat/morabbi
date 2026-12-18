@@ -503,6 +503,19 @@ export class AuthService {
     return this.http.post<{ message: string }>(`${this.base}/api/lesson-plans/${id}/return`, { comment });
   }
 
+  /** گنجینۀ طرح‌های الگو — برای همه نقش‌ها خواندنی */
+  getPlanModels(): Observable<LessonPlan[]> {
+    return this.http.get<LessonPlan[]>(`${this.base}/api/lesson-plans/models`);
+  }
+
+  /** علامت «طرح الگو» (فقط مدیران) */
+  togglePlanModel(id: number, note: string | null): Observable<{ lessonPlan: LessonPlan; message: string }> {
+    return this.http.put<{ lessonPlan: LessonPlan; message: string }>(
+      `${this.base}/api/lesson-plans/${id}/model`,
+      { note }
+    );
+  }
+
   getCriteria(type: 'REPORT' | 'LESSON_PLAN'): Observable<EvaluationCriteria[]> {
     return this.http.get<EvaluationCriteria[]>(`${this.base}/api/evaluation-criteria`, {
       params: new HttpParams().set('type', type)

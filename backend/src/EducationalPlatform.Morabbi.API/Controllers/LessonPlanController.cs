@@ -106,6 +106,33 @@ public class LessonPlanController : MorabbiControllerBase
         }
     }
 
+    [HttpGet("models")]
+    public async Task<IActionResult> GetModels()
+    {
+        // گنجینۀ الگوها برای همهٔ کاربران وارد-شده readable است
+        return Ok(await _planService.GetModelsAsync());
+    }
+
+    [HttpPut("{id}/model")]
+    [Authorize(Roles = "branch_manager,manager,admin")]
+    public async Task<IActionResult> ToggleModel(int id, [FromBody] MarkModelRequest? request)
+    {
+        var current = await GetCurrentUserAsync();
+        if (current is null)
+        {
+            return Unauthorized(GenericErrorMessages.Unauthorized);
+        }
+        try
+        {
+            var plan = await _planService.ToggleModelAsync(id, request?.Note, current.Id);
+            return Ok(new { lessonPlan = plan, message = plan.IsModel ? "طرح به گنجینۀ الگوها اضافه شد." : "علامت الگو برداشته شد." });
+        }
+        catch (KeyNotFoundException)
+        {
+            return NotFound(GenericErrorMessages.NotFound);
+        }
+    }
+
     [HttpPost("{id}/return")]
     [Authorize(Roles = "evaluator,branch_manager,manager,admin")]
     public async Task<IActionResult> Return(int id, [FromBody] ReturnLessonPlanRequest request)

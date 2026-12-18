@@ -637,6 +637,12 @@ namespace EducationalPlatform.Morabbi.Infrastructure.Migrations
                     b.Property<string>("IntroductionPhase")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<bool>("IsModel")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("ModelNote")
+                        .HasColumnType("nvarchar(500)");
+
                     b.Property<string>("Objectives")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");

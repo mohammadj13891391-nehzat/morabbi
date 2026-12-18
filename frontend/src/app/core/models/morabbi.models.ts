@@ -432,6 +432,9 @@ export interface LessonPlan {
   evaluationSelf: string | null;
   evaluationResult: string | null;
   status: TargetStatus | null;
+  /** «طرح الگو» — علامت مدیر برای ورود به گنجینه */
+  isModel?: boolean;
+  modelNote?: string | null;
   evaluatorId: number | null;
   evaluator: MorabbiUser | null;
   evaluatedAt: string | null;

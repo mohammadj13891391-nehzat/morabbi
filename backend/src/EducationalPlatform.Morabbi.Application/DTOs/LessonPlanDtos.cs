@@ -91,3 +91,6 @@ public record UpdateLessonPlanRequest(
 );
 
 public record ReturnLessonPlanRequest(string? Comment);
+
+/// <summary>علامت «طرح الگو» (فقط مدیران) — یک خط هم بگوید چرا الگو است.</summary>
+public record MarkModelRequest(string? Note);

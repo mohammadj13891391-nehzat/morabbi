@@ -56,6 +56,11 @@ export const appRoutes: Routes = [
           import('./features/lesson-plans/lesson-plan-form.component').then((m) => m.LessonPlanFormComponent)
       },
       {
+        path: 'plan-treasury',
+        loadComponent: () =>
+          import('./features/lesson-plans/plan-treasury.component').then((m) => m.PlanTreasuryComponent)
+      },
+      {
         path: 'recognition',
         loadComponent: () => import('./features/recognition/recognition.component').then((m) => m.RecognitionComponent)
       },

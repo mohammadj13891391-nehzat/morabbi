@@ -59,6 +59,7 @@ interface GsGroup {
           <a routerLink="/dashboard" routerLinkActive="active"> <span class="ico">📊</span> داشبورد </a>
           <a routerLink="/reports" routerLinkActive="active"> <span class="ico">📝</span> گزارش‌های روزانه </a>
           <a routerLink="/lesson-plans" routerLinkActive="active"> <span class="ico">📋</span> طرح‌های درس </a>
+          <a routerLink="/plan-treasury" routerLinkActive="active"> <span class="ico">⭐</span> گنجینۀ طرح‌ها </a>
           <a routerLink="/recognition" routerLinkActive="active"> <span class="ico">⭐</span> تشویق‌ها و امتیازها </a>
           <a routerLink="/approvals" routerLinkActive="active" *ngIf="auth.canApprove()">
             <span class="ico">✅</span> تأیید کاربران
