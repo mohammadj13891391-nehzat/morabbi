@@ -433,7 +433,7 @@ interface GsGroup {
     }
     .main {
       flex: 1;
-      padding: 26px;
+      padding: 26px 26px 96px; /* نوار ایمن پایین: دکمۀ شناور بازخورد روی دکمه‌های انتهای صفحه نیفتد */
       min-width: 0;
     }
     @media (max-width: 800px) {
@@ -444,7 +444,7 @@ interface GsGroup {
         width: 100%;
       }
       .main {
-        padding: 14px; /* موبایل: padding کمتر تا فضا بیشتر شود */
+        padding: 14px 14px 80px; /* موبایل: padding کمتر تا فضا بیشتر شود + جای دکمۀ بازخورد */
       }
     }
   `
