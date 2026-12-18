@@ -6,7 +6,7 @@ import { AuthService } from '../../core/services/api.service';
 import { FeedbackUiService } from '../../core/services/feedback-ui.service';
 import { extractDocText } from '../../core/utils/docx';
 import { prefillFromText, REPORT_RULES } from '../../core/utils/text-prefill';
-import { pickQuote, REPORT_BENEFITS } from '../../core/utils/motivation';
+import { pickQuote, pickTerm, REPORT_BENEFITS } from '../../core/utils/motivation';
 import { addJournalEntry } from '../../core/utils/journal';
 import { speechSupported, SpeechSession, startSpeech } from '../../core/utils/speech';
 import { JalaliDateInputComponent } from '../../shared/jalali-date-input.component';
@@ -85,6 +85,7 @@ const emptyForm = (): ReportForm => ({
       .autosave-chip { font-size: 12px; color: #2e7d32; margin-top: 4px; }
       .why-card { background: #fbf9f4; }
       .why-quote { font-size: 14px; line-height: 1.9; }
+      .why-term { font-size: 12.5px; color: #4b6355; margin: 6px 0 2px; line-height: 1.8; }
       .why-src { color: var(--lp-muted, #8a8578); font-size: 12px; }
       .why-toggle {
         background: none;
@@ -155,6 +156,7 @@ const emptyForm = (): ReportForm => ({
     <!-- انگیزه: نقل روز + چرایی (فواید گزارش، نزدیک‌شده به زبان کتاب) -->
     <div class="card why-card" style="margin-top: 12px">
       <div class="why-quote">{{ quote().text }} <span class="why-src">— {{ quote().source }}</span></div>
+      <div class="why-term">📖 واژۀ تربیتی امروز: «{{ term().term }}» — {{ term().meaning }}</div>
       <button type="button" class="why-toggle" (click)="toggleWhy()">
         {{ whyOpen() ? '▾ بستن «چرا گزارش می‌نویسیم؟»' : '▸ چرا اصلاً گزارش می‌نویسیم؟' }}
       </button>
@@ -417,6 +419,7 @@ export class ReportFormComponent implements OnInit, OnDestroy {
 
   // ——— انگیزه (چرایی + نقل روز) ———
   readonly quote = signal(pickQuote('report'));
+  readonly term = signal(pickTerm());
   readonly benefits = signal<string[]>(REPORT_BENEFITS);
   readonly whyOpen = signal(localStorage.getItem('morabbi.why.report') !== '0');
   toggleWhy(): void {

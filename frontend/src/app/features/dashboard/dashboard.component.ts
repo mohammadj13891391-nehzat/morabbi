@@ -2,7 +2,7 @@ import { CommonModule } from '@angular/common';
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/services/api.service';
-import { DailyTracker, BranchTeamSummary, DashboardData, MorabbiTask, WeeklyKpis, EvaluationMetrics, BranchComparison, SmartReminderResult, StrategicOverview, TrainingReportDigest } from '../../core/models/morabbi.models';
+import { DailyTracker, BranchTeamSummary, DashboardData, MorabbiTask, WeeklyKpis, EvaluationMetrics, BranchComparison, SmartReminderResult, StrategicOverview, TrainingReportDigest, EvaluationTrendPoint } from '../../core/models/morabbi.models';
 import { notificationTypeLabel as notificationTypeLabelFn, roleLabel as roleLabelFn, formatDate } from '../../core/utils/labels';
 import { JournalEntry, readJournal } from '../../core/utils/journal';
 import { toFaDigits } from '../../core/utils/jalali';
@@ -471,6 +471,40 @@ import { toFaDigits } from '../../core/utils/jalali';
       </div>
     </div>
 
+    <!-- روند امتیازها: حلقۀ بستهٔ ارزیابی — مربی رشد خودش را می‌بیند -->
+    <div class="card" style="margin-top: 16px" *ngIf="!auth.isStaff()">
+      <h3 class="card-title">روند امتیازهای من</h3>
+      <div *ngIf="trend().length === 0" class="empty">
+        هنوز ارزیابی‌ای برای تو ثبت نشده. اولین بازخورد که برسد، نمودار همین‌جا شروع می‌شود.
+      </div>
+      <ng-container *ngIf="trend().length > 0">
+        <div class="trend-top">
+          <div class="stat">
+            <div class="stat-num">{{ toFa(trendAverage() ?? 0) }}٪</div>
+            <div class="stat-label">میانگین ارزیابی‌ها</div>
+          </div>
+          <div class="trend-bars" dir="ltr">
+            <div
+              *ngFor="let p of trend().slice(0, 12).reverse(); trackBy: trackTrend"
+              class="trend-bar"
+              [style.height.%]="p.percent || 0"
+              [title]="p.title + ' — ' + toFa(p.percent ?? 0) + '٪'"
+            ></div>
+          </div>
+        </div>
+        <ul class="simple-list">
+          <li *ngFor="let t of trendSlice()" class="simple-item">
+            <span class="badge">{{ t.targetType === 'report' ? 'گزارش' : 'طرح' }}</span>
+            <span class="trend-title">{{ t.title }}</span>
+            <span class="trend-score" [class.up]="t.delta !== null && t.delta >= 0" [class.down]="t.delta !== null && t.delta < 0">
+              {{ toFa(t.percent ?? 0) }}٪<span *ngIf="t.delta !== null"> ({{ t.delta >= 0 ? '▲' : '▼' }} {{ toFa(abs(t.delta!)) }})</span>
+            </span>
+          </li>
+        </ul>
+        <p class="hint">درصد، میانگین وزن‌دار امتیازهای معیارهاست؛ فلش نسبت به ارزیابیِ پیش از آن.</p>
+      </ng-container>
+    </div>
+
     <div class="grid-2" style="margin-top: 16px">
       <div class="card">
         <h3 class="card-title">وظایف اخیر</h3>
@@ -754,6 +788,46 @@ import { toFaDigits } from '../../core/utils/jalali';
       color: var(--lp-muted);
       margin-top: 6px;
     }
+    .trend-top {
+      display: flex;
+      align-items: flex-end;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .trend-bars {
+      display: flex;
+      align-items: flex-end;
+      gap: 4px;
+      height: 56px;
+      flex: 1;
+      min-width: 160px;
+    }
+    .trend-bar {
+      flex: 1;
+      min-width: 8px;
+      max-width: 22px;
+      min-height: 4px;
+      background: linear-gradient(180deg, #66bb6a, #2e7d32);
+      border-radius: 3px 3px 0 0;
+      opacity: 0.85;
+    }
+    .trend-title {
+      flex: 1;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .trend-score {
+      font-weight: 600;
+      direction: ltr;
+      white-space: nowrap;
+    }
+    .trend-score.up {
+      color: #2e7d32;
+    }
+    .trend-score.down {
+      color: #c62828;
+    }
   `
 })
 export class DashboardComponent implements OnInit {
@@ -778,13 +852,46 @@ export class DashboardComponent implements OnInit {
 
   /** دفتر بازاندیشی (محلی) + ابزار نمایش */
   readonly journal = signal<JournalEntry[]>([]);
+  /** روند امتیازهای ارزیابی (از بکند) */
+  readonly trend = signal<EvaluationTrendPoint[]>([]);
   readonly toFa = toFaDigits;
   readonly formatDate = formatDate;
+
+  trendAverage(): number | null {
+    const vals = this.trend().map((p) => p.percent).filter((v): v is number => v !== null);
+    return vals.length ? Math.round(vals.reduce((a, b) => a + b, 0) / vals.length) : null;
+  }
+
+  /** سه ارزیابی اخیر با اختلاف نسبت به ارزیابی پیش از خود. */
+  trendSlice(): Array<EvaluationTrendPoint & { delta: number | null }> {
+    const list = this.trend();
+    return list.slice(0, 3).map((p, i) => {
+      const prev = list[i + 1]?.percent;
+      const delta = p.percent !== null && typeof prev === 'number' ? Math.round(p.percent - prev) : null;
+      return { ...p, delta };
+    });
+  }
+
+  abs(n: number): number {
+    return Math.abs(n);
+  }
+
+  trackTrend(_i: number, p: EvaluationTrendPoint): string {
+    return `${p.targetType}-${p.targetId}`;
+  }
 
   private readonly today = new Date().toISOString().slice(0, 10);
 
   ngOnInit(): void {
     this.journal.set(readJournal());
+    if (!this.auth.isStaff()) {
+      this.auth.getMyEvaluationTrend().subscribe({
+        next: (r) => this.trend.set(r.points ?? []),
+        error: () => {
+          // کارت روند اختیاری است
+        }
+      });
+    }
     this.auth.getDashboard().subscribe({
       next: (d) => this.data.set(d),
       error: (err) => this.error.set(err?.error?.message ?? 'خطا در دریافت داشبورد')

@@ -502,6 +502,16 @@ export interface CreateEvaluationPayload {
   status?: string | null;
 }
 
+/** یک نقطه از روند امتیازهای مربی (endpoint: /api/evaluations/my-trend). */
+export interface EvaluationTrendPoint {
+  targetType: string;
+  targetId: number;
+  title: string;
+  evaluatedAt: string;
+  percent: number | null;
+  status: string;
+}
+
 export interface UpdateEvaluationPayload {
   scores?: string | null;
   overallComment?: string | null;
