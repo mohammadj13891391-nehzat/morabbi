@@ -6,8 +6,8 @@ import { AuthService } from '../../core/services/api.service';
 import { FeedbackUiService } from '../../core/services/feedback-ui.service';
 import { extractDocText } from '../../core/utils/docx';
 import { LESSON_PLAN_RULES, prefillFromText } from '../../core/utils/text-prefill';
-import { pickQuote, pickTerm, PLAN_BENEFITS } from '../../core/utils/motivation';
-import { addJournalEntry } from '../../core/utils/journal';
+import { pickSituationalQuote, pickTerm, quoteSituationFrom, PLAN_BENEFITS } from '../../core/utils/motivation';
+import { addJournalEntry, latestJournalFor, type JournalEntry } from '../../core/utils/journal';
 import { speechSupported, SpeechSession, startSpeech } from '../../core/utils/speech';
 import { toFaDigits } from '../../core/utils/jalali';
 import {
@@ -64,6 +64,15 @@ interface FieldDef {
   ta?: boolean;
   /** در حالت ساده (بازخورد #۷) فقط فیلدهای core نمایش داده می‌شوند */
   core?: boolean;
+}
+
+/** پیشنهاد حاشیه‌ای AI — هرگز خودش متن را جایگزین نمی‌کند. */
+interface AiSuggestion {
+  key: string;
+  label: string;
+  text: string;
+  /** آیا کادر از قبل پر بوده (جایگزینی فقط با تأیید مربی). */
+  hadValue: boolean;
 }
 
 interface SectionDef {
@@ -175,6 +184,12 @@ const emptyForm = (): PlanForm => ({
       .autosave-chip { font-size: 12px; color: #2e7d32; margin-top: 4px; }
       .why-card { background: #fbf9f4; }
       .why-quote { font-size: 14px; line-height: 1.9; }
+      .ai-panel { border: 1px dashed #7e57c2; background: #f6f2fd; border-radius: 10px; padding: 10px 12px; margin-top: 10px; }
+      .ai-head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+      .ai-row { display: flex; gap: 10px; align-items: flex-start; padding: 6px 0; border-top: 1px solid #e5dbf5; flex-wrap: wrap; }
+      .ai-label { font-weight: 600; min-width: 130px; font-size: 13px; }
+      .ai-occupied { color: #b26a00; font-weight: 400; font-size: 12px; }
+      .ai-text { flex: 1; min-width: 220px; font-size: 13px; color: #4527a0; background: #fff; border-radius: 6px; padding: 4px 8px; }
       .why-term { font-size: 12.5px; color: #4b6355; margin: 6px 0 2px; line-height: 1.8; }
       .why-src { color: var(--lp-muted, #8a8578); font-size: 12px; }
       .why-toggle {
@@ -218,6 +233,8 @@ const emptyForm = (): PlanForm => ({
       }
       .done-card h3 { margin: 0 0 6px; }
       .done-count { color: #2e7d32; font-weight: 600; margin: 0 0 8px; }
+      .done-impact { color: #1565c0; margin: 0 0 6px; }
+      .done-prev { background: #f1f8e9; border-right: 3px solid #7cb342; padding: 6px 10px; border-radius: 6px; font-size: 13px; margin: 0 0 6px; }
       .done-card .field { margin-top: 10px; }
     `,
   ],
@@ -272,9 +289,24 @@ const emptyForm = (): PlanForm => ({
             [disabled]="aiBusy() || busy() || !form.subject.trim()"
             (click)="generateWithAi()"
           >
-            {{ aiBusy() ? 'در حال تدوین با AI...' : 'تدوین خودکار با AI' }}
+            {{ aiBusy() ? 'در حال فکر کردن…' : '💡 پیشنهاد AI برای حاشیهٔ کار' }}
           </button>
-          <small style="color: var(--lp-muted); margin-right: 10px">با موضوع بالا، فیلدهای خالی را پر می‌کند</small>
+          <small style="color: var(--lp-muted); margin-right: 10px">پیشنهادها را خودت انتخاب می‌کنی؛ مالکیت متن با توست</small>
+        </div>
+        <div class="ai-panel" *ngIf="aiSuggestions().length > 0">
+          <div class="ai-head">
+            <strong>پیشنهاد AI 🖋 — هیچ کادری خودش پر نمی‌شود</strong>
+            <span style="flex: 1"></span>
+            <button type="button" class="btn btn-sm" (click)="applyAllEmpty()">فقط کادرهای خالی را پر کن</button>
+            <button type="button" class="btn btn-secondary btn-sm" (click)="dismissAi()">رد همه</button>
+          </div>
+          <div class="ai-row" *ngFor="let s of aiSuggestions()">
+            <div class="ai-label">{{ s.label }} <span class="ai-occupied" *ngIf="s.hadValue">(کادر پر است)</span></div>
+            <div class="ai-text">{{ s.text }}</div>
+            <button type="button" class="btn btn-secondary btn-sm" (click)="applySuggestion(s)">
+              {{ s.hadValue ? 'جایگزینی' : '➕ افزودن' }}
+            </button>
+          </div>
         </div>
         <div class="grid-2">
           <div class="field">
@@ -405,6 +437,10 @@ const emptyForm = (): PlanForm => ({
       <div class="done-card">
         <h3>✓ طرح ثبت شد</h3>
         <p class="done-count" *ngIf="doneCount() !== null">این {{ toFa(doneCount()!) }}مین طرح شما در این ماه است.</p>
+        <p class="done-impact" *ngIf="doneImpact()">{{ doneImpact() }}</p>
+        <p class="done-prev" *ngIf="prevJournal() as pj">
+          آخرین بازاندیشی‌ات: «{{ pj.next || pj.better }}» — اگر محقق شد، آفرین؛ اگر نشد، همین‌جا نسخهٔ بهتری بنویس.
+        </p>
         <p class="hint">اختیاری — ده ثانیه وقت بگذار؛ هفتهٔ بعد از همین‌جا ادامه می‌دهی:</p>
         <div class="field"><label>یک چیز که خوب بود</label><input name="rg" [(ngModel)]="reflectGood" /></div>
         <div class="field"><label>یک چیز که بهتر شود</label><input name="rb" [(ngModel)]="reflectBetter" /></div>
@@ -439,6 +475,7 @@ export class LessonPlanFormComponent implements OnInit, OnDestroy {
   readonly openBookId = signal<number | null>(null);
   readonly bookContents = signal<Record<number, string>>({});
   readonly aiBusy = signal(false);
+  readonly aiSuggestions = signal<AiSuggestion[]>([]);
   readonly info = signal<string | null>(null);
   // بازخورد #۷: حالت ساده + واردکردن ورد/متن
   readonly simple = signal(localStorage.getItem('morabbi.plan.simple') === '1');
@@ -447,7 +484,9 @@ export class LessonPlanFormComponent implements OnInit, OnDestroy {
   form: PlanForm = emptyForm();
 
   // ——— انگیزه (چرایی + نقل روز) ———
-  readonly quote = signal(pickQuote('plan'));
+  readonly quote = signal(
+    pickSituationalQuote('plan', quoteSituationFrom(localStorage.getItem('morabbi.plan.lastSubmit')))
+  );
   readonly term = signal(pickTerm());
   readonly benefits = signal<string[]>(PLAN_BENEFITS);
   readonly whyOpen = signal(localStorage.getItem('morabbi.why.plan') !== '0');
@@ -608,6 +647,8 @@ export class LessonPlanFormComponent implements OnInit, OnDestroy {
   readonly done = signal(false);
   readonly doneId = signal<number | null>(null);
   readonly doneCount = signal<number | null>(null);
+  readonly doneImpact = signal<string | null>(null);
+  readonly prevJournal = signal<JournalEntry | null>(null);
   reflectGood = '';
   reflectBetter = '';
   reflectNext = '';
@@ -698,6 +739,21 @@ export class LessonPlanFormComponent implements OnInit, OnDestroy {
     const idParam = this.route.snapshot.paramMap.get('id');
     const id = idParam ? Number(idParam) : null;
 
+    // وضعیت «بعد از ارزیابی درخشان» — نقل تشویقی همان لحظه
+    if (!this.auth.isStaff()) {
+      this.auth.getMyEvaluationTrend('lesson_plan', 1).subscribe({
+        next: (r) => {
+          const p = (r.points ?? [])[0];
+          if (p && p.percent !== null && p.percent >= 85) {
+            this.quote.set(pickSituationalQuote('plan', 'praised'));
+          }
+        },
+        error: () => {
+          // کارت انگیزه اختیاری است
+        }
+      });
+    }
+
     this.auth.getBranches().subscribe((b) => {
       this.branches.set(b);
       if (!this.editId() && this.auth.user()?.branchId) {
@@ -759,7 +815,7 @@ export class LessonPlanFormComponent implements OnInit, OnDestroy {
   generateWithAi(): void {
     const subject = this.form.subject.trim();
     if (!subject) {
-      this.error.set('برای تدوین با AI، موضوع را وارد کنید.');
+      this.error.set('برای پیشنهاد AI، موضوع را وارد کنید.');
       return;
     }
     this.aiBusy.set(true);
@@ -772,21 +828,30 @@ export class LessonPlanFormComponent implements OnInit, OnDestroy {
           this.error.set('AI طرحی به‌صورت ساختاریافته برنگرداند. دوباره تلاش کنید.');
           return;
         }
-        const filled = this.applyAiPlan(res.plan);
-        this.info.set(
-          filled > 0 ? `${filled} فیلد با AI پر شد. پیش از ذخیره بررسی کنید.` : 'فیلد خالی برای پرکردن با AI یافت نشد.'
-        );
+        const sugg = this.collectAiSuggestions(res.plan);
+        if (sugg.length === 0) {
+          this.info.set('AI چیز تازه‌ای نداشت (پاسخ خالی بود).');
+          return;
+        }
+        this.aiSuggestions.set(sugg);
+        this.info.set(`AI ${sugg.length} پیشنهاد داد — هرکدام را که پسندیدی خودت اضافه کن.`);
       },
       error: (err) => {
         this.aiBusy.set(false);
-        this.error.set(err?.error?.message ?? 'خطا در تدوین با AI');
+        this.error.set(err?.error?.message ?? 'خطا در دریافت پیشنهاد AI');
       }
     });
   }
 
-  private applyAiPlan(plan: Record<string, unknown>): number {
-    let filled = 0;
-    for (const key of Object.keys(plan) as (keyof PlanForm)[]) {
+  /**
+   * AI مربی است نه جانشین: پیشنهادها در حاشیه می‌مانند تا مربی انتخاب کند.
+   * مالکیت متن، منبع افتخار و «کفایت» مربی است.
+   */
+  private collectAiSuggestions(plan: Record<string, unknown>): AiSuggestion[] {
+    const labels: Record<string, string> = {};
+    for (const s of this.sections) for (const f of s.fields) labels[f.key] = f.label;
+    const out: AiSuggestion[] = [];
+    for (const key of Object.keys(plan)) {
       const value = plan[key];
       if (value === null || value === undefined) continue;
       const text = Array.isArray(value)
@@ -796,13 +861,34 @@ export class LessonPlanFormComponent implements OnInit, OnDestroy {
             .join('، ')
         : String(value).trim();
       if (!text) continue;
-      const current = this.form[key];
-      if (typeof current === 'string' && current.trim() === '') {
-        (this.form as unknown as Record<string, unknown>)[key] = text;
-        filled++;
-      }
+      const current = (this.form as unknown as Record<string, unknown>)[key];
+      if (typeof current !== 'string') continue;
+      out.push({ key, label: labels[key] ?? key, text, hadValue: current.trim() !== '' });
     }
-    return filled;
+    return out;
+  }
+
+  applySuggestion(s: AiSuggestion): void {
+    const cur = (this.form as unknown as Record<string, unknown>)[s.key];
+    if (typeof cur === 'string' && cur.trim() !== '' && !confirm(`کادر «${s.label}» پر است. متن فعلی با پیشنهاد AI جایگزین شود؟`)) {
+      return;
+    }
+    (this.form as unknown as Record<string, unknown>)[s.key] = s.text;
+    this.aiSuggestions.update((l) => l.filter((x) => x.key !== s.key));
+  }
+
+  applyAllEmpty(): void {
+    const empties = this.aiSuggestions().filter((s) => !s.hadValue);
+    for (const s of empties) {
+      (this.form as unknown as Record<string, unknown>)[s.key] = s.text;
+    }
+    this.aiSuggestions.update((l) => l.filter((s) => s.hadValue));
+    this.info.set(`${empties.length} کادر خالی با پیشنهاد AI پر شد؛ کادرهای پُر دست‌نخورده ماند.`);
+  }
+
+  dismissAi(): void {
+    this.aiSuggestions.set([]);
+    this.info.set('پیشنهادهای AI رد شد؛ هر وقت خواستی دوباره بگیر.');
   }
 
   addBookToSources(b: BookSummary): void {
@@ -884,6 +970,24 @@ export class LessonPlanFormComponent implements OnInit, OnDestroy {
           this.busy.set(false);
           this.doneId.set(res.lessonPlan.id);
           this.done.set(true);
+          localStorage.setItem('morabbi.plan.lastSubmit', new Date().toISOString());
+          const n = res.lessonPlan.traineeCount || 0;
+          const branchName =
+            this.branches().find((b) => b.id === res.lessonPlan.branchId)?.name ||
+            this.auth.user()?.branchName ||
+            null;
+          if (n > 0) {
+            this.doneImpact.set(
+              `برنامۀ این هفته برای ${n} متربی${branchName ? ` در حلقۀ «${branchName}»` : ''} آماده شد ✓`
+            );
+          } else if (branchName) {
+            this.doneImpact.set(`طرح حلقۀ «${branchName}» ثبت شد ✓`);
+          }
+          const pj = latestJournalFor('plan');
+          if (pj) {
+            this.prevJournal.set(pj);
+            if (!this.reflectNext.trim() && pj.next) this.reflectNext = pj.next;
+          }
           const ym = (res.lessonPlan.createdAt || '').slice(0, 7);
           if (this.auth.isStaff() || !ym) {
             this.doneCount.set(null);

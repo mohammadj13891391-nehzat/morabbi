@@ -6,8 +6,8 @@ import { AuthService } from '../../core/services/api.service';
 import { FeedbackUiService } from '../../core/services/feedback-ui.service';
 import { extractDocText } from '../../core/utils/docx';
 import { prefillFromText, REPORT_RULES } from '../../core/utils/text-prefill';
-import { pickQuote, pickTerm, REPORT_BENEFITS } from '../../core/utils/motivation';
-import { addJournalEntry } from '../../core/utils/journal';
+import { pickSituationalQuote, pickTerm, quoteSituationFrom, REPORT_BENEFITS } from '../../core/utils/motivation';
+import { addJournalEntry, latestJournalFor, type JournalEntry } from '../../core/utils/journal';
 import { speechSupported, SpeechSession, startSpeech } from '../../core/utils/speech';
 import { JalaliDateInputComponent } from '../../shared/jalali-date-input.component';
 import { localTodayIso, toFaDigits } from '../../core/utils/jalali';
@@ -128,6 +128,8 @@ const emptyForm = (): ReportForm => ({
       }
       .done-card h3 { margin: 0 0 6px; }
       .done-count { color: #2e7d32; font-weight: 600; margin: 0 0 8px; }
+      .done-impact { color: #1565c0; margin: 0 0 6px; }
+      .done-prev { background: #f1f8e9; border-right: 3px solid #7cb342; padding: 6px 10px; border-radius: 6px; font-size: 13px; margin: 0 0 6px; }
       .done-card .field { margin-top: 10px; }
     `,
   ],
@@ -382,6 +384,10 @@ const emptyForm = (): ReportForm => ({
       <div class="done-card">
         <h3>✓ نوشته شد</h3>
         <p class="done-count" *ngIf="doneCount() !== null">این {{ toFa(doneCount()!) }}مین یادداشت شما در این ماه است.</p>
+        <p class="done-impact" *ngIf="doneImpact()">{{ doneImpact() }}</p>
+        <p class="done-prev" *ngIf="prevJournal() as pj">
+          هفتۀ قبل نوشتی: «{{ pj.next || pj.better }}» — اگر محقق شد، آفرین؛ اگر نشد، همین‌جا نسخهٔ بهتری بنویس.
+        </p>
         <p class="hint">اختیاری — ده ثانیه وقت بگذار؛ هفتهٔ بعد از همین‌جا ادامه می‌دهی:</p>
         <div class="field"><label>یک چیز که خوب بود</label><input name="rg" [(ngModel)]="reflectGood" /></div>
         <div class="field"><label>یک چیز که بهتر شود</label><input name="rb" [(ngModel)]="reflectBetter" /></div>
@@ -417,8 +423,10 @@ export class ReportFormComponent implements OnInit, OnDestroy {
   importText = '';
   form: ReportForm = emptyForm();
 
-  // ——— انگیزه (چرایی + نقل روز) ———
-  readonly quote = signal(pickQuote('report'));
+  // ——— انگیزه (چرایی + نقل روز/وضعیت) ———
+  readonly quote = signal(
+    pickSituationalQuote('report', quoteSituationFrom(localStorage.getItem('morabbi.report.lastSubmit')))
+  );
   readonly term = signal(pickTerm());
   readonly benefits = signal<string[]>(REPORT_BENEFITS);
   readonly whyOpen = signal(localStorage.getItem('morabbi.why.report') !== '0');
@@ -471,6 +479,10 @@ export class ReportFormComponent implements OnInit, OnDestroy {
   readonly done = signal(false);
   readonly doneId = signal<number | null>(null);
   readonly doneCount = signal<number | null>(null);
+  /** پیام اثر («برای N متربی…» + نام حلقه) به‌جای ریدایرکت سرد. */
+  readonly doneImpact = signal<string | null>(null);
+  /** آخرین بازاندیشیِ پیش از این ثبت — سکان دورۀ بعد. */
+  readonly prevJournal = signal<JournalEntry | null>(null);
   reflectGood = '';
   reflectBetter = '';
   reflectNext = '';
@@ -626,6 +638,21 @@ export class ReportFormComponent implements OnInit, OnDestroy {
     const idParam = this.route.snapshot.paramMap.get('id');
     const id = idParam ? Number(idParam) : null;
 
+    // وضعیت «بعد از ارزیابی درخشان» — نقل تشویقی همان لحظه
+    if (!this.auth.isStaff()) {
+      this.auth.getMyEvaluationTrend('report', 1).subscribe({
+        next: (r) => {
+          const p = (r.points ?? [])[0];
+          if (p && p.percent !== null && p.percent >= 85) {
+            this.quote.set(pickSituationalQuote('report', 'praised'));
+          }
+        },
+        error: () => {
+          // کارت انگیزه اختیاری است
+        }
+      });
+    }
+
     this.auth.getBranches().subscribe((b) => {
       this.branches.set(b);
       if (!this.editId() && this.auth.user()?.branchId) {
@@ -721,6 +748,26 @@ export class ReportFormComponent implements OnInit, OnDestroy {
           this.busy.set(false);
           this.doneId.set(res.report.id);
           this.done.set(true);
+          localStorage.setItem('morabbi.report.lastSubmit', new Date().toISOString());
+          // پیام اثر: نوشتن به «میوۀ» خودش وصل شود
+          const n = res.report.traineeCount || res.report.attendeesCount || 0;
+          const branchName =
+            this.branches().find((b) => b.id === res.report.branchId)?.name ||
+            this.auth.user()?.branchName ||
+            null;
+          if (n > 0) {
+            this.doneImpact.set(
+              `این یادداشت، کارِ شما با ${n} متربی${branchName ? ` در حلقۀ «${branchName}»` : ''} را مستند کرد ✓`
+            );
+          } else if (branchName) {
+            this.doneImpact.set(`گزارش حلقۀ «${branchName}» ثبت شد ✓`);
+          }
+          // سکان دورۀ بعد: «هفتۀ قبل نوشتی…»
+          const pj = latestJournalFor('report');
+          if (pj) {
+            this.prevJournal.set(pj);
+            if (!this.reflectNext.trim() && pj.next) this.reflectNext = pj.next;
+          }
           const ym = (res.report.date || localTodayIso()).slice(0, 7);
           if (this.auth.isStaff()) {
             this.doneCount.set(null);

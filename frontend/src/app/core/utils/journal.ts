@@ -50,3 +50,11 @@ export function readJournal(): JournalEntry[] {
 export function journalCount(): number {
   return readJournal().length;
 }
+
+/** آخرین بازاندیشیِ همان نوع (برای «هفتۀ قبل نوشتی…» — سکانِ دورۀ بعد). */
+export function latestJournalFor(kind: JournalEntry['kind'], before?: string): JournalEntry | null {
+  const list = readJournal().filter(
+    (j) => j.kind === kind && (!before || j.at < before)
+  );
+  return list.length ? list[0] : null;
+}

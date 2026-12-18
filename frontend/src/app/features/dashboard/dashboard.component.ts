@@ -501,6 +501,12 @@ import { toFaDigits } from '../../core/utils/jalali';
             </span>
           </li>
         </ul>
+        <div class="trend-fl" *ngIf="firstVsLast() as f">
+          نخستین ارزیابی: {{ toFa(pct(f.first.percent)) }}٪ ← آخرین: {{ toFa(pct(f.last.percent)) }}٪
+          <span [class.up]="f.diff >= 0" [class.down]="f.diff < 0">
+            ({{ f.diff >= 0 ? 'رشد' : 'افت' }} {{ toFa(abs(f.diff)) }} واحدی)
+          </span>
+        </div>
         <p class="hint">درصد، میانگین وزن‌دار امتیازهای معیارهاست؛ فلش نسبت به ارزیابیِ پیش از آن.</p>
       </ng-container>
     </div>
@@ -828,6 +834,21 @@ import { toFaDigits } from '../../core/utils/jalali';
     .trend-score.down {
       color: #c62828;
     }
+    .trend-fl {
+      margin-top: 8px;
+      font-size: 13px;
+      background: #f3f6fb;
+      padding: 6px 10px;
+      border-radius: 8px;
+    }
+    .trend-fl .up {
+      color: #2e7d32;
+      font-weight: 600;
+    }
+    .trend-fl .down {
+      color: #c62828;
+      font-weight: 600;
+    }
   `
 })
 export class DashboardComponent implements OnInit {
@@ -902,6 +923,15 @@ export class DashboardComponent implements OnInit {
 
   abs(n: number): number {
     return Math.abs(n);
+  }
+
+  /** «نخستین در برابر آخرین» — دیدنِ رشد، ماندگارترین رضایت است. */
+  firstVsLast(): { first: EvaluationTrendPoint; last: EvaluationTrendPoint; diff: number } | null {
+    const list = this.trend().filter((p) => p.percent !== null);
+    if (list.length < 2) return null;
+    const last = list[0];
+    const first = list[list.length - 1];
+    return { first, last, diff: Math.round(last.percent!) - Math.round(first.percent!) };
   }
 
   trackTrend(_i: number, p: EvaluationTrendPoint): string {

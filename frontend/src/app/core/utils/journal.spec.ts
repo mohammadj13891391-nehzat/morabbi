@@ -1,4 +1,4 @@
-import { addJournalEntry, journalCount, readJournal } from './journal';
+import { addJournalEntry, journalCount, latestJournalFor, readJournal } from './journal';
 
 describe('journal (دفتر بازاندیشی)', () => {
   beforeEach(() => localStorage.clear());
@@ -17,5 +17,22 @@ describe('journal (دفتر بازاندیشی)', () => {
     localStorage.setItem('morabbi.journal_v1', '{not json');
     expect(readJournal()).toEqual([]);
     expect(journalCount()).toBe(0);
+  });
+
+  it('آخرین بازاندیشیِ همان نوع را می‌دهد (برای سکان دورۀ بعد)', () => {
+    // دادهٔ قطعی با زمان‌های معلوم (بدون وابستگی به میلی‌ثانیهٔ اجرا)
+    localStorage.setItem(
+      'morabbi.journal_v1',
+      JSON.stringify([
+        { at: '2026-06-01T10:00:00Z', kind: 'report', title: 'ر۲', good: 'چ', better: 'ح', next: 'خ' },
+        { at: '2026-05-24T10:00:00Z', kind: 'plan', title: 'ط۱', good: 'ت', better: 'ث', next: 'گ' },
+        { at: '2026-05-23T10:00:00Z', kind: 'report', title: 'ر۱', good: 'ا', better: 'ب', next: 'پ۱' }
+      ])
+    );
+    expect(latestJournalFor('report')?.title).toBe('ر۲');
+    expect(latestJournalFor('plan')?.title).toBe('ط۱');
+    // با before، ورودی‌های پس از آن لحظه کنار می‌روند (هفتۀ قبل، نه همین لحظه)
+    expect(latestJournalFor('report', '2026-05-25T00:00:00Z')?.title).toBe('ر۱');
+    expect(latestJournalFor('plan', '2026-05-01T00:00:00Z')).toBeNull();
   });
 });

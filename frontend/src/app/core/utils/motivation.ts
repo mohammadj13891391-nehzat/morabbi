@@ -27,6 +27,9 @@ export const REPORT_BENEFITS: string[] = [
 
 export type QuoteKind = 'plan' | 'report';
 
+/** وضعیت مربی در لحظۀ بازکردن فرم — نقل باید با وضعیتی‌که هست حرف بزند، نه تزئینی. */
+export type QuoteSituation = 'normal' | 'fresh' | 'late' | 'praised';
+
 export interface MotivationQuote {
   /** متن نقل (کوتاه، فارسی یا عربی+ترجمه). */
   text: string;
@@ -34,6 +37,8 @@ export interface MotivationQuote {
   source: string;
   /** برای کدام فرم‌ها معتبر است. */
   kinds: QuoteKind[];
+  /** اگر فقط برای وضعیتی خاص است؛ وگرنه برای همه. */
+  situation?: QuoteSituation;
 }
 
 /** نقل‌های دستچین‌شدۀ کوتاه — با نیت انگیزش در لحظۀ نوشتن، نه تزئین. */
@@ -56,12 +61,14 @@ export const MOTIVATION_QUOTES: MotivationQuote[] = [
   {
     text: '«قَیِّدُوا العِلمَ» — دانشی که نوشته نشود، در دسترسِ فردا نمی‌ماند.',
     source: 'پیامبر اکرم (ص)',
-    kinds: ['report', 'plan']
+    kinds: ['report', 'plan'],
+    situation: 'fresh'
   },
   {
     text: '«مَنْ سَاوَى یَوْمَاهُ فَقَدْ تَغَابَّ» — روزی که چیزی به افزودن ندارد، ضرر کرده است.',
     source: 'امام علی (ع)',
-    kinds: ['plan', 'report']
+    kinds: ['plan', 'report'],
+    situation: 'late'
   },
   {
     text: '«فَإِذَا فَرَغْتَ فَانْصَبْ» — کارِ تمام‌شده، سکوی کارِ بعدی است.',
@@ -86,7 +93,20 @@ export const MOTIVATION_QUOTES: MotivationQuote[] = [
   {
     text: '«التَّدبیرُ قبلَ العملِ یُؤمِنُ من الفَوْت» — برنامه‌ریزی، ایمن‌بخشِ از دست رفتن است.',
     source: 'امام علی (ع)، غررالحکم',
-    kinds: ['plan']
+    kinds: ['plan'],
+    situation: 'fresh'
+  },
+  {
+    text: '«أَحَبُّ الأَعْمَالِ إِلَى اللهِ أَدْوَمُهَا وَإِنْ قَلَّ» — تداوم ارزشمندتر از حجم است؛ امروز با همین چند خط برگرد.',
+    source: 'پیامبر اکرم (ص)',
+    kinds: ['plan', 'report'],
+    situation: 'late'
+  },
+  {
+    text: '«إِنَّ اللهَ كَتَبَ الإِحْسَانَ عَلَى كُلِّ شَیْءٍ» — کارِ نیکو به سرحدِ احسان رسید؛ همین دقت را هفتهٔ بعد هم ببند.',
+    source: 'پیامبر اکرم (ص)',
+    kinds: ['plan', 'report'],
+    situation: 'praised'
   }
 ];
 
@@ -100,6 +120,36 @@ export function pickQuote(kind: QuoteKind, seed = dayIndex()): MotivationQuote {
   const pool = MOTIVATION_QUOTES.filter((q) => q.kinds.includes(kind));
   const list = pool.length ? pool : MOTIVATION_QUOTES;
   return list[Math.abs(seed) % list.length];
+}
+
+/**
+ * نقلِ وضعیت‌محور: اگر برای وضعیتی خاص نقلِ دستچین‌شده‌ای هست همان،
+ * وگرنه همان نقلِ روز. (اولین طرح هفته / وقفۀ چندروزه / ارزیابی درخشان)
+ */
+export function pickSituationalQuote(
+  kind: QuoteKind,
+  situation: QuoteSituation,
+  seed = dayIndex()
+): MotivationQuote {
+  if (situation !== 'normal') {
+    const hit = MOTIVATION_QUOTES.find(
+      (q) => q.situation === situation && q.kinds.includes(kind)
+    );
+    if (hit) return hit;
+  }
+  return pickQuote(kind, seed);
+}
+
+/**
+ * وضعیت از روی آخرین ثبت (برچسب زمانی localStorage):
+ * بدون سابقه → «fresh» (آغاز)؛ وقفۀ ≥۳ روز → «late»؛ در جریان → «normal».
+ */
+export function quoteSituationFrom(lastIso: string | null, now = new Date()): QuoteSituation {
+  if (!lastIso) return 'fresh';
+  const t = new Date(lastIso).getTime();
+  if (Number.isNaN(t)) return 'normal';
+  const days = (now.getTime() - t) / 86_400_000;
+  return days >= 3 ? 'late' : 'normal';
 }
 
 export interface TarbiyatiTerm {
