@@ -1,11 +1,15 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject, OnInit, signal } from '@angular/core';
+import { Component, inject, OnDestroy, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AuthService } from '../../core/services/api.service';
 import { FeedbackUiService } from '../../core/services/feedback-ui.service';
 import { extractDocText } from '../../core/utils/docx';
 import { LESSON_PLAN_RULES, prefillFromText } from '../../core/utils/text-prefill';
+import { pickQuote, PLAN_BENEFITS } from '../../core/utils/motivation';
+import { addJournalEntry } from '../../core/utils/journal';
+import { speechSupported, SpeechSession, startSpeech } from '../../core/utils/speech';
+import { toFaDigits } from '../../core/utils/jalali';
 import {
   BookSummary,
   Branch,
@@ -166,14 +170,81 @@ const emptyForm = (): PlanForm => ({
 @Component({
   selector: 'app-lesson-plan-form',
   imports: [CommonModule, FormsModule],
+  styles: [
+    `
+      .autosave-chip { font-size: 12px; color: #2e7d32; margin-top: 4px; }
+      .why-card { background: #fbf9f4; }
+      .why-quote { font-size: 14px; line-height: 1.9; }
+      .why-src { color: var(--lp-muted, #8a8578); font-size: 12px; }
+      .why-toggle {
+        background: none;
+        border: none;
+        color: inherit;
+        cursor: pointer;
+        font: inherit;
+        font-size: 12px;
+        padding: 6px 0 0;
+        opacity: 0.8;
+      }
+      .why-list { margin: 8px 0 0; padding-inline-start: 20px; font-size: 13px; line-height: 2; }
+      .label-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+      .voice-btn {
+        border: 1px solid var(--lp-border, #d7d3ca);
+        background: #fff;
+        border-radius: 8px;
+        padding: 3px 10px;
+        font-size: 12px;
+        cursor: pointer;
+      }
+      .voice-btn.rec { border-color: #c62828; color: #c62828; }
+      .done-overlay {
+        position: fixed;
+        inset: 0;
+        background: rgba(20, 18, 14, 0.45);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 60;
+        padding: 16px;
+      }
+      .done-card {
+        background: #fff;
+        border-radius: 14px;
+        padding: 20px 22px;
+        max-width: 460px;
+        width: 100%;
+        box-shadow: 0 12px 40px rgba(0, 0, 0, 0.25);
+      }
+      .done-card h3 { margin: 0 0 6px; }
+      .done-count { color: #2e7d32; font-weight: 600; margin: 0 0 8px; }
+      .done-card .field { margin-top: 10px; }
+    `,
+  ],
   template: `
     <div class="page-header">
-      <h1 class="page-title">{{ editId() ? 'ویرایش طرح درس' : 'طرح درس جدید' }}</h1>
-      <div style="display:flex;gap:8px;margin-top:6px">
+      <div>
+        <h1 class="page-title">{{ editId() ? 'ویرایش طرح درس' : 'طرح درس جدید' }}</h1>
+        <p class="autosave-chip" *ngIf="autoSavedAt()">✓ پیش‌نویس خودکار ذخیره شد ({{ autoSavedAt() }})</p>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:6px;flex-wrap:wrap">
         <button type="button" class="btn btn-secondary btn-sm" (click)="toggleSimple()">
           {{ simple() ? 'نمایش همهٔ بخش‌ها' : 'حالت ساده (فقط کادرهای اصلی)' }}
         </button>
+        <button *ngIf="!editId()" type="button" class="btn btn-secondary btn-sm" (click)="copyFromLast()">
+          📋 از روی آخرین طرح
+        </button>
       </div>
+    </div>
+
+    <!-- انگیزه: نقل روز + هفت فایدهٔ طرح درس از سند کتاب -->
+    <div class="card why-card" style="margin-top: 12px">
+      <div class="why-quote">{{ quote().text }} <span class="why-src">— {{ quote().source }}</span></div>
+      <button type="button" class="why-toggle" (click)="toggleWhy()">
+        {{ whyOpen() ? '▾ بستن «چرا طرح درس می‌نویسیم؟»' : '▸ چرا اصلاً طرح درس می‌نویسیم؟' }}
+      </button>
+      <ul class="why-list" *ngIf="whyOpen()">
+        <li *ngFor="let b of benefits()">{{ b }}</li>
+      </ul>
     </div>
 
     <div class="alert alert-error" *ngIf="error()">{{ error() }}</div>
@@ -274,7 +345,18 @@ const emptyForm = (): PlanForm => ({
         <h3 class="card-title">{{ s.title }}</h3>
         <div class="grid-2">
           <div class="field" *ngFor="let f of visibleFields(s)">
-            <label>{{ f.label }}</label>
+            <div class="label-row">
+              <label>{{ f.label }}</label>
+              <button
+                *ngIf="f.ta && voiceOk() && VOICE_KEYS.has(f.key)"
+                type="button"
+                class="voice-btn"
+                [class.rec]="listening()"
+                (click)="toggleVoice(f.key)"
+              >
+                {{ listening() ? '🔴 در حال شنیدن… (برای توقف بزنید)' : '🎙 گفتار' }}
+              </button>
+            </div>
             <textarea *ngIf="f.ta" [name]="f.key" [(ngModel)]="form[f.key]"></textarea>
             <input *ngIf="!f.ta" [name]="f.key" [(ngModel)]="form[f.key]" />
           </div>
@@ -308,18 +390,36 @@ const emptyForm = (): PlanForm => ({
         </div>
       </div>
 
-      <div style="display: flex; gap: 10px; margin-top: 18px; justify-content: flex-end">
+      <div style="display: flex; gap: 10px; margin-top: 18px; justify-content: flex-end; flex-wrap: wrap">
         <button type="button" class="btn btn-secondary" (click)="cancel()">انصراف</button>
-        <button class="btn" [disabled]="busy()">{{ editId() ? 'ذخیره تغییرات' : 'ثبت طرح' }}</button>
+        <button *ngIf="!editId()" type="button" class="btn btn-secondary" [disabled]="busy()" (click)="saveDraftLocal()">💾 فعلاً همین؛ ادامه می‌دهم</button>
+        <button type="button" class="btn btn-secondary" [disabled]="busy()" (click)="submitAs('DRAFT')">ذخیره پیش‌نویس</button>
+        <button class="btn" [disabled]="busy()" (click)="submitAs('SUBMITTED')">{{ busy() ? 'در حال ذخیره...' : (editId() ? 'ذخیره تغییرات' : '✓ ثبت طرح') }}</button>
       </div>
     </form>
+
+    <!-- آیین ۳ خطی پایان -->
+    <div class="done-overlay" *ngIf="done()">
+      <div class="done-card">
+        <h3>✓ طرح ثبت شد</h3>
+        <p class="done-count" *ngIf="doneCount() !== null">این {{ toFa(doneCount()!) }}مین طرح شما در این ماه است.</p>
+        <p class="hint">اختیاری — ده ثانیه وقت بگذار؛ هفتهٔ بعد از همین‌جا ادامه می‌دهی:</p>
+        <div class="field"><label>یک چیز که خوب بود</label><input name="rg" [(ngModel)]="reflectGood" /></div>
+        <div class="field"><label>یک چیز که بهتر شود</label><input name="rb" [(ngModel)]="reflectBetter" /></div>
+        <div class="field"><label>برای هفتهٔ بعد…</label><input name="rn" [(ngModel)]="reflectNext" /></div>
+        <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap">
+          <button type="button" class="btn btn-secondary" (click)="finishJournal(false)">بی‌خیال، فقط برو</button>
+          <button type="button" class="btn" (click)="finishJournal(true)">ثبت بازاندیشی و ادامه</button>
+        </div>
+      </div>
+    </div>
 
     <ng-template #loading>
       <div class="card"><div class="empty">در حال بارگذاری...</div></div>
     </ng-template>
   `
 })
-export class LessonPlanFormComponent implements OnInit {
+export class LessonPlanFormComponent implements OnInit, OnDestroy {
   private readonly auth = inject(AuthService);
   private readonly feedbackUi = inject(FeedbackUiService);
   private readonly router = inject(Router);
@@ -343,6 +443,191 @@ export class LessonPlanFormComponent implements OnInit {
   readonly importBusy = signal(false);
   importText = '';
   form: PlanForm = emptyForm();
+
+  // ——— انگیزه (چرایی + نقل روز) ———
+  readonly quote = signal(pickQuote('plan'));
+  readonly benefits = signal<string[]>(PLAN_BENEFITS);
+  readonly whyOpen = signal(localStorage.getItem('morabbi.why.plan') !== '0');
+  toggleWhy(): void {
+    const v = !this.whyOpen();
+    this.whyOpen.set(v);
+    localStorage.setItem('morabbi.why.plan', v ? '1' : '0');
+  }
+
+  // ——— چابکی: پیش‌نویس خودکار + حافظه + کپی از آخرین ———
+  private readonly draftKey = 'morabbi_plan_draft_v1';
+  private lastDraftJson = '';
+  private autoTimer: ReturnType<typeof setInterval> | null = null;
+  readonly autoSavedAt = signal<string | null>(null);
+  readonly toFa = toFaDigits;
+
+  saveDraftLocal(): void {
+    try {
+      const json = JSON.stringify(this.form);
+      localStorage.setItem(this.draftKey, json);
+      this.lastDraftJson = json;
+      this.info.set('پیش‌نویس ذخیره شد؛ هر وقت برگشتی، از همین‌جا ادامه می‌دهی.');
+      this.error.set(null);
+    } catch {
+      this.error.set('ذخیره پیش‌نویس محلی ممکن نشد.');
+    }
+  }
+
+  private loadDraftLocal(): void {
+    try {
+      const raw = localStorage.getItem(this.draftKey);
+      if (!raw) return;
+      const parsed = JSON.parse(raw) as Partial<PlanForm>;
+      this.form = { ...emptyForm(), ...parsed };
+      this.lastDraftJson = raw;
+      this.info.set('پیش‌نویس نیمه‌کاره بازیابی شد.');
+    } catch {
+      // ignore invalid draft
+    }
+  }
+
+  private clearDraftLocal(): void {
+    try {
+      localStorage.removeItem(this.draftKey);
+    } catch {
+      // ignore
+    }
+  }
+
+  private autoTick(): void {
+    if (this.editId() || this.done()) return;
+    const json = JSON.stringify(this.form);
+    if (json === this.lastDraftJson) return;
+    try {
+      localStorage.setItem(this.draftKey, json);
+      this.lastDraftJson = json;
+      const d = new Date();
+      this.autoSavedAt.set(toFaDigits(`${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`));
+    } catch {
+      // ignore
+    }
+  }
+
+  private persistDefaults(): void {
+    try {
+      const f = this.form;
+      localStorage.setItem(
+        'morabbi.plan.defaults',
+        JSON.stringify({
+          branchId: f.branchId,
+          grade: f.grade,
+          sessionCount: f.sessionCount,
+          teachingMethod: f.teachingMethod,
+          planType: f.planType,
+          approach: f.approach,
+          traineeCount: f.traineeCount
+        })
+      );
+    } catch {
+      // ignore
+    }
+  }
+
+  private applyDefaults(): void {
+    try {
+      const raw = localStorage.getItem('morabbi.plan.defaults');
+      if (!raw) return;
+      const d = JSON.parse(raw) as Partial<PlanForm>;
+      this.form = { ...this.form, ...d };
+    } catch {
+      // ignore
+    }
+  }
+
+  /** تنظیمات ثابت را از آخرین طرح برمی‌دارد (متن طرح عمداً کپی نمی‌شود). */
+  copyFromLast(): void {
+    this.auth.getLessonPlans().subscribe({
+      next: (list) => {
+        const uid = this.auth.user()?.id;
+        const mine = list
+          .filter((p) => !this.auth.isStaff() || !uid || p.instructorId === uid)
+          .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+        const last = mine[0];
+        if (!last) {
+          this.info.set('طری برای الگوگیری یافت نشد.');
+          return;
+        }
+        const f = this.form;
+        if (!f.grade && last.grade) f.grade = last.grade;
+        if (f.sessionCount === '1' && last.sessionCount > 1) f.sessionCount = String(last.sessionCount);
+        if (!f.teachingMethod && last.teachingMethod) f.teachingMethod = last.teachingMethod;
+        if (!f.approach && last.approach) f.approach = last.approach;
+        if (f.traineeCount === '0' && last.traineeCount) f.traineeCount = String(last.traineeCount);
+        if (f.branchId == null && last.branchId) f.branchId = last.branchId;
+        this.info.set(`تنظیمات ثابت از «${last.title}» (آخرین طرح) گرفته شد.`);
+      },
+      error: () => this.error.set('دریافت آخرین طرح ممکن نشد.')
+    });
+  }
+
+  // ——— گفتار به متن ———
+  readonly listening = signal(false);
+  private speech: SpeechSession | null = null;
+  /** فقط کادرهای پُرمحتوا دکمهٔ گفتار می‌گیرند تا شلوغ نشود. */
+  readonly VOICE_KEYS = new Set(['contentOutline', 'presentationPhase', 'summaryPhase', 'objectives', 'generalObjective']);
+  voiceOk(): boolean {
+    return speechSupported();
+  }
+
+  toggleVoice(field: keyof PlanForm): void {
+    if (this.listening()) {
+      this.stopSpeech();
+      return;
+    }
+    this.error.set(null);
+    this.speech = startSpeech({
+      onFinal: (t) => {
+        const box = this.form[field];
+        const cur = typeof box === 'string' ? box.trim() : '';
+        (this.form[field] as unknown as string) = cur ? `${cur} ${t}` : t;
+      },
+      onError: (m) => {
+        this.error.set(m);
+        this.listening.set(false);
+      },
+      onEnd: () => this.listening.set(false)
+    });
+    if (this.speech) this.listening.set(true);
+  }
+
+  private stopSpeech(): void {
+    this.speech?.stop();
+    this.speech = null;
+    this.listening.set(false);
+  }
+
+  // ——— آیین پایان ———
+  readonly done = signal(false);
+  readonly doneId = signal<number | null>(null);
+  readonly doneCount = signal<number | null>(null);
+  reflectGood = '';
+  reflectBetter = '';
+  reflectNext = '';
+
+  finishJournal(save: boolean): void {
+    if (
+      save &&
+      (this.reflectGood.trim() || this.reflectBetter.trim() || this.reflectNext.trim())
+    ) {
+      addJournalEntry({
+        kind: 'plan',
+        title: this.form.title || 'طرح درس',
+        good: this.reflectGood.trim(),
+        better: this.reflectBetter.trim(),
+        next: this.reflectNext.trim()
+      });
+    }
+    this.feedbackUi.nudgeWith('طرح درس ذخیره شد؛ چیزی کم یا مبهم بود؟', {
+      message: 'بازخورد دربارهٔ فرم طرح درس: ',
+      category: 'ux'
+    });
+    this.router.navigate(['/lesson-plans', this.doneId()]);
+  }
 
   toggleSimple(): void {
     const v = !this.simple();
@@ -426,9 +711,17 @@ export class LessonPlanFormComponent implements OnInit {
         error: (err) => this.error.set(err?.error?.message ?? 'خطا در دریافت طرح')
       });
     } else {
+      this.applyDefaults();
+      this.loadDraftLocal();
       this.ready.set(true);
     }
     this.showBranch.set(this.auth.isStaff());
+    this.autoTimer = setInterval(() => this.autoTick(), 10_000);
+  }
+
+  ngOnDestroy(): void {
+    if (this.autoTimer) clearInterval(this.autoTimer);
+    this.stopSpeech();
   }
 
   cancel(): void {
@@ -522,7 +815,16 @@ export class LessonPlanFormComponent implements OnInit {
   }
 
   submit(): void {
+    this.submitAs(this.form.status === 'SUBMITTED' ? 'SUBMITTED' : 'DRAFT');
+  }
+
+  submitAs(status: 'DRAFT' | 'SUBMITTED'): void {
     const f = this.form;
+    if (!f.title.trim()) {
+      this.error.set('عنوان طرح الزامی است.');
+      return;
+    }
+    f.status = status;
     const payload: CreateLessonPlanPayload = {
       title: f.title.trim(),
       subject: f.subject || null,
@@ -572,6 +874,25 @@ export class LessonPlanFormComponent implements OnInit {
       : this.auth.createLessonPlan(payload);
     obs.subscribe({
       next: (res) => {
+        this.clearDraftLocal();
+        this.persistDefaults();
+        this.stopSpeech();
+        if (status === 'SUBMITTED') {
+          this.busy.set(false);
+          this.doneId.set(res.lessonPlan.id);
+          this.done.set(true);
+          const ym = (res.lessonPlan.createdAt || '').slice(0, 7);
+          if (this.auth.isStaff() || !ym) {
+            this.doneCount.set(null);
+          } else {
+            this.auth.getLessonPlans().subscribe({
+              next: (list) =>
+                this.doneCount.set(list.filter((p) => (p.createdAt || '').slice(0, 7) === ym).length),
+              error: () => this.doneCount.set(null)
+            });
+          }
+          return;
+        }
         this.feedbackUi.nudgeWith('طرح درس ذخیره شد؛ چیزی کم یا مبهم بود؟', {
           message: 'بازخورد دربارهٔ فرم طرح درس: ',
           category: 'ux'

@@ -1,11 +1,16 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject, OnInit, signal } from '@angular/core';
+import { Component, inject, OnDestroy, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AuthService } from '../../core/services/api.service';
 import { FeedbackUiService } from '../../core/services/feedback-ui.service';
 import { extractDocText } from '../../core/utils/docx';
 import { prefillFromText, REPORT_RULES } from '../../core/utils/text-prefill';
+import { pickQuote, REPORT_BENEFITS } from '../../core/utils/motivation';
+import { addJournalEntry } from '../../core/utils/journal';
+import { speechSupported, SpeechSession, startSpeech } from '../../core/utils/speech';
+import { JalaliDateInputComponent } from '../../shared/jalali-date-input.component';
+import { localTodayIso, toFaDigits } from '../../core/utils/jalali';
 import { Branch, CreateReportPayload, DailyReport, TargetStatus } from '../../core/models/morabbi.models';
 
 interface ReportForm {
@@ -74,16 +79,70 @@ const emptyForm = (): ReportForm => ({
 
 @Component({
   selector: 'app-report-form',
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, JalaliDateInputComponent],
+  styles: [
+    `
+      .autosave-chip { font-size: 12px; color: #2e7d32; margin-top: 4px; }
+      .why-card { background: #fbf9f4; }
+      .why-quote { font-size: 14px; line-height: 1.9; }
+      .why-src { color: var(--lp-muted, #8a8578); font-size: 12px; }
+      .why-toggle {
+        background: none;
+        border: none;
+        color: inherit;
+        cursor: pointer;
+        font: inherit;
+        font-size: 12px;
+        padding: 6px 0 0;
+        opacity: 0.8;
+      }
+      .why-list { margin: 8px 0 0; padding-inline-start: 20px; font-size: 13px; line-height: 2; }
+      .label-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+      .voice-btn {
+        border: 1px solid var(--lp-border, #d7d3ca);
+        background: #fff;
+        border-radius: 8px;
+        padding: 3px 10px;
+        font-size: 12px;
+        cursor: pointer;
+      }
+      .voice-btn.rec { border-color: #c62828; color: #c62828; }
+      .done-overlay {
+        position: fixed;
+        inset: 0;
+        background: rgba(20, 18, 14, 0.45);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 60;
+        padding: 16px;
+      }
+      .done-card {
+        background: #fff;
+        border-radius: 14px;
+        padding: 20px 22px;
+        max-width: 460px;
+        width: 100%;
+        box-shadow: 0 12px 40px rgba(0, 0, 0, 0.25);
+      }
+      .done-card h3 { margin: 0 0 6px; }
+      .done-count { color: #2e7d32; font-weight: 600; margin: 0 0 8px; }
+      .done-card .field { margin-top: 10px; }
+    `,
+  ],
   template: `
     <div class="page-header">
       <div>
-        <h1 class="page-title">{{ editId() ? 'ویرایش گزارش' : 'گزارش جدید' }}</h1>
+        <h1 class="page-title">{{ editId() ? 'ویرایش گزارش' : 'یادداشت این هفتهٔ حلقه' }}</h1>
         <p class="hint" *ngIf="!editId()">برای ثبت سریع‌تر می‌توانید از قالب آماده استفاده کنید.</p>
+        <p class="autosave-chip" *ngIf="autoSavedAt()">✓ پیش‌نویس خودکار ذخیره شد ({{ autoSavedAt() }})</p>
       </div>
       <div class="toolbar" style="display:flex;gap:8px;flex-wrap:wrap">
         <button type="button" class="btn btn-secondary btn-sm" (click)="toggleSimple()">
           {{ simple() ? 'نمایش همهٔ کادرها' : 'حالت ساده (کادرهای اصلی)' }}
+        </button>
+        <button *ngIf="!editId()" type="button" class="btn btn-secondary btn-sm" (click)="copyFromLast()">
+          📋 از روی آخرین گزارش
         </button>
         <ng-container *ngIf="!editId()">
           <button type="button" class="btn btn-secondary btn-sm" (click)="applyTemplate('daily')">قالب روزانه</button>
@@ -91,6 +150,17 @@ const emptyForm = (): ReportForm => ({
           <button type="button" class="btn btn-secondary btn-sm" (click)="applyTemplate('weekly')">قالب هفتگی</button>
         </ng-container>
       </div>
+    </div>
+
+    <!-- انگیزه: نقل روز + چرایی (فواید گزارش، نزدیک‌شده به زبان کتاب) -->
+    <div class="card why-card" style="margin-top: 12px">
+      <div class="why-quote">{{ quote().text }} <span class="why-src">— {{ quote().source }}</span></div>
+      <button type="button" class="why-toggle" (click)="toggleWhy()">
+        {{ whyOpen() ? '▾ بستن «چرا گزارش می‌نویسیم؟»' : '▸ چرا اصلاً گزارش می‌نویسیم؟' }}
+      </button>
+      <ul class="why-list" *ngIf="whyOpen()">
+        <li *ngFor="let b of benefits()">{{ b }}</li>
+      </ul>
     </div>
 
     <div class="alert alert-error" *ngIf="error()">{{ error() }}</div>
@@ -106,7 +176,7 @@ const emptyForm = (): ReportForm => ({
           </div>
           <div class="field">
             <label>تاریخ</label>
-            <input name="date" type="date" [(ngModel)]="form.date" dir="ltr" />
+            <app-jalali-date [iso]="form.date" (isoChange)="form.date = $event" />
           </div>
         </div>
         <div class="field" *ngIf="showBranch">
@@ -157,7 +227,18 @@ const emptyForm = (): ReportForm => ({
       <div class="card" style="margin-top: 16px">
         <h3 class="card-title">محتوا</h3>
         <div class="field">
-          <label>متن گزارش</label>
+          <div class="label-row">
+            <label>متن گزارش</label>
+            <button
+              *ngIf="voiceOk()"
+              type="button"
+              class="voice-btn"
+              [class.rec]="listening()"
+              (click)="toggleVoice('content')"
+            >
+              {{ listening() ? '🔴 در حال شنیدن… (برای توقف بزنید)' : '🎙 گفتار به متن' }}
+            </button>
+          </div>
           <textarea name="content" [(ngModel)]="form.content" rows="8"></textarea>
         </div>
         <div class="field">
@@ -288,18 +369,34 @@ const emptyForm = (): ReportForm => ({
 
       <div style="display: flex; gap: 10px; margin-top: 18px; justify-content: flex-end; flex-wrap: wrap">
         <button type="button" class="btn btn-secondary" (click)="cancel()">انصراف</button>
-        <button type="button" class="btn btn-secondary" [disabled]="busy()" (click)="saveDraftLocal()" *ngIf="!editId()">ذخیره پیش‌نویس محلی</button>
+        <button type="button" class="btn btn-secondary" [disabled]="busy()" (click)="saveDraftLocal()" *ngIf="!editId()">💾 فعلاً همین؛ ادامه می‌دهم</button>
         <button type="button" class="btn btn-secondary" [disabled]="busy()" (click)="submitAs('DRAFT')">ذخیره پیش‌نویس</button>
-        <button type="button" class="btn" [disabled]="busy()" (click)="submitAs('SUBMITTED')">{{ busy() ? 'در حال ذخیره...' : (editId() ? 'ذخیره تغییرات' : 'ثبت نهایی گزارش') }}</button>
+        <button type="button" class="btn" [disabled]="busy()" (click)="submitAs('SUBMITTED')">{{ busy() ? 'در حال ذخیره...' : (editId() ? 'ذخیره تغییرات' : '✓ ثبت گزارش') }}</button>
       </div>
     </form>
+
+    <!-- آیین ۳ خطی پایان: رضایتِ کار تمام‌شده + خامِ هفتهٔ بعد -->
+    <div class="done-overlay" *ngIf="done()">
+      <div class="done-card">
+        <h3>✓ نوشته شد</h3>
+        <p class="done-count" *ngIf="doneCount() !== null">این {{ toFa(doneCount()!) }}مین یادداشت شما در این ماه است.</p>
+        <p class="hint">اختیاری — ده ثانیه وقت بگذار؛ هفتهٔ بعد از همین‌جا ادامه می‌دهی:</p>
+        <div class="field"><label>یک چیز که خوب بود</label><input name="rg" [(ngModel)]="reflectGood" /></div>
+        <div class="field"><label>یک چیز که بهتر شود</label><input name="rb" [(ngModel)]="reflectBetter" /></div>
+        <div class="field"><label>برای هفتهٔ بعد…</label><input name="rn" [(ngModel)]="reflectNext" /></div>
+        <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap">
+          <button type="button" class="btn btn-secondary" (click)="finishJournal(false)">بی‌خیال، فقط برو</button>
+          <button type="button" class="btn" (click)="finishJournal(true)">ثبت بازاندیشی و ادامه</button>
+        </div>
+      </div>
+    </div>
 
     <ng-template #loading>
       <div class="card"><div class="empty">در حال بارگذاری...</div></div>
     </ng-template>
   `
 })
-export class ReportFormComponent implements OnInit {
+export class ReportFormComponent implements OnInit, OnDestroy {
   private readonly auth = inject(AuthService);
   private readonly feedbackUi = inject(FeedbackUiService);
   private readonly router = inject(Router);
@@ -317,6 +414,159 @@ export class ReportFormComponent implements OnInit {
   readonly importBusy = signal(false);
   importText = '';
   form: ReportForm = emptyForm();
+
+  // ——— انگیزه (چرایی + نقل روز) ———
+  readonly quote = signal(pickQuote('report'));
+  readonly benefits = signal<string[]>(REPORT_BENEFITS);
+  readonly whyOpen = signal(localStorage.getItem('morabbi.why.report') !== '0');
+  toggleWhy(): void {
+    const v = !this.whyOpen();
+    this.whyOpen.set(v);
+    localStorage.setItem('morabbi.why.report', v ? '1' : '0');
+  }
+
+  // ——— چابکی ———
+  readonly autoSavedAt = signal<string | null>(null);
+  private lastDraftJson = '';
+  private autoTimer: ReturnType<typeof setInterval> | null = null;
+
+  // ——— گفتار به متن ———
+  readonly listening = signal(false);
+  private speech: SpeechSession | null = null;
+  voiceOk(): boolean {
+    return speechSupported();
+  }
+  readonly toFa = toFaDigits;
+
+  toggleVoice(field: 'content'): void {
+    if (this.listening()) {
+      this.stopSpeech();
+      return;
+    }
+    this.error.set(null);
+    this.speech = startSpeech({
+      onFinal: (t) => {
+        const cur = (this.form[field] || '').trim();
+        this.form[field] = cur ? `${cur} ${t}` : t;
+      },
+      onError: (m) => {
+        this.error.set(m);
+        this.listening.set(false);
+      },
+      onEnd: () => this.listening.set(false)
+    });
+    if (this.speech) this.listening.set(true);
+  }
+
+  private stopSpeech(): void {
+    this.speech?.stop();
+    this.speech = null;
+    this.listening.set(false);
+  }
+
+  // ——— آیین پایان ———
+  readonly done = signal(false);
+  readonly doneId = signal<number | null>(null);
+  readonly doneCount = signal<number | null>(null);
+  reflectGood = '';
+  reflectBetter = '';
+  reflectNext = '';
+
+  finishJournal(save: boolean): void {
+    if (
+      save &&
+      (this.reflectGood.trim() || this.reflectBetter.trim() || this.reflectNext.trim())
+    ) {
+      addJournalEntry({
+        kind: 'report',
+        title: this.form.subject || 'گزارش',
+        good: this.reflectGood.trim(),
+        better: this.reflectBetter.trim(),
+        next: this.reflectNext.trim()
+      });
+    }
+    this.feedbackUi.nudgeWith('گزارش ذخیره شد؛ چیزی کم یا مبهم بود؟', {
+      message: 'بازخورد دربارهٔ فرم گزارش: ',
+      category: 'ux'
+    });
+    this.router.navigate(['/reports', this.doneId()]);
+  }
+
+  /** پرکردن fieldهای ثابت از آخرین گزارش (متن و موضوع و تاریخ عمداً کپی نمی‌شوند). */
+  copyFromLast(): void {
+    this.auth.getReports().subscribe({
+      next: (list) => {
+        const uid = this.auth.user()?.id;
+        const mine = list
+          .filter((r) => !this.auth.isStaff() || !uid || r.instructorId === uid)
+          .sort((a, b) => (b.date || b.createdAt).localeCompare(a.date || a.createdAt));
+        const last = mine[0];
+        if (!last) {
+          this.info.set('گزارشی برای الگوگیری یافت نشد.');
+          return;
+        }
+        const f = this.form;
+        const texts: (keyof ReportForm)[] = ['reportPattern', 'reportStyle', 'planType', 'approach', 'audience'];
+        for (const k of texts) {
+          const src = last[k as keyof DailyReport];
+          if (typeof src === 'string' && src && !f[k]) (f as unknown as Record<string, unknown>)[k] = src;
+        }
+        if (!f.attendeesCount && last.attendeesCount) f.attendeesCount = last.attendeesCount;
+        if (!f.traineeCount && last.traineeCount) f.traineeCount = last.traineeCount;
+        if (f.branchId == null && last.branchId) f.branchId = last.branchId;
+        this.info.set(`تنظیمات ثابت از «${last.subject}» (آخرین گزارش) گرفته شد؛ متن را خودتان بنویسید.`);
+      },
+      error: () => this.error.set('دریافت آخرین گزارش ممکن نشد.')
+    });
+  }
+
+  private persistDefaults(): void {
+    try {
+      const f = this.form;
+      localStorage.setItem(
+        'morabbi.report.defaults',
+        JSON.stringify({
+          branchId: f.branchId,
+          reportPattern: f.reportPattern,
+          reportStyle: f.reportStyle,
+          planType: f.planType,
+          approach: f.approach,
+          audience: f.audience,
+          attendeesCount: f.attendeesCount,
+          traineeCount: f.traineeCount
+        })
+      );
+    } catch {
+      // ignore
+    }
+  }
+
+  /** پیش‌فرض‌های دفعۀ قبل (فقط فرم تازه و بدون پیش‌نویس). */
+  private applyDefaults(): void {
+    try {
+      const raw = localStorage.getItem('morabbi.report.defaults');
+      if (!raw) return;
+      const d = JSON.parse(raw) as Partial<ReportForm>;
+      this.form = { ...this.form, ...d };
+    } catch {
+      // ignore
+    }
+  }
+
+  /** هر ۱۰ ثانیه، اگر چیزی عوض شده بود، پیش‌نویس محلی را تازه می‌کند. */
+  private autoTick(): void {
+    if (this.editId() || this.done()) return;
+    const json = JSON.stringify(this.form);
+    if (json === this.lastDraftJson) return;
+    try {
+      localStorage.setItem(this.draftKey, json);
+      this.lastDraftJson = json;
+      const d = new Date();
+      this.autoSavedAt.set(toFaDigits(`${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`));
+    } catch {
+      // ignore
+    }
+  }
 
   toggleSimple(): void {
     const v = !this.simple();
@@ -387,10 +637,17 @@ export class ReportFormComponent implements OnInit {
         error: (err) => this.error.set(err?.error?.message ?? 'خطا در دریافت گزارش')
       });
     } else {
+      this.applyDefaults();
       this.loadDraftLocal();
       this.ready.set(true);
     }
     this.showBranch.set(this.auth.isStaff());
+    this.autoTimer = setInterval(() => this.autoTick(), 10_000);
+  }
+
+  ngOnDestroy(): void {
+    if (this.autoTimer) clearInterval(this.autoTimer);
+    this.stopSpeech();
   }
 
   cancel(): void {
@@ -454,6 +711,25 @@ export class ReportFormComponent implements OnInit {
     obs.subscribe({
       next: (res) => {
         this.clearDraftLocal();
+        this.persistDefaults();
+        this.stopSpeech();
+        if (status === 'SUBMITTED') {
+          // آیین پایان: به‌جای ریدایرکت سرد، یک لحظۀ «تمام شد» + سه خط بازاندیشی
+          this.busy.set(false);
+          this.doneId.set(res.report.id);
+          this.done.set(true);
+          const ym = (res.report.date || localTodayIso()).slice(0, 7);
+          if (this.auth.isStaff()) {
+            this.doneCount.set(null);
+          } else {
+            this.auth.getReports().subscribe({
+              next: (list) =>
+                this.doneCount.set(list.filter((r) => (r.date || '').slice(0, 7) === ym).length),
+              error: () => this.doneCount.set(null)
+            });
+          }
+          return;
+        }
         this.feedbackUi.nudgeWith('گزارش ذخیره شد؛ چیزی کم یا مبهم بود؟', {
           message: 'بازخورد دربارهٔ فرم گزارش: ',
           category: 'ux'
@@ -518,7 +794,9 @@ export class ReportFormComponent implements OnInit {
 
   saveDraftLocal(): void {
     try {
-      localStorage.setItem(this.draftKey, JSON.stringify(this.form));
+      const json = JSON.stringify(this.form);
+      localStorage.setItem(this.draftKey, json);
+      this.lastDraftJson = json;
       this.info.set('پیش‌نویس محلی ذخیره شد. بعداً می‌توانید ادامه دهید.');
       this.error.set(null);
     } catch {
@@ -532,7 +810,8 @@ export class ReportFormComponent implements OnInit {
       if (!raw) return;
       const parsed = JSON.parse(raw) as Partial<ReportForm>;
       this.form = { ...emptyForm(), ...parsed };
-      this.info.set('پیش‌نویس محلی بازیابی شد.');
+      this.lastDraftJson = raw;
+      this.info.set('پیش‌نویس محلی بازیابی شد — ادامه همان کاری که نیمه‌کاره ماند.');
     } catch {
       // Ignore invalid local draft.
     }

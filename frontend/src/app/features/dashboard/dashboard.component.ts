@@ -3,7 +3,9 @@ import { Component, inject, OnInit, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/services/api.service';
 import { DailyTracker, BranchTeamSummary, DashboardData, MorabbiTask, WeeklyKpis, EvaluationMetrics, BranchComparison, SmartReminderResult, StrategicOverview, TrainingReportDigest } from '../../core/models/morabbi.models';
-import { notificationTypeLabel as notificationTypeLabelFn, roleLabel as roleLabelFn } from '../../core/utils/labels';
+import { notificationTypeLabel as notificationTypeLabelFn, roleLabel as roleLabelFn, formatDate } from '../../core/utils/labels';
+import { JournalEntry, readJournal } from '../../core/utils/journal';
+import { toFaDigits } from '../../core/utils/jalali';
 
 @Component({
   selector: 'app-dashboard',
@@ -443,6 +445,32 @@ import { notificationTypeLabel as notificationTypeLabelFn, roleLabel as roleLabe
       </div>
     </div>
 
+    <!-- دفتر بازاندیشی: حاصل همان آیین ۳ خطیِ پایانِ کار -->
+    <div class="card" style="margin-top: 16px">
+      <h3 class="card-title">دفتر بازاندیشی من</h3>
+      <p class="hint" *ngIf="journal().length === 0">
+        پس از هر ثبت، سه خط بنویس (چه خوب بود / چه بهتر شود / برای هفتهٔ بعد). این‌جا مجموعهٔ همان خط‌هاست —
+        آینهٔ رشد خودت، نه کاری اضافه.
+      </p>
+      <ul class="simple-list" *ngIf="journal().length > 0">
+        <li *ngFor="let j of journal().slice(0, 4)" class="simple-item journal-item">
+          <div class="journal-head">
+            <span class="badge">{{ j.kind === 'plan' ? 'طرح' : 'گزارش' }}</span>
+            <strong>{{ j.title }}</strong>
+            <span class="journal-date">{{ formatDate(j.at) }}</span>
+          </div>
+          <div class="journal-lines">
+            <span class="j-good" *ngIf="j.good">✓ {{ j.good }}</span>
+            <span class="j-better" *ngIf="j.better">↻ {{ j.better }}</span>
+            <span class="j-next" *ngIf="j.next">→ {{ j.next }}</span>
+          </div>
+        </li>
+      </ul>
+      <div class="journal-count" *ngIf="journal().length > 0">
+        {{ toFa(journal().length) }} بازاندیشی ثبت‌شده — آخرین‌ها همین‌جا؛ برای ادامه، فقط بنویس.
+      </div>
+    </div>
+
     <div class="grid-2" style="margin-top: 16px">
       <div class="card">
         <h3 class="card-title">وظایف اخیر</h3>
@@ -688,6 +716,44 @@ import { notificationTypeLabel as notificationTypeLabelFn, roleLabel as roleLabe
       color: var(--lp-muted);
       direction: ltr;
     }
+    .journal-item {
+      display: block;
+      border-inline-start: 3px solid var(--lp-border, #e2ddd2);
+      padding-inline-start: 10px;
+      margin-bottom: 10px;
+    }
+    .journal-head {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .journal-date {
+      font-size: 11px;
+      color: var(--lp-muted);
+    }
+    .journal-lines {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      margin-top: 4px;
+      font-size: 13px;
+      line-height: 1.9;
+    }
+    .j-good {
+      color: #2e7d32;
+    }
+    .j-better {
+      color: #b26a00;
+    }
+    .j-next {
+      color: #1565c0;
+    }
+    .journal-count {
+      font-size: 12px;
+      color: var(--lp-muted);
+      margin-top: 6px;
+    }
   `
 })
 export class DashboardComponent implements OnInit {
@@ -710,9 +776,15 @@ export class DashboardComponent implements OnInit {
   readonly trainingMsg = signal<string | null>(null);
   readonly error = signal<string | null>(null);
 
+  /** دفتر بازاندیشی (محلی) + ابزار نمایش */
+  readonly journal = signal<JournalEntry[]>([]);
+  readonly toFa = toFaDigits;
+  readonly formatDate = formatDate;
+
   private readonly today = new Date().toISOString().slice(0, 10);
 
   ngOnInit(): void {
+    this.journal.set(readJournal());
     this.auth.getDashboard().subscribe({
       next: (d) => this.data.set(d),
       error: (err) => this.error.set(err?.error?.message ?? 'خطا در دریافت داشبورد')
