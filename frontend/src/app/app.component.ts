@@ -53,38 +53,41 @@ interface GsGroup {
         </div>
 
         <nav class="nav">
-          <a routerLink="/dashboard" routerLinkActive="active"> <span class="ico">◈</span> داشبورد </a>
-          <a routerLink="/reports" routerLinkActive="active"> <span class="ico">✎</span> گزارش‌های روزانه </a>
-          <a routerLink="/lesson-plans" routerLinkActive="active"> <span class="ico">▤</span> طرح‌های درس </a>
-          <a routerLink="/recognition" routerLinkActive="active"> <span class="ico">★</span> تشویق‌ها و امتیازها </a>
+          <!-- بازخورد #۱: گلیف‌های یونیکد خاص (◈ ▤ ✎ ⌂ …) روی بعضی دستگاه‌ها به‌صورت «؟» رندر می‌شدند؛
+               همه با ایموجی‌هایEmoji&nbsp;1.0 (پشتیبانی جهانی) جایگزین شدند. -->
+          <a routerLink="/dashboard" routerLinkActive="active"> <span class="ico">📊</span> داشبورد </a>
+          <a routerLink="/reports" routerLinkActive="active"> <span class="ico">📝</span> گزارش‌های روزانه </a>
+          <a routerLink="/lesson-plans" routerLinkActive="active"> <span class="ico">📋</span> طرح‌های درس </a>
+          <a routerLink="/recognition" routerLinkActive="active"> <span class="ico">⭐</span> تشویق‌ها و امتیازها </a>
           <a routerLink="/approvals" routerLinkActive="active" *ngIf="auth.canApprove()">
-            <span class="ico">✓</span> تأیید کاربران
+            <span class="ico">✅</span> تأیید کاربران
           </a>
           <a routerLink="/policies" routerLinkActive="active">
-            <span class="ico">⚑</span> سیاست‌ها
+            <span class="ico">🚩</span> سیاست‌ها
           </a>
           <a routerLink="/organization" routerLinkActive="active" *ngIf="auth.isAdminManager()">
-            <span class="ico">⌂</span> مکتب‌ها و شعب
+            <span class="ico">🏫</span> مکتب‌ها و شعب
           </a>
           <a routerLink="/users" routerLinkActive="active" *ngIf="auth.canApprove()">
-            <span class="ico">☰</span> مدیریت کاربران
+            <span class="ico">👥</span> مدیریت کاربران
           </a>
           <div class="nav-section">نهضت تربیتی</div>
-          <a routerLink="/people" routerLinkActive="active"> <span class="ico">☷</span> افراد </a>
-          <a routerLink="/attendance" routerLinkActive="active"> <span class="ico">✓</span> حضور و غیاب </a>
-          <a routerLink="/sessions" routerLinkActive="active"> <span class="ico">◫</span> جلسات </a>
-          <a routerLink="/tasks" routerLinkActive="active"> <span class="ico">☑</span> کارهای در پیش </a>
-          <a routerLink="/daily-tracker" routerLinkActive="active"> <span class="ico">◔</span> ردیاب روزانه </a>
-          <a routerLink="/methodologies" routerLinkActive="active"> <span class="ico">✦</span> روش‌های تربیتی </a>
-          <a routerLink="/quran-verses" routerLinkActive="active"> <span class="ico">﴾﴿</span> آیات قرآن </a>
-          <a routerLink="/hadiths" routerLinkActive="active"> <span class="ico">❝</span> احادیث </a>
-          <a routerLink="/books" routerLinkActive="active"> <span class="ico">▤</span> کتاب‌ها </a>
-          <a routerLink="/feedback" routerLinkActive="active"> <span class="ico">✉</span> بازخورد </a>
-          <a routerLink="/profile" routerLinkActive="active"> <span class="ico">☺</span> پروفایل </a>
+          <a routerLink="/people" routerLinkActive="active"> <span class="ico">👤</span> افراد </a>
+          <a routerLink="/attendance" routerLinkActive="active"> <span class="ico">📆</span> حضور و غیاب </a>
+          <a routerLink="/sessions" routerLinkActive="active"> <span class="ico">🕐</span> جلسات </a>
+          <a routerLink="/tasks" routerLinkActive="active"> <span class="ico">📌</span> کارهای در پیش </a>
+          <a routerLink="/daily-tracker" routerLinkActive="active"> <span class="ico">📈</span> ردیاب روزانه </a>
+          <a routerLink="/methodologies" routerLinkActive="active"> <span class="ico">💡</span> روش‌های تربیتی </a>
+          <a routerLink="/quran-verses" routerLinkActive="active"> <span class="ico">📖</span> آیات قرآن </a>
+          <a routerLink="/hadiths" routerLinkActive="active"> <span class="ico">💬</span> احادیث </a>
+          <a routerLink="/books" routerLinkActive="active"> <span class="ico">📚</span> کتاب‌ها </a>
+          <a routerLink="/feedback" routerLinkActive="active"> <span class="ico">📮</span> بازخورد </a>
+          <a routerLink="/guide" routerLinkActive="active"> <span class="ico">🧭</span> راهنمای سامانه </a>
+          <a routerLink="/profile" routerLinkActive="active"> <span class="ico">🙂</span> پروفایل </a>
         </nav>
         <div class="notif-area">
           <button class="notif-bell" type="button" (click)="toggleNotifs()" title="اعلان‌ها">
-            <span class="bell-ico">◔</span>
+            <span class="bell-ico">🔔</span>
             <span>اعلان‌ها</span>
             <span class="notif-badge" *ngIf="unreadCount() > 0">{{ unreadCount() }}</span>
           </button>

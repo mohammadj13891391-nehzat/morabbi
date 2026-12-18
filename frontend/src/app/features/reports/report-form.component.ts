@@ -4,6 +4,8 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AuthService } from '../../core/services/api.service';
 import { FeedbackUiService } from '../../core/services/feedback-ui.service';
+import { extractDocText } from '../../core/utils/docx';
+import { prefillFromText, REPORT_RULES } from '../../core/utils/text-prefill';
 import { Branch, CreateReportPayload, DailyReport, TargetStatus } from '../../core/models/morabbi.models';
 
 interface ReportForm {
@@ -79,10 +81,15 @@ const emptyForm = (): ReportForm => ({
         <h1 class="page-title">{{ editId() ? 'ویرایش گزارش' : 'گزارش جدید' }}</h1>
         <p class="hint" *ngIf="!editId()">برای ثبت سریع‌تر می‌توانید از قالب آماده استفاده کنید.</p>
       </div>
-      <div class="toolbar" *ngIf="!editId()">
-        <button type="button" class="btn btn-secondary btn-sm" (click)="applyTemplate('daily')">قالب روزانه</button>
-        <button type="button" class="btn btn-secondary btn-sm" (click)="applyTemplate('session')">قالب جلسه</button>
-        <button type="button" class="btn btn-secondary btn-sm" (click)="applyTemplate('weekly')">قالب هفتگی</button>
+      <div class="toolbar" style="display:flex;gap:8px;flex-wrap:wrap">
+        <button type="button" class="btn btn-secondary btn-sm" (click)="toggleSimple()">
+          {{ simple() ? 'نمایش همهٔ کادرها' : 'حالت ساده (کادرهای اصلی)' }}
+        </button>
+        <ng-container *ngIf="!editId()">
+          <button type="button" class="btn btn-secondary btn-sm" (click)="applyTemplate('daily')">قالب روزانه</button>
+          <button type="button" class="btn btn-secondary btn-sm" (click)="applyTemplate('session')">قالب جلسه</button>
+          <button type="button" class="btn btn-secondary btn-sm" (click)="applyTemplate('weekly')">قالب هفتگی</button>
+        </ng-container>
       </div>
     </div>
 
@@ -125,6 +132,28 @@ const emptyForm = (): ReportForm => ({
         </div>
       </div>
 
+      <!-- بازخورد #۷: واردکردن متن گزارش از فایل ورد/متن -->
+      <div class="card" style="margin-top: 16px">
+        <h3 class="card-title">واردکردن متن (فایل ورد یا متن آماده)</h3>
+        <p class="hint">
+          فایل <strong>.docx</strong> یا متن گزارش را بدهید تا کادرهای خالی از روی تیترها
+          (خلاصه، شرح، چالش‌ها، راهکارها، پیشنهادها و…) پیش‌پر شود. کادرهای پرشده تغییر نمی‌کنند.
+        </p>
+        <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center">
+          <button type="button" class="btn btn-secondary btn-sm" [disabled]="importBusy()" (click)="fileInput.click()">
+            {{ importBusy() ? 'در حال خواندن…' : '📂 انتخاب فایل ورد/متن' }}
+          </button>
+          <input #fileInput type="file" accept=".docx,.txt,.md" style="display:none" (change)="onDocxFile($event)" />
+        </div>
+        <div class="field" style="margin-top: 10px">
+          <label>یا متن را همین‌جا بچسبانید</label>
+          <textarea name="importText" rows="5" [(ngModel)]="importText" placeholder="متن گزارش را از فایل ورد کپی کنید…"></textarea>
+          <button type="button" class="btn btn-sm" style="margin-top:6px" [disabled]="!importText.trim()" (click)="applyImportText()">
+            پیش‌پرکردن از متن بالا
+          </button>
+        </div>
+      </div>
+
       <div class="card" style="margin-top: 16px">
         <h3 class="card-title">محتوا</h3>
         <div class="field">
@@ -135,7 +164,7 @@ const emptyForm = (): ReportForm => ({
           <label>توصیه‌ها</label>
           <textarea name="recommendations" [(ngModel)]="form.recommendations"></textarea>
         </div>
-        <div class="grid-2">
+        <div class="grid-2" *ngIf="!simple()">
           <div class="field">
             <label>مخاطبان</label>
             <input name="audience" [(ngModel)]="form.audience" />
@@ -145,7 +174,7 @@ const emptyForm = (): ReportForm => ({
             <input name="attendeesCount" type="number" min="0" [(ngModel)]="form.attendeesCount" dir="ltr" />
           </div>
         </div>
-        <div class="grid-2">
+        <div class="grid-2" *ngIf="!simple()">
           <div class="field">
             <label>ارجاعات قرآنی (با ویرگول جدا کنید)</label>
             <input name="quranRefs" [(ngModel)]="form.quranRefs" placeholder="سوره نوح آیه ۱، ..." />
@@ -159,17 +188,17 @@ const emptyForm = (): ReportForm => ({
           <label>چالش‌ها</label>
           <textarea name="challenges" [(ngModel)]="form.challenges"></textarea>
         </div>
-        <div class="field">
+        <div class="field" *ngIf="!simple()">
           <label>راه‌حل‌ها</label>
           <textarea name="solutions" [(ngModel)]="form.solutions"></textarea>
         </div>
-        <div class="field">
+        <div class="field" *ngIf="!simple()">
           <label>یادداشت‌های تربیتی</label>
           <textarea name="pedagogicalNotes" [(ngModel)]="form.pedagogicalNotes"></textarea>
         </div>
       </div>
 
-      <div class="card" style="margin-top: 16px">
+      <div class="card" *ngIf="!simple()" style="margin-top: 16px">
         <h3 class="card-title">مراحل اجرا</h3>
         <div class="field">
           <label>ارائه</label>
@@ -209,7 +238,7 @@ const emptyForm = (): ReportForm => ({
         </div>
       </div>
 
-      <div class="card" style="margin-top: 16px">
+      <div class="card" *ngIf="!simple()" style="margin-top: 16px">
         <h3 class="card-title">سایر</h3>
         <div class="grid-2">
           <div class="field">
@@ -283,7 +312,60 @@ export class ReportFormComponent implements OnInit {
   readonly info = signal<string | null>(null);
   readonly branches = signal<Branch[]>([]);
   readonly showBranch = signal(false);
+  // بازخورد #۷: حالت ساده + واردکردن ورد/متن
+  readonly simple = signal(localStorage.getItem('morabbi.report.simple') === '1');
+  readonly importBusy = signal(false);
+  importText = '';
   form: ReportForm = emptyForm();
+
+  toggleSimple(): void {
+    const v = !this.simple();
+    this.simple.set(v);
+    localStorage.setItem('morabbi.report.simple', v ? '1' : '0');
+  }
+
+  /** فایل ورد/متن → متن → پیش‌پرکردن کادرهای خالی. */
+  async onDocxFile(ev: Event): Promise<void> {
+    const input = ev.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    this.importBusy.set(true);
+    this.error.set(null);
+    this.info.set(null);
+    try {
+      const text = await extractDocText(file);
+      this.importText = text;
+      this.applyImportText(`فایل «${file.name}»`);
+    } catch (err) {
+      this.error.set(err instanceof Error ? err.message : 'خواندن فایل ممکن نشد.');
+    } finally {
+      this.importBusy.set(false);
+    }
+  }
+
+  applyImportText(source = 'متن واردشده'): void {
+    const fields = this.form as unknown as Record<string, string>;
+    const res = prefillFromText(
+      this.importText,
+      REPORT_RULES,
+      (k) => fields[k] ?? '',
+      (k, v) => {
+        fields[k] = v;
+      }
+    );
+    if (res.leftover && !fields.content.trim()) {
+      fields.content = res.leftover;
+      res.filled.push('متن گزارش (بدون تیتر)');
+    }
+    if (res.filled.length === 0) {
+      this.info.set(`${source}: فیلد خالیِ قابل‌پرکردنی یافت نشد (تیترهای آشنا در متن نبود).`);
+      return;
+    }
+    const extra = res.skipped.length ? ` — ${res.skipped.length} کادر پر بود و دست‌نخورده ماند.` : '';
+    this.info.set(`${source}: ${res.filled.length} کادر پر شد (${res.filled.join('، ')})${extra} پیش از ثبت بررسی کنید.`);
+    this.importText = '';
+  }
 
   private readonly draftKey = 'morabbi_report_draft_v1';
 
