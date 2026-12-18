@@ -151,6 +151,40 @@ public class LessonPlanService : ILessonPlanService
             .FirstOrDefaultAsync(p => p.Id == id);
     }
 
+    /// <summary>
+    /// علامت «طرح الگو» را می‌زند یا برمی‌دارند؛ با الگو شدن، نویسنده اعلان می‌گیرد.
+    /// </summary>
+    public async Task<LessonPlan> ToggleModelAsync(int id, string? note, int actorId)
+    {
+        var plan = await _db.LessonPlans
+            .Include(p => p.Instructor)
+            .FirstOrDefaultAsync(p => p.Id == id)
+            ?? throw new KeyNotFoundException("Lesson plan not found");
+
+        plan.IsModel = !plan.IsModel;
+        plan.ModelNote = plan.IsModel ? (string.IsNullOrWhiteSpace(note) ? null : note.Trim()) : null;
+        plan.UpdatedAt = DateTime.UtcNow;
+        await _db.SaveChangesAsync();
+
+        if (plan.IsModel)
+        {
+            await _notificationService.CreateAsync(plan.InstructorId, "plan_model",
+                "طرح شما به گنجینهٔ الگوها پیوست",
+                $"«{plan.Title}» به‌عنوان الگو علامت خورد{(!string.IsNullOrEmpty(plan.ModelNote) ? $" — {plan.ModelNote}" : "")}. تجربهٔ شما الآن به دیگر مربیان هم منتقل می‌شود.");
+        }
+        return plan;
+    }
+
+    public async Task<List<LessonPlan>> GetModelsAsync()
+    {
+        return await _db.LessonPlans
+            .Include(p => p.Branch)
+            .Include(p => p.Instructor)
+            .Where(p => p.IsModel)
+            .OrderByDescending(p => p.CreatedAt)
+            .ToListAsync();
+    }
+
     private static void ApplyUpdate(LessonPlan plan, UpdateLessonPlanRequest r)
     {
         if (r.Title is not null) plan.Title = r.Title;

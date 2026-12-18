@@ -19,6 +19,7 @@ import {
       <h1 class="page-title">طرح درس: {{ plan()?.title ?? '...' }}</h1>
       <div class="toolbar">
         <span class="badge badge-{{ plan()?.status || 'draft' }}">{{ statusLabel(plan()?.status) }}</span>
+        <span class="badge" *ngIf="plan()?.isModel" title="طرح الگو">⭐ الگو</span>
         <button
           *ngIf="canEdit()"
           class="btn btn-secondary btn-sm"
@@ -28,6 +29,12 @@ import {
         </button>
         <button *ngIf="canReturn()" class="btn btn-danger btn-sm" (click)="returnMode.set(!returnMode())">
           {{ returnMode() ? 'انصراف' : 'بازگردانی' }}
+        </button>
+        <button *ngIf="plan()?.isModel" class="btn btn-secondary btn-sm" (click)="useAsModel()">
+          📄 برداشت از این الگو
+        </button>
+        <button *ngIf="canManage() && plan()" class="btn btn-secondary btn-sm" (click)="toggleModel()">
+          {{ plan()!.isModel ? 'برداشتن نشان الگو' : '⭐ طرح الگو کن' }}
         </button>
       </div>
     </div>
@@ -42,6 +49,18 @@ import {
         <textarea [(ngModel)]="returnComment" name="returnComment"></textarea>
       </div>
       <button class="btn btn-danger btn-sm" [disabled]="busy()" (click)="doReturn()">تأیید بازموردانی</button>
+    </div>
+
+    <div class="card" *ngIf="markMode()">
+      <h3 class="card-title">⭐ افزودن به گنجینۀ الگوها</h3>
+      <div class="field">
+        <label>این طرح چرا الگو است؟ (یک خط — در گنجینه و اعلان نویسنده نمایش داده می‌شود)</label>
+        <textarea [(ngModel)]="modelNote" name="modelNote" rows="2"></textarea>
+      </div>
+      <div style="display: flex; gap: 8px">
+        <button class="btn btn-sm" [disabled]="busy()" (click)="confirmMark()">ثبت در گنجینه</button>
+        <button class="btn btn-secondary btn-sm" (click)="markMode.set(false)">انصراف</button>
+      </div>
     </div>
 
     <div class="card" *ngIf="plan()">
@@ -84,6 +103,10 @@ import {
         <dd>{{ plan()!.evaluationResult || '—' }}</dd>
         <dt>تاریخ ارزیابی</dt>
         <dd>{{ formatDate(plan()!.evaluatedAt) }}</dd>
+        <ng-container *ngIf="plan()!.isModel">
+          <dt>چرا الگو است؟</dt>
+          <dd>⭐ {{ plan()!.modelNote || 'به تشخیص مدیر' }}</dd>
+        </ng-container>
       </dl>
     </div>
 
@@ -245,6 +268,56 @@ export class LessonPlanDetailComponent implements OnInit {
   canReturn(): boolean {
     const p = this.plan();
     return !!p && this.auth.canEvaluate() && (p.status === 'SUBMITTED' || p.status === 'UNDER_REVIEW');
+  }
+
+  /** علامت «طرح الگو» فقط با تأیید مدیران (branch_manager به بالا) */
+  canManage(): boolean {
+    return this.auth.canApprove();
+  }
+
+  readonly markMode = signal(false);
+  modelNote = '';
+
+  toggleModel(): void {
+    const p = this.plan();
+    if (!p) return;
+    if (p.isModel) {
+      this.busy.set(true);
+      this.auth.togglePlanModel(p.id, null).subscribe({
+        next: (res) => {
+          this.busy.set(false);
+          this.info.set(res.message);
+          this.load();
+        },
+        error: (err) => this.fail(err)
+      });
+      return;
+    }
+    this.modelNote = '';
+    this.markMode.set(true);
+  }
+
+  confirmMark(): void {
+    const p = this.plan();
+    if (!p) return;
+    this.busy.set(true);
+    this.auth.togglePlanModel(p.id, this.modelNote.trim() || null).subscribe({
+      next: (res) => {
+        this.busy.set(false);
+        this.markMode.set(false);
+        this.info.set(res.message + ' نویسنده با یک اعلان خبردار می‌شود.');
+        this.load();
+      },
+      error: (err) => this.fail(err)
+    });
+  }
+
+  /** کپی طرح در فرمِ طرح جدید — الگو نقطۀ شروع است، نه کپیِ بی‌سر‌و‌ته */
+  useAsModel(): void {
+    const p = this.plan();
+    if (!p) return;
+    sessionStorage.setItem('morabbi.plan.modelSeed', JSON.stringify(p));
+    this.router.navigate(['/lesson-plans/new']);
   }
 
   load(): void {

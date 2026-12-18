@@ -46,7 +46,7 @@ import { formatDate as formatDateFn, statusLabel as statusLabelFn } from '../../
         </thead>
         <tbody>
           <tr *ngFor="let p of filtered()" class="clickable" (click)="open(p.id)">
-            <td>{{ p.title }}</td>
+            <td>{{ p.title }} <span *ngIf="p.isModel" title="طرح الگو">⭐</span></td>
             <td>{{ p.subject || '—' }}</td>
             <td>{{ p.instructor?.name ?? '—' }}</td>
             <td>{{ p.branch?.name ?? '—' }}</td>

@@ -773,7 +773,8 @@ export class LessonPlanFormComponent implements OnInit, OnDestroy {
       });
     } else {
       this.applyDefaults();
-      this.loadDraftLocal();
+      const fromModel = this.takeModelSeed();
+      if (!fromModel) this.loadDraftLocal();
       this.ready.set(true);
     }
     this.showBranch.set(this.auth.isStaff());
@@ -783,6 +784,27 @@ export class LessonPlanFormComponent implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     if (this.autoTimer) clearInterval(this.autoTimer);
     this.stopSpeech();
+  }
+
+  /**
+   * گنجینۀ طرح‌ها: اگر مربی «برداشت از الگو» را زده، طرح کامل در sessionStorage است؛
+   * آن را پیش‌پر می‌کنیم — مالکیت متن با مربی است، الگو فقط استخوان‌بندی می‌دهد.
+   */
+  private takeModelSeed(): boolean {
+    const raw = sessionStorage.getItem('morabbi.plan.modelSeed');
+    if (!raw) return false;
+    sessionStorage.removeItem('morabbi.plan.modelSeed');
+    try {
+      const p = JSON.parse(raw) as LessonPlan;
+      this.fillFromPlan(p);
+      this.form.status = 'DRAFT';
+      const myBranch = this.auth.user()?.branchId;
+      if (myBranch) this.form.branchId = myBranch;
+      this.info.set(`برداشتی از الگوی «${p.title}» — حالا رویش خودت بنویس؛ الگو نقطۀ شروع است، نه اجبار.`);
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   cancel(): void {

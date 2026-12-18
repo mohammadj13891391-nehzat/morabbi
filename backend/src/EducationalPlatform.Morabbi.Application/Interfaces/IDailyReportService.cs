@@ -23,4 +23,6 @@ public interface ILessonPlanService
     Task<List<LessonPlan>> GetByBranchAsync(int branchId);
     Task<List<LessonPlan>> GetAllAsync();
     Task<LessonPlan?> FindByIdAsync(int id);
+    Task<LessonPlan> ToggleModelAsync(int id, string? note, int actorId);
+    Task<List<LessonPlan>> GetModelsAsync();
 }
