@@ -16,12 +16,20 @@ public class AuthController : MorabbiControllerBase
     [AllowAnonymous]
     public async Task<IActionResult> LocalLogin([FromBody] LocalLoginRequest request)
     {
-        var result = await _userService.LocalLoginAsync(request.Phone, request.Password);
-        if (result is null)
+        try
         {
-            return Unauthorized(GenericErrorMessages.LoginFailed);
+            var result = await _userService.LocalLoginAsync(request.Phone, request.Password);
+            if (result is null)
+            {
+                return Unauthorized(GenericErrorMessages.LoginFailed);
+            }
+            return Ok(result);
         }
-        return Ok(result);
+        catch (InvalidOperationException ex)
+        {
+            // حساب غیرفعال/ردشده/در انتظار تأیید — پیام دقیق به کاربر نشان داده می‌شود (۴۰۳، نه ۴۰۱).
+            return StatusCode(StatusCodes.Status403Forbidden, new { message = ex.Message });
+        }
     }
 
     [HttpPost("register")]

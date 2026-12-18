@@ -1,5 +1,6 @@
 using EducationalPlatform.Morabbi.Application.Constants;
 using EducationalPlatform.Morabbi.Application.DTOs;
+using EducationalPlatform.Morabbi.Application.Helpers;
 using EducationalPlatform.Morabbi.Application.Interfaces;
 using EducationalPlatform.Morabbi.Domain.Entities;
 using EducationalPlatform.Morabbi.Infrastructure.Data;
@@ -21,14 +22,18 @@ public class MorabbiUserService : IMorabbiUserService
 
     public async Task<LocalLoginResponse?> LocalLoginAsync(string phone, string password)
     {
-        var user = await _db.Users.FirstOrDefaultAsync(u => u.Phone == phone);
+        var user = await FindByPhoneAsync(phone);
         if (user is null || user.PasswordHash is null || !PasswordHasher.Verify(password, user.PasswordHash))
         {
             return null;
         }
-        if (user.ApprovalStatus == "rejected") return null;
-        if (user.ApprovalStatus == "pending") return null;
-        if (!user.Active) return null;
+        // بازخورد کاربران: پیام عام «رمز اشتباه» گمراه‌کننده بود؛ حالا وضعیت حساب جدا گزارش می‌شود.
+        if (!user.Active)
+            throw new InvalidOperationException("حساب شما غیرفعال شده است؛ با مدیر سامانه تماس بگیرید.");
+        if (user.ApprovalStatus == RoleNames.Rejected)
+            throw new InvalidOperationException("درخواست شما رد شده است؛ با مدیر شعبه تماس بگیرید.");
+        if (user.ApprovalStatus == RoleNames.Pending)
+            throw new InvalidOperationException("حساب شما هنوز در انتظار تأیید مدیر است؛ پس از تأیید با همین شماره وارد شوید.");
 
         var token = _tokenService.CreateToken(user);
         return new LocalLoginResponse(token, ToDto(user));
@@ -36,7 +41,13 @@ public class MorabbiUserService : IMorabbiUserService
 
     public async Task<AuthUserDto> RegisterAsync(RegisterRequest request)
     {
-        var existing = await _db.Users.FirstOrDefaultAsync(u => u.Phone == request.Phone);
+        // نرمال‌سازی تلفن هنگام ثبت‌نام: ارقام فارسی/عربی، جداکننده‌ها و پیشوند +۹۸ یکدست ذخیره شوند.
+        var normalizedPhone = PhoneNormalizer.NormalizeMobile(request.Phone);
+        if (normalizedPhone is null || normalizedPhone.Length != 11 || !normalizedPhone.StartsWith('0'))
+        {
+            throw new InvalidOperationException("شماره تلفن معتبر نیست؛ شمارهٔ همراه ۱۱ رقمی (مثل 09121110001) را وارد کنید.");
+        }
+        var existing = await FindByPhoneAsync(request.Phone);
         if (existing is not null)
         {
             throw new InvalidOperationException("این شماره تلفن قبلاً ثبت شده است.");
@@ -66,7 +77,7 @@ public class MorabbiUserService : IMorabbiUserService
         var user = new MorabbiUser
         {
             Name = request.Name,
-            Phone = request.Phone,
+            Phone = normalizedPhone,
             NationalId = request.NationalId,
             PasswordHash = PasswordHasher.Hash(request.Password),
             Role = role,
@@ -228,7 +239,18 @@ public class MorabbiUserService : IMorabbiUserService
 
     public async Task<MorabbiUser?> FindByPhoneAsync(string phone)
     {
-        return await _db.Users.FirstOrDefaultAsync(u => u.Phone == phone);
+        var candidates = PhoneNormalizer.PhoneLookupCandidates(phone);
+        if (candidates.Length == 0) return null;
+
+        var user = await _db.Users.FirstOrDefaultAsync(u => candidates.Contains(u.Phone));
+        if (user is not null) return user;
+
+        // رکوردهای قدیمیِ نرمال‌نشده (ارقام فارسی/جداکننده‌دار) — مقایسه در حافظه.
+        var normalized = PhoneNormalizer.NormalizeMobile(phone);
+        if (normalized is null) return null;
+        var phones = await _db.Users.Select(u => new { u.Id, u.Phone }).ToListAsync();
+        var match = phones.FirstOrDefault(p => PhoneNormalizer.NormalizeMobile(p.Phone) == normalized);
+        return match is null ? null : await _db.Users.FindAsync(match.Id);
     }
 
     public async Task<MorabbiUser?> FindByOidcSubjectAsync(string subject)
