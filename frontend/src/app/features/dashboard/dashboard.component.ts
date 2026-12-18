@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject, OnInit, signal } from '@angular/core';
+import { Component, effect, inject, OnInit, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/services/api.service';
 import { DailyTracker, BranchTeamSummary, DashboardData, MorabbiTask, WeeklyKpis, EvaluationMetrics, BranchComparison, SmartReminderResult, StrategicOverview, TrainingReportDigest, EvaluationTrendPoint } from '../../core/models/morabbi.models';
@@ -488,7 +488,7 @@ import { toFaDigits } from '../../core/utils/jalali';
               *ngFor="let p of trend().slice(0, 12).reverse(); trackBy: trackTrend"
               class="trend-bar"
               [style.height.%]="p.percent || 0"
-              [title]="p.title + ' — ' + toFa(p.percent ?? 0) + '٪'"
+              [title]="p.title + ' — ' + toFa(pct(p.percent)) + '٪'"
             ></div>
           </div>
         </div>
@@ -497,7 +497,7 @@ import { toFaDigits } from '../../core/utils/jalali';
             <span class="badge">{{ t.targetType === 'report' ? 'گزارش' : 'طرح' }}</span>
             <span class="trend-title">{{ t.title }}</span>
             <span class="trend-score" [class.up]="t.delta !== null && t.delta >= 0" [class.down]="t.delta !== null && t.delta < 0">
-              {{ toFa(t.percent ?? 0) }}٪<span *ngIf="t.delta !== null"> ({{ t.delta >= 0 ? '▲' : '▼' }} {{ toFa(abs(t.delta!)) }})</span>
+              {{ toFa(pct(t.percent)) }}٪<span *ngIf="t.delta !== null"> ({{ t.delta >= 0 ? '▲' : '▼' }} {{ toFa(abs(t.delta!)) }})</span>
             </span>
           </li>
         </ul>
@@ -857,6 +857,34 @@ export class DashboardComponent implements OnInit {
   readonly toFa = toFaDigits;
   readonly formatDate = formatDate;
 
+  constructor() {
+    // با تغییر «مشاهده به‌عنوان …» (بدون باردائول) روند دوباره بارگذاری می‌شود
+    effect(() => {
+      this.auth.viewAsRole();
+      this.loadTrend();
+    }, { allowSignalWrites: true });
+  }
+
+  /** کارت روند فقط برای نقش غیرstaff معنا دارد. */
+  private loadTrend(): void {
+    if (!this.auth.isStaff()) {
+      this.auth.getMyEvaluationTrend().subscribe({
+        next: (r) => this.trend.set(r.points ?? []),
+        error: () => {
+          // کارت روند اختیاری است
+          this.trend.set([]);
+        }
+      });
+    } else {
+      this.trend.set([]);
+    }
+  }
+
+  /** نمایش درصد با گرد کردن (جلوگیری از ۴۸.۷۵۰۰۰۰۰۰۱٪). */
+  pct(n: number | null): number {
+    return n === null ? 0 : Math.round(n);
+  }
+
   trendAverage(): number | null {
     const vals = this.trend().map((p) => p.percent).filter((v): v is number => v !== null);
     return vals.length ? Math.round(vals.reduce((a, b) => a + b, 0) / vals.length) : null;
@@ -867,7 +895,7 @@ export class DashboardComponent implements OnInit {
     const list = this.trend();
     return list.slice(0, 3).map((p, i) => {
       const prev = list[i + 1]?.percent;
-      const delta = p.percent !== null && typeof prev === 'number' ? Math.round(p.percent - prev) : null;
+      const delta = p.percent !== null && typeof prev === 'number' ? Math.round(p.percent) - Math.round(prev) : null;
       return { ...p, delta };
     });
   }
@@ -884,14 +912,6 @@ export class DashboardComponent implements OnInit {
 
   ngOnInit(): void {
     this.journal.set(readJournal());
-    if (!this.auth.isStaff()) {
-      this.auth.getMyEvaluationTrend().subscribe({
-        next: (r) => this.trend.set(r.points ?? []),
-        error: () => {
-          // کارت روند اختیاری است
-        }
-      });
-    }
     this.auth.getDashboard().subscribe({
       next: (d) => this.data.set(d),
       error: (err) => this.error.set(err?.error?.message ?? 'خطا در دریافت داشبورد')
