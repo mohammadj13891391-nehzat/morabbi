@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { JalaliDateInputComponent } from './jalali-date-input.component';
-import { jalaliFromIso } from '../core/utils/jalali';
+import { jalaliFromIso, localTodayIso } from '../core/utils/jalali';
 
 describe('JalaliDateInputComponent', () => {
   const make = () => {
@@ -12,7 +12,8 @@ describe('JalaliDateInputComponent', () => {
 
   it('با ساخت، روی امروز تنظیم می‌شود و ISO می‌دهد', () => {
     const c = make();
-    const today = jalaliFromIso(new Date().toISOString().slice(0, 10))!;
+    // ⚠️ باید همان «امروزِ محلی» باشد: toISOString نزدیک نیمه‌شب تهران یک روز عقب‌تر می‌دهد
+    const today = jalaliFromIso(localTodayIso())!;
     expect(c.jy()).toBe(today.jy);
     expect(c.jm()).toBe(today.jm);
     expect(c.jd()).toBe(today.jd);

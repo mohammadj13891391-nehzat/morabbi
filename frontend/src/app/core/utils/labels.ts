@@ -151,6 +151,41 @@ export function attendanceStatusLabel(s: string | null | undefined): string {
   return ATTENDANCE_STATUS_LABELS[s] ?? s;
 }
 
+// «نوع طرح» = ستون PlanType (nvarchar(50)) در طرح درس و گزارش روزانه.
+// در دیتابیس همان token انگلیسی ذخیره می‌شود؛ اینجا فقط فارسی‌سازی نمایش و کشویی است.
+export const PLAN_TYPE_LABELS: Record<string, string> = {
+  session: 'تک‌جلسه‌ای',
+  daily: 'روزانه',
+  weekly: 'هفتگی',
+  biweekly: 'دوهفته‌ای',
+  monthly: 'ماهانه'
+};
+
+export const PLAN_TYPE_OPTIONS: { value: string; label: string }[] = Object.entries(PLAN_TYPE_LABELS).map(
+  ([value, label]) => ({ value, label })
+);
+
+export function planTypeLabel(t: string | null | undefined): string {
+  const v = (t ?? '').trim();
+  if (!v) return '—';
+  return PLAN_TYPE_LABELS[v.toLowerCase()] ?? v;
+}
+
+// گزینه‌های کشویی + نگه‌داشتن مقدارهای کهنه که در فهرست نیستند (تا دادهٔ کاربر گم نشود).
+// اگر مقدار فعلی فقط با بزرگی حرف یا فاصله فرق دارد، همان رشتهٔ اصلی به عنوان value برمی‌گردد
+// تا <option> انتخاب‌شده با مقدار فرم یکی بماند و کاربر ناگهان گزینهٔ خالی نبیند.
+export function planTypeOptions(current?: string | null): { value: string; label: string }[] {
+  const raw = current ?? '';
+  const v = raw.trim();
+  const known = v ? PLAN_TYPE_LABELS[v.toLowerCase()] : undefined;
+  if (known) {
+    return PLAN_TYPE_OPTIONS.map((o) => (o.value === v.toLowerCase() ? { value: raw, label: known } : o));
+  }
+  const list = [...PLAN_TYPE_OPTIONS];
+  if (v) list.push({ value: raw, label: `سایر: ${raw}` });
+  return list;
+}
+
 export function parseJsonList(raw: string | null | undefined): string[] {
   if (!raw) return [];
   const text = raw.trim();

@@ -12,6 +12,7 @@ import { addJournalEntry, latestJournalFor, type JournalEntry } from '../../core
 import { speechSupported, SpeechSession, startSpeech } from '../../core/utils/speech';
 import { JalaliDateInputComponent } from '../../shared/jalali-date-input.component';
 import { localTodayIso, toFaDigits } from '../../core/utils/jalali';
+import { planTypeOptions as buildPlanTypeOptions } from '../../core/utils/labels';
 import { Branch, CreateReportPayload, DailyReport, TargetStatus } from '../../core/models/morabbi.models';
 
 interface ReportForm {
@@ -353,7 +354,10 @@ const emptyForm = (): ReportForm => ({
         <div class="grid-2">
           <div class="field">
             <label>نوع طرح</label>
-            <input name="planType" [(ngModel)]="form.planType" />
+            <select name="planType" [(ngModel)]="form.planType">
+              <option *ngFor="let o of planTypeOptions; trackBy: trackPlanType" [value]="o.value">{{ o.label }}</option>
+            </select>
+            <p class="hint">این گزارش برای چه دوره‌ای نوشته شده؟</p>
           </div>
           <div class="field">
             <label>رویکرد</label>
@@ -427,6 +431,14 @@ export class ReportFormComponent implements OnInit, OnDestroy {
   readonly importBusy = signal(false);
   importText = '';
   form: ReportForm = emptyForm();
+
+  // «نوع طرح»: کشوییِ برچسب‌فارسی. اگر مقدار کهنه‌ای در فهرست نبود، با برچسب «سایر: …» نگه داشته می‌شود.
+  get planTypeOptions(): { value: string; label: string }[] {
+    return buildPlanTypeOptions(this.form.planType);
+  }
+  trackPlanType(_: number, o: { value: string }): string {
+    return o.value;
+  }
 
   // ——— انگیزه (چرایی + نقل روز/وضعیت) ———
   readonly quote = signal(
