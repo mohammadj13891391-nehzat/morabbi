@@ -14,4 +14,6 @@ public interface IEvaluationService
     Task<List<Evaluation>> GetByTargetAsync(string targetType, int targetId);
     Task<List<Evaluation>> GetByEvaluatorAsync(int evaluatorId);
     Task<EvaluationSummaryDto> GetSummaryAsync(string targetType, int targetId);
+    /// <summary>روند امتیازهای یک مربی: برای هر طرح/گزارش یک نقطه (آخرین ارزیابی معتبر).</summary>
+    Task<List<EvaluationTrendPointDto>> GetMyTrendAsync(int instructorId, string? targetType = null, int take = 30);
 }

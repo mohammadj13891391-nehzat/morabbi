@@ -88,6 +88,9 @@ public class LessonPlanService : ILessonPlanService
         if (!wasApproved && plan.Status == "APPROVED")
         {
             await _pointsService.AwardIfNewAsync(plan.InstructorId, PointRules.LessonApproved, PointRules.LessonApprovedAmount, $"تأیید طرح درس: {plan.Title}", "lesson_plan", plan.Id);
+            // حلقۀ بسته: مربی از تأیید باخبر می‌شود (نه فقط امتیاز در سکوت)
+            await _notificationService.CreateAsync(plan.InstructorId, "evaluation_done",
+                "طرح درس شما تأیید شد", $"«{plan.Title}» مورد تأیید قرار گرفت. کارت در «روند امتیازهای من» به‌روز می‌شود.");
         }
         return plan;
     }

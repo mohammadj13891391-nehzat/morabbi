@@ -172,8 +172,62 @@ public class EvaluationService : IEvaluationService
             evaluationDtos);
     }
 
-    private async Task<Evaluation> GetEvaluationWithEvaluatorAsync(int id)
+    public async Task<List<EvaluationTrendPointDto>> GetMyTrendAsync(int instructorId, string? targetType = null, int take = 30)
     {
+        var wantReports = targetType is null or "report";
+        var wantPlans = targetType is null or "lesson_plan";
+
+        var reportRows = await _db.DailyReports
+            .Where(r => r.InstructorId == instructorId)
+            .Select(r => new { r.Id, r.Subject, r.Date })
+            .ToListAsync();
+        var planRows = await _db.LessonPlans
+            .Where(p => p.InstructorId == instructorId)
+            .Select(p => new { p.Id, p.Title, p.CreatedAt })
+            .ToListAsync();
+        if (!wantReports) reportRows.Clear();
+        if (!wantPlans) planRows.Clear();
+
+        var reportIds = reportRows.Select(x => x.Id).ToList();
+        var planIds = planRows.Select(x => x.Id).ToList();
+
+        var evaluations = await _db.Evaluations
+            .Where(e => (e.TargetType == "report" && reportIds.Contains(e.TargetId))
+                     || (e.TargetType == "lesson_plan" && planIds.Contains(e.TargetId)))
+            .OrderByDescending(e => e.CreatedAt)
+            .ToListAsync();
+        if (evaluations.Count == 0) return [];
+
+        var reportCriteria = await GetCriteriaAsync("REPORT");
+        var planCriteria = await GetCriteriaAsync("LESSON_PLAN");
+        var reportMap = reportRows.ToDictionary(x => x.Id);
+        var planMap = planRows.ToDictionary(x => x.Id);
+
+        // یک نقطه به ازای هر طرح/گزارش: آخرین ارزیابیِ نهایی‌شده، وگرنه آخرین ارزیابی.
+        return evaluations
+            .GroupBy(e => new { e.TargetType, e.TargetId })
+            .Select(g =>
+            {
+                var criteria = g.Key.TargetType == "report" ? reportCriteria : planCriteria;
+                var title = g.Key.TargetType == "report"
+                    ? (reportMap.TryGetValue(g.Key.TargetId, out var r) ? r.Subject : null)
+                    : (planMap.TryGetValue(g.Key.TargetId, out var p) ? p.Title : null);
+                var chosen = g.FirstOrDefault(e => e.Status == "FINAL" || e.Status == "REVISED") ?? g.First();
+                return new EvaluationTrendPointDto(
+                    g.Key.TargetType,
+                    g.Key.TargetId,
+                    string.IsNullOrWhiteSpace(title) ? $"#{g.Key.TargetId}" : title!,
+                    chosen.CreatedAt,
+                    ComputeWeightedPercent(chosen.Scores ?? "{}", criteria),
+                    chosen.Status);
+            })
+            .Where(x => x.Percent is not null)
+            .OrderByDescending(x => x.EvaluatedAt)
+            .Take(Math.Clamp(take, 1, 100))
+            .ToList();
+    }
+
+    private async Task<Evaluation> GetEvaluationWithEvaluatorAsync(int id)    {
         return await _db.Evaluations
             .Include(e => e.Evaluator)
             .FirstAsync(e => e.Id == id);
