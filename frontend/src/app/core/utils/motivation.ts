@@ -101,3 +101,27 @@ export function pickQuote(kind: QuoteKind, seed = dayIndex()): MotivationQuote {
   const list = pool.length ? pool : MOTIVATION_QUOTES;
   return list[Math.abs(seed) % list.length];
 }
+
+export interface TarbiyatiTerm {
+  /** خودِ واژه. */
+  term: string;
+  /** معنای کاربردی در زبان تربیتی، یک خط. */
+  meaning: string;
+}
+
+/** واژگان تربیتیِ روز — ادبیات مشترک مربی را زنده نگه می‌دارد. */
+export const TARBIYATI_TERMS: TarbiyatiTerm[] = [
+  { term: 'توجیه', meaning: 'جهت‌دهی اوّلِ جلسه: روشن کردن اینکه چرا این مسیر، تا خودِ متربی مقصد را بخواهد.' },
+  { term: 'قلبِ وایه', meaning: 'دلِ بیدار و نرم؛ میوۀ تهذیب که زمینهٔ پذیرشِ راهنمایی است، نه فقط حضور جسم.' },
+  { term: 'تذکّر', meaning: 'بیدارکردنِ یاد و غفلت‌زدایی؛ کوتاه و به‌جا، نه خطابه.' },
+  { term: 'تکریم متربی', meaning: 'آبرومندانه رفتار کردن با شخص، حتی هنگام مواجهه با رفتارِ نادرست.' },
+  { term: 'رابطه‌سازی', meaning: 'پیش از هر انتقال مطلب، بستنِ پلِ اعتماد؛ رابطه بستر تربیت است نه تزئین آن.' },
+  { term: 'بصیرت', meaning: 'شناختِ دقیقِ مسیر و آسیب‌ها؛ هدف، نمازگزارِ بصیر است نه صرفاً آدمِ با برنامه.' },
+  { term: 'الگو', meaning: 'انتقال تربیتی بیشتر از راه دیدنِ مربی است تا شنیدن؛ خودِ الگو، مهم‌ترین «رسانه» جلسه است.' },
+  { term: 'محرومیتِ تربیتی', meaning: 'پیامدِ اصلاح‌گر، تنبیهی و تحقیرآمیز نیست؛ برای بیدارکردنِ انتخاب است.' }
+];
+
+/** واژۀ تربیتیِ روز؛ پایدار در یک روز، چرخنده بین روزها. */
+export function pickTerm(seed = dayIndex()): TarbiyatiTerm {
+  return TARBIYATI_TERMS[Math.abs(seed) % TARBIYATI_TERMS.length];
+}

@@ -1,4 +1,4 @@
-import { MOTIVATION_QUOTES, dayIndex, pickQuote } from './motivation';
+import { MOTIVATION_QUOTES, TARBIYATI_TERMS, dayIndex, pickQuote, pickTerm } from './motivation';
 
 describe('motivation', () => {
   it('برای هر نوع فرم، نقل معتبر همان نوع را انتخاب می‌کند', () => {
@@ -24,6 +24,16 @@ describe('motivation', () => {
       expect(q.text.length).toBeGreaterThan(10);
       expect(q.source.length).toBeGreaterThan(1);
       expect(q.kinds.length).toBeGreaterThan(0);
+    }
+  });
+
+  it('واژۀ تربیتی: پایدار در یک روز، چرخنده بین روزها، و همه پُرمحتوا', () => {
+    const idx = dayIndex();
+    expect(pickTerm()).toEqual(pickTerm(idx));
+    expect(pickTerm(1).term).not.toEqual(pickTerm(2).term);
+    for (const t of TARBIYATI_TERMS) {
+      expect(t.term.length).toBeGreaterThan(1);
+      expect(t.meaning.length).toBeGreaterThan(20);
     }
   });
 });

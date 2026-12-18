@@ -46,6 +46,7 @@ import {
   DeleteUserResult,
   Evaluation,
   EvaluationCriteria,
+  EvaluationTrendPoint,
   FeedbackItem,
   FeedbackDigest,
   FeedbackDigestSendResult,
@@ -512,6 +513,16 @@ export class AuthService {
     return this.http.get<{ evaluations: Evaluation[] }>(`${this.base}/api/evaluations`, {
       params: new HttpParams().set('targetType', targetType).set('targetId', targetId.toString())
     });
+  }
+
+  /** روند امتیازهای خودِ مربی (یک نقطه به ازای هر طرح/گزارش ارزیابی‌شده). */
+  getMyEvaluationTrend(targetType?: string, take = 30): Observable<{ points: EvaluationTrendPoint[]; average: number | null }> {
+    let params = new HttpParams().set('take', take.toString());
+    if (targetType) params = params.set('targetType', targetType);
+    return this.http.get<{ points: EvaluationTrendPoint[]; average: number | null }>(
+      `${this.base}/api/evaluations/my-trend`,
+      { params }
+    );
   }
 
   createEvaluation(payload: CreateEvaluationPayload): Observable<{ evaluation: Evaluation }> {
