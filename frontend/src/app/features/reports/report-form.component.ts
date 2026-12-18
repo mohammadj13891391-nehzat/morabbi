@@ -3,6 +3,7 @@ import { Component, inject, OnDestroy, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AuthService } from '../../core/services/api.service';
+import { OfflineQueueService } from '../../core/services/offline-queue.service';
 import { FeedbackUiService } from '../../core/services/feedback-ui.service';
 import { extractDocText } from '../../core/utils/docx';
 import { prefillFromText, REPORT_RULES } from '../../core/utils/text-prefill';
@@ -146,6 +147,9 @@ const emptyForm = (): ReportForm => ({
         </button>
         <button *ngIf="!editId()" type="button" class="btn btn-secondary btn-sm" (click)="copyFromLast()">
           📋 از روی آخرین گزارش
+        </button>
+        <button *ngIf="!editId()" type="button" class="btn btn-secondary btn-sm" (click)="copyFromLastSession()">
+          🗓 از روی آخرین جلسه
         </button>
         <ng-container *ngIf="!editId()">
           <button type="button" class="btn btn-secondary btn-sm" (click)="applyTemplate('daily')">قالب روزانه</button>
@@ -409,6 +413,7 @@ export class ReportFormComponent implements OnInit, OnDestroy {
   private readonly feedbackUi = inject(FeedbackUiService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
+  private readonly offline = inject(OfflineQueueService);
 
   readonly editId = signal<number | null>(null);
   readonly ready = signal(false);
@@ -532,6 +537,40 @@ export class ReportFormComponent implements OnInit, OnDestroy {
         this.info.set(`تنظیمات ثابت از «${last.subject}» (آخرین گزارش) گرفته شد؛ متن را خودتان بنویسید.`);
       },
       error: () => this.error.set('دریافت آخرین گزارش ممکن نشد.')
+    });
+  }
+
+  copyFromLastSession(): void {
+    this.auth.getSessions().subscribe({
+      next: (list) => {
+        const uid = this.auth.user()?.id;
+        const mine = (list ?? [])
+          .filter((s) => !this.auth.isStaff() || !uid || s.instructorId === uid)
+          .sort((a, b) => (b.date || b.createdAt).localeCompare(a.date || a.createdAt));
+        const last = mine[0];
+        if (!last) {
+          this.info.set('جلسه‌ای ثبت نشده که بتوان از رویش نوشت. اول یک جلسه ثبت کن.');
+          return;
+        }
+        const f = this.form;
+        if (!f.subject.trim()) f.subject = last.title;
+        if (!f.attendeesCount) {
+          const n = (last.attendees || '').split(/[,،、\n؛;]+/).filter((x) => x.trim()).length;
+          if (n) f.attendeesCount = n;
+        }
+        if (!f.content.trim()) {
+          const parts = [`پیرو جلسۀ «${last.title}»:`];
+          if (last.agenda) parts.push(`دستور جلسه: ${last.agenda}`);
+          if (last.decisions) parts.push(`تصمیم‌ها: ${last.decisions}`);
+          parts.push('چه شد و چه واکنشی دیدم:');
+          f.content = parts.join('\n');
+        }
+        if (!f.recommendations.trim() && last.followup) {
+          f.recommendations = `پیگیری مصوبۀ جلسه: ${last.followup}`;
+        }
+        this.info.set(`استخوان‌بندی از آخرین جلسۀ «${last.title}» گرفته شد؛ روایت خودت را رویش بنویس.`);
+      },
+      error: () => this.error.set('دریافت جلسات ممکن نشد.')
     });
   }
 
@@ -788,6 +827,13 @@ export class ReportFormComponent implements OnInit, OnDestroy {
       },
       error: (err) => {
         this.busy.set(false);
+        // قطعی اینترنت = گم‌شدن زحمت نبود؛ در صف آفلاین می‌ماند و خودش ارسال می‌شود
+        if (!this.editId() && status === 'SUBMITTED' && (!navigator.onLine || err?.status === 0)) {
+          this.offline.enqueue('report', payload as unknown as Record<string, unknown>, f.subject || 'گزارش بی‌عنوان');
+          this.info.set('اتصال نداری — یادداشتت در صف ماند؛ به‌محض آمدن اینترنت خودش ارسال می‌شود.');
+          setTimeout(() => this.router.navigate(['/reports']), 1200);
+          return;
+        }
         this.error.set(err?.error?.message ?? 'خطا در ذخیره گزارش');
       }
     });

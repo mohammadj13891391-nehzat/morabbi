@@ -3,6 +3,7 @@ import { Component, inject, OnDestroy, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AuthService } from '../../core/services/api.service';
+import { OfflineQueueService } from '../../core/services/offline-queue.service';
 import { FeedbackUiService } from '../../core/services/feedback-ui.service';
 import { extractDocText } from '../../core/utils/docx';
 import { LESSON_PLAN_RULES, prefillFromText } from '../../core/utils/text-prefill';
@@ -462,6 +463,7 @@ export class LessonPlanFormComponent implements OnInit, OnDestroy {
   private readonly feedbackUi = inject(FeedbackUiService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
+  private readonly offline = inject(OfflineQueueService);
 
   readonly sections = SECTIONS;
   readonly editId = signal<number | null>(null);
@@ -1008,6 +1010,12 @@ export class LessonPlanFormComponent implements OnInit, OnDestroy {
       },
       error: (err) => {
         this.busy.set(false);
+        if (!this.editId() && status === 'SUBMITTED' && (!navigator.onLine || err?.status === 0)) {
+          this.offline.enqueue('plan', payload as unknown as Record<string, unknown>, f.title || 'طرح بی‌عنوان');
+          this.info.set('اتصال نداری — طرح در صف ماند؛ به‌محض آمدن اینترنت خودش ارسال می‌شود.');
+          setTimeout(() => this.router.navigate(['/lesson-plans']), 1200);
+          return;
+        }
         this.error.set(err?.error?.message ?? 'خطا در ذخیره طرح');
       }
     });

@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthService } from './core/services/api.service';
+import { OfflineQueueService } from './core/services/offline-queue.service';
 import { GlobalSearchResult, Notification, SearchHit } from './core/models/morabbi.models';
 import { roleLabel as roleLabelFn, ALL_ROLES } from './core/utils/labels';
 import { FeedbackWidgetComponent } from './features/feedback/feedback-widget.component';
@@ -128,6 +129,15 @@ interface GsGroup {
         <div class="viewas-banner" *ngIf="auth.isRealAdmin() && auth.viewAsRole()">
           <span>حالت مشاهده فعال است: شما دقیقاً مانند <strong>{{ roleLabel(auth.viewAsRole()) }}</strong> می‌بینید (نقش واقعی شما: {{ roleLabel(auth.realRole()) }})</span>
           <button type="button" class="btn btn-secondary btn-sm" (click)="exitViewAs()">بازگشت به نقش واقعی</button>
+        </div>
+        <!-- صف آفلاین: ثبتِ بی‌اینترنت گم نمی‌شود -->
+        <div class="offline-banner" *ngIf="offline.pending() > 0 || offline.lastResult()">
+          <span *ngIf="offline.pending() > 0">📤 {{ offline.faPending() }} ثبت بدون اینترنت در صف است — آنلاین که شدی، خودش ارسال می‌شود.</span>
+          <span *ngIf="offline.pending() === 0 && offline.lastResult()">✅ {{ offline.lastResult() }}</span>
+          <button type="button" class="btn btn-secondary btn-sm" [disabled]="offline.flushing()" (click)="offline.flush()">
+            {{ offline.flushing() ? 'در حال ارسال…' : 'حالا تلاش کن' }}
+          </button>
+          <button *ngIf="offline.pending() === 0" type="button" class="btn btn-secondary btn-sm" (click)="offline.lastResult.set(null)">باشه</button>
         </div>
         <router-outlet />
       </main>
@@ -285,6 +295,20 @@ interface GsGroup {
       border-radius: 10px;
       font-size: 13px;
     }
+    .offline-banner {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin: 12px 16px 0;
+      padding: 10px 14px;
+      background: #e3f2fd;
+      border: 1px solid #90caf9;
+      color: #0d47a1;
+      border-radius: 10px;
+      font-size: 13px;
+    }
     .viewas { display: flex; flex-direction: column; gap: 6px; }
     .viewas-label { font-size: 11px; opacity: .8; }
     .viewas-select {
@@ -426,6 +450,8 @@ interface GsGroup {
 })
 export class AppComponent {
   readonly auth = inject(AuthService);
+  /** صف آفلاین: همین‌جا ساخته می‌شود تا شنوندهٔ «online» از آغاز عمر برنامه فعال باشد. */
+  readonly offline = inject(OfflineQueueService);
   readonly roleLabel = roleLabelFn;
 
   readonly viewAsRoles = ALL_ROLES.filter((r) => r !== 'admin');
