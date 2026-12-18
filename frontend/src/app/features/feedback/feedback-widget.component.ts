@@ -280,15 +280,12 @@ import { FEEDBACK_CATEGORY_LABELS } from '../../core/utils/labels';
       font-size: 12px;
       color: var(--lp-primary, #1f6f5c);
     }
-    /* موبایل: دکمه کوچک‌تر (فقط آیکون) تا جای کمتری از ردیف دکمه‌ها را بگیرد */
+    /* موبایل: دکمه جمع‌وجورتر و چسبیده به گوشه، تا جای کمتری از ردیف دکمه‌ها را بگیرد */
     @media (max-width: 700px) {
       .fb-fab {
         left: 12px;
         bottom: 12px;
-        padding: 10px 13px;
-      }
-      .fb-fab-label {
-        display: none;
+        padding: 9px 13px;
       }
       .fb-nudge {
         left: 12px;
