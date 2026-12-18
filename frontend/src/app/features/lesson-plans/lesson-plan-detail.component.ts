@@ -8,6 +8,7 @@ import {
   formatDate as formatDateFn,
   parseJsonList,
   parseJsonRecord,
+  planTypeLabel as planTypeLabelFn,
   statusLabel as statusLabelFn
 } from '../../core/utils/labels';
 
@@ -71,6 +72,12 @@ import {
         <dd>{{ plan()!.grade || '—' }}</dd>
         <dt>تعداد جلسات</dt>
         <dd>{{ plan()!.sessionCount }}</dd>
+        <dt>نوع طرح</dt>
+        <dd>{{ planTypeLabel(plan()!.planType) }}</dd>
+        <dt>رویکرد</dt>
+        <dd>{{ plan()!.approach || '—' }}</dd>
+        <dt>تعداد فراگیران</dt>
+        <dd>{{ plan()!.traineeCount || '—' }}</dd>
         <dt>مربی</dt>
         <dd>{{ plan()!.instructor?.name ?? '—' }}</dd>
         <dt>شعبه</dt>
@@ -226,6 +233,7 @@ export class LessonPlanDetailComponent implements OnInit {
   readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   readonly statusLabel = statusLabelFn;
+  readonly planTypeLabel = planTypeLabelFn;
   readonly formatDate = formatDateFn;
 
   readonly id = signal<number>(0);
