@@ -64,3 +64,13 @@ public record EvaluationSummaryDto(
     int ScoredCount,
     List<EvaluationDto> Evaluations
 );
+
+/// <summary>یک نقطه از روند امتیازهای یک مربی (بر هر طرح/گزارش یک نقطه).</summary>
+public record EvaluationTrendPointDto(
+    string TargetType,
+    int TargetId,
+    string Title,
+    DateTime EvaluatedAt,
+    double? Percent,
+    string Status
+);
