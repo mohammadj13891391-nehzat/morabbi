@@ -1,4 +1,4 @@
-import { addJournalEntry, journalCount, latestJournalFor, readJournal } from './journal';
+import { addJournalEntry, journalAnniversaries, journalCount, latestJournalFor, readJournal } from './journal';
 
 describe('journal (دفتر بازاندیشی)', () => {
   beforeEach(() => localStorage.clear());
@@ -34,5 +34,24 @@ describe('journal (دفتر بازاندیشی)', () => {
     // با before، ورودی‌های پس از آن لحظه کنار می‌روند (هفتۀ قبل، نه همین لحظه)
     expect(latestJournalFor('report', '2026-05-25T00:00:00Z')?.title).toBe('ر۱');
     expect(latestJournalFor('plan', '2026-05-01T00:00:00Z')).toBeNull();
+  });
+
+  it('یک سال (و شش سال) قبل، امروز را پیدا می‌کند', () => {
+    const now = new Date('2026-06-10T12:00:00Z');
+    localStorage.setItem(
+      'morabbi.journal_v1',
+      JSON.stringify([
+        { at: '2025-06-09T09:00:00Z', kind: 'report', title: 'پارسال', good: 'ا', better: 'ب', next: 'پ' },
+        { at: '2020-06-12T09:00:00Z', kind: 'plan', title: 'شش‌سال‌پیش', good: 'ت', better: 'ث', next: 'گ' },
+        { at: '2026-06-09T09:00:00Z', kind: 'report', title: 'دیروز', good: 'چ', better: 'ح', next: 'خ' },
+        { at: 'خرab', kind: 'report', title: 'خراب', good: '', better: '', next: '' }
+      ])
+    );
+    const titles = journalAnniversaries(now).map((h) => h.title);
+    expect(titles).toContain('پارسال');
+    expect(titles).toContain('شش‌سال‌پیش');
+    expect(titles).toHaveLength(2);
+    // پنجرۀ ۴ روزه: ۲۰ روز فاصله، برای هیچ سال هدفی، نزدیک نیست
+    expect(journalAnniversaries(new Date('2026-06-28T12:00:00Z'))).toEqual([]);
   });
 });

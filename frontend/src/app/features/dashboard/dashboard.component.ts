@@ -2,9 +2,10 @@ import { CommonModule } from '@angular/common';
 import { Component, effect, inject, OnInit, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/services/api.service';
-import { DailyTracker, BranchTeamSummary, DashboardData, MorabbiTask, WeeklyKpis, EvaluationMetrics, BranchComparison, SmartReminderResult, StrategicOverview, TrainingReportDigest, EvaluationTrendPoint } from '../../core/models/morabbi.models';
+import { DailyTracker, BranchTeamSummary, DashboardData, MorabbiTask, WeeklyKpis, EvaluationMetrics, BranchComparison, SmartReminderResult, StrategicOverview, TrainingReportDigest, EvaluationTrendPoint, DailyReport, LessonPlan, MorabbiSession } from '../../core/models/morabbi.models';
 import { notificationTypeLabel as notificationTypeLabelFn, roleLabel as roleLabelFn, formatDate } from '../../core/utils/labels';
-import { JournalEntry, readJournal } from '../../core/utils/journal';
+import { JournalEntry, journalAnniversaries, readJournal } from '../../core/utils/journal';
+import { WeeklyGoal, goalProgress, readWeeklyGoal, saveWeeklyGoal, setWeeklyGoalAchieved } from '../../core/utils/weekly-goal';
 import { toFaDigits } from '../../core/utils/jalali';
 
 @Component({
@@ -445,6 +446,107 @@ import { toFaDigits } from '../../core/utils/jalali';
       </div>
     </div>
 
+    <!-- حلقۀ معنا: هدف هفتگی + جمع‌بندی هفته (بازخورد #۷) -->
+    <div class="grid-2" style="margin-top: 16px" *ngIf="!auth.isStaff()">
+      <div class="card">
+        <h3 class="card-title">🎯 هدف هفتگی من</h3>
+        <div class="goal-row" *ngIf="!weeklyGoal()">
+          <input
+            #goalInput
+            placeholder="این هفته فقط یک چیز… مثلاً: هر روز ۵ دقیقه قرآن با بچه‌ها"
+            (keyup.enter)="goalText = goalInput.value; saveGoal()"
+          />
+          <button class="btn btn-sm" (click)="goalText = goalInput.value; saveGoal()">ثبت</button>
+        </div>
+        <div *ngIf="weeklyGoal() as g">
+          <div class="goal-current" [class.done]="g.achieved">
+            <label class="goal-check">
+              <input type="checkbox" [checked]="g.achieved" (change)="toggleGoalDone()" />
+              <span>{{ g.text }}</span>
+            </label>
+            <button class="btn btn-secondary btn-sm" (click)="clearGoal()"> عوض کردن هدف</button>
+          </div>
+        </div>
+        <div class="goal-ring-wrap" *ngIf="goalRing().total > 0">
+          <svg width="64" height="64" viewBox="0 0 64 64" class="ring" aria-hidden="true">
+            <circle cx="32" cy="32" r="26" class="ring-bg"></circle>
+            <circle cx="32" cy="32" r="26" class="ring-fg" [attr.stroke-dasharray]="ringDash()"></circle>
+          </svg>
+          <div class="ring-label">
+            <strong>{{ toFa(goalRing().achieved) }} از {{ toFa(goalRing().total) }}</strong>
+            <span>هدفِ ۸ هفتهٔ اخیر محقق شده</span>
+          </div>
+        </div>
+        <p class="hint">هر شنبه، صفحۀ نو. یک هدفِ کوچیکِ خودت، بهتر از ده تکلیفِ دیگران.</p>
+      </div>
+
+      <div class="card">
+        <h3 class="card-title">🧺 جمع‌بندی این هفته</h3>
+        <div class="stats">
+          <div class="stat">
+            <div class="stat-num">{{ toFa(weekReports()) }}</div>
+            <div class="stat-label">گزارش</div>
+          </div>
+          <div class="stat">
+            <div class="stat-num">{{ toFa(weekPlans()) }}</div>
+            <div class="stat-label">طرح درس</div>
+          </div>
+          <div class="stat">
+            <div class="stat-num">{{ toFa(weekSessions()) }}</div>
+            <div class="stat-label">جلسه</div>
+          </div>
+          <div class="stat">
+            <div class="stat-num">{{ toFa(weeklyTrackedDays()) }}/۷</div>
+            <div class="stat-label">روزِ ردیاب</div>
+          </div>
+          <div class="stat">
+            <div class="stat-num">{{ toFa(weekJournal()) }}</div>
+            <div class="stat-label">بازاندیشی</div>
+          </div>
+        </div>
+        <button class="btn btn-sm" (click)="printWeek()">🖨 چاپ / PDF</button>
+        <p class="hint">این برگه، آینۀ هفتۀ توست — نه برای قضاوت، برای دیدن.</p>
+      </div>
+    </div>
+
+    <div class="grid-2" style="margin-top: 16px" *ngIf="!auth.isStaff()">
+      <div class="card">
+        <h3 class="card-title">🌱 یک سال قبل، امروز</h3>
+        <div *ngIf="anniversaries().length === 0" class="empty">
+          هنوز «پارسالِ» نوشتنی نداری. امروز یک خط بنویس؛ سالِ بعد همین‌جا قد می‌کشد.
+        </div>
+        <ul class="simple-list" *ngIf="anniversaries().length > 0">
+          <li *ngFor="let j of anniversaries().slice(0, 3)" class="simple-item journal-item">
+            <div class="journal-head">
+              <span class="badge">{{ j.kind === 'plan' ? 'طرح' : 'گزارش' }}</span>
+              <strong>{{ j.title }}</strong>
+              <span class="journal-date">{{ formatDate(j.at) }}</span>
+            </div>
+            <div class="journal-lines">
+              <span class="j-next" *ngIf="j.next">→ آن روز نوشتی: «{{ j.next }}» — شد؟</span>
+              <span class="j-good" *ngIf="!j.next && j.good">✓ آن روز نوشتی: «{{ j.good }}»</span>
+            </div>
+          </li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <h3 class="card-title">🤝 حلقۀ تو</h3>
+        <div class="stats">
+          <div class="stat">
+            <div class="stat-num">{{ toFa(loopSessions30()) }}</div>
+            <div class="stat-label">جلسه در ۳۰ روز اخیر</div>
+          </div>
+          <div class="stat">
+            <div class="stat-num">{{ toFa(loopFaces()) }}</div>
+            <div class="stat-label">چهرۀ متفاوت در جلسات</div>
+          </div>
+        </div>
+        <p class="hint">هر اسمِ «حاضرین»، یک نفرِ واقعی است که منتظرِ توست.</p>
+        <a routerLink="/sessions" class="btn btn-sm">جلسات را ببین</a>
+      </div>
+    </div>
+
     <!-- دفتر بازاندیشی: حاصل همان آیین ۳ خطیِ پایانِ کار -->
     <div class="card" style="margin-top: 16px">
       <h3 class="card-title">دفتر بازاندیشی من</h3>
@@ -849,6 +951,76 @@ import { toFaDigits } from '../../core/utils/jalali';
       color: #c62828;
       font-weight: 600;
     }
+    .goal-row {
+      display: flex;
+      gap: 8px;
+      align-items: stretch;
+    }
+    .goal-row input {
+      flex: 1;
+      min-width: 0;
+    }
+    .goal-current {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      background: #f3f6fb;
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+    .goal-current.done {
+      background: #e8f5e9;
+    }
+    .goal-current.done .goal-check span {
+      text-decoration: line-through;
+      color: #2e7d32;
+    }
+    .goal-check {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 14px;
+      cursor: pointer;
+      margin: 0;
+    }
+    .goal-check input {
+      width: 18px;
+      height: 18px;
+      cursor: pointer;
+    }
+    .goal-ring-wrap {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-top: 12px;
+    }
+    .ring {
+      transform: rotate(-90deg);
+    }
+    .ring-bg {
+      fill: none;
+      stroke: #e3e9f2;
+      stroke-width: 7;
+    }
+    .ring-fg {
+      fill: none;
+      stroke: #2e7d32;
+      stroke-width: 7;
+      stroke-linecap: round;
+      transition: stroke-dasharray 0.6s ease;
+    }
+    .ring-label {
+      display: flex;
+      flex-direction: column;
+      font-size: 13px;
+      color: var(--lp-muted, #667);
+    }
+    .ring-label strong {
+      font-size: 16px;
+      color: #2e7d32;
+    }
   `
 })
 export class DashboardComponent implements OnInit {
@@ -875,6 +1047,17 @@ export class DashboardComponent implements OnInit {
   readonly journal = signal<JournalEntry[]>([]);
   /** روند امتیازهای ارزیابی (از بکند) */
   readonly trend = signal<EvaluationTrendPoint[]>([]);
+  /** کارت‌های معنا/رغبت مربی: هدف هفتگی + جمع‌بندی هفته + ریشه‌ها + حلقه */
+  readonly weeklyGoal = signal<WeeklyGoal | null>(null);
+  readonly goalRing = signal<{ total: number; achieved: number; percent: number }>({ total: 0, achieved: 0, percent: 0 });
+  goalText = '';
+  readonly weekReports = signal(0);
+  readonly weekPlans = signal(0);
+  readonly weekSessions = signal(0);
+  readonly weekJournal = signal(0);
+  readonly anniversaries = signal<JournalEntry[]>([]);
+  readonly loopFaces = signal(0);
+  readonly loopSessions30 = signal(0);
   readonly toFa = toFaDigits;
   readonly formatDate = formatDate;
 
@@ -938,6 +1121,116 @@ export class DashboardComponent implements OnInit {
     return `${p.targetType}-${p.targetId}`;
   }
 
+  // ——— کارت‌های معنا (هدف هفتگی / جمع‌بندی / ریشه / حلقه) ———
+
+  saveGoal(): void {
+    const g = saveWeeklyGoal(this.goalText);
+    this.weeklyGoal.set(g);
+    this.goalRing.set(goalProgress());
+    if (!g) this.goalText = '';
+  }
+
+  toggleGoalDone(): void {
+    const g = setWeeklyGoalAchieved(!(this.weeklyGoal()?.achieved ?? false));
+    this.weeklyGoal.set(g);
+    this.goalRing.set(goalProgress());
+  }
+
+  clearGoal(): void {
+    this.weeklyGoal.set(saveWeeklyGoal(''));
+    this.goalText = '';
+    this.goalRing.set(goalProgress());
+  }
+
+  /** محیط دایرۀ پیشرفت (r=26) — حلقۀ SVG هدف‌های محقق‌شده. */
+  ringDash(): string {
+    const c = 2 * Math.PI * 26;
+    const filled = (this.goalRing().percent / 100) * c;
+    return `${filled.toFixed(1)} ${(c - filled).toFixed(1)}`;
+  }
+
+  private within7Days(iso: string | null | undefined): boolean {
+    if (!iso) return false;
+    const t = new Date(iso).getTime();
+    return !isNaN(t) && t >= Date.now() - 7 * 86_400_000;
+  }
+
+  private loadCoachMeaning(): void {
+    this.weeklyGoal.set(readWeeklyGoal());
+    this.goalText = this.weeklyGoal()?.text ?? '';
+    this.goalRing.set(goalProgress());
+    this.anniversaries.set(journalAnniversaries());
+    const cutoff = new Date(Date.now() - 7 * 86_400_000).toISOString().slice(0, 10);
+    this.weekJournal.set(this.journal().filter((j) => (j.at || '').slice(0, 10) >= cutoff).length);
+
+    this.auth.getReports().subscribe({
+      next: (list) =>
+        this.weekReports.set((list ?? []).filter((r: DailyReport) => (r.date || r.createdAt || '').slice(0, 10) >= cutoff).length),
+      error: () => undefined
+    });
+    this.auth.getLessonPlans().subscribe({
+      next: (list) =>
+        this.weekPlans.set((list ?? []).filter((p: LessonPlan) => (p.createdAt || '').slice(0, 10) >= cutoff).length),
+      error: () => undefined
+    });
+    this.auth.getSessions().subscribe({
+      next: (list) => {
+        const sessions = list ?? [];
+        const d7 = new Date(Date.now() - 7 * 86_400_000);
+        const d30 = new Date(Date.now() - 30 * 86_400_000);
+        const day = (s: MorabbiSession) => new Date(s.date || s.createdAt);
+        this.weekSessions.set(sessions.filter((s) => day(s) >= d7 && !isNaN(day(s).getTime())).length);
+        this.loopSessions30.set(sessions.filter((s) => day(s) >= d30 && !isNaN(day(s).getTime())).length);
+        const faces = new Set<string>();
+        for (const s of sessions) {
+          for (const name of (s.attendees || '').split(/[,،、\n؛;]+/)) {
+            const t = name.trim();
+            if (t) faces.add(t);
+          }
+        }
+        this.loopFaces.set(faces.size);
+      },
+      error: () => undefined
+    });
+  }
+
+  /** چاپ جمع‌بندى هفته — برگه‌ای که مربی می‌تواند به خودش (یا مسئولش) نشان دهد. */
+  printWeek(): void {
+    const win = window.open('', '_blank', 'width=720,height=860');
+    if (!win) {
+      alert('پنجرۀ چاپ باز نشد؛ لطفاً pop-up این سایت را اجازه بده.');
+      return;
+    }
+    const g = this.weeklyGoal();
+    const done = this.weeklyGoal() ? (g!.achieved ? 'محقق شد ✓' : 'در جریان…') : '—';
+    const html = `<!doctype html><html dir="rtl" lang="fa"><head><meta charset="utf-8">
+      <title>جمع‌بندی هفته — ${this.data()?.user?.name ?? 'مربی'}</title>
+      <style>
+        body { font-family: Tahoma, sans-serif; padding: 32px; color: #222; }
+        h1 { font-size: 20px; } h2 { font-size: 15px; color: #1565c0; margin-top: 24px; }
+        li { margin: 6px 0; line-height: 1.9; } .meta { color: #777; font-size: 12px; }
+      </style></head><body>
+      <h1>جمع‌بندی این هفته — ${this.data()?.user?.name ?? 'مربی'}</h1>
+      <p class="meta">${formatDate(new Date().toISOString())} — نهضت تربیتی حضرت سیدالشهدا (ع)</p>
+      <h2>هدف هفته: ${g ? this.escapeHtml(g.text) : 'هدفی ثبت نشده'}</h2>
+      <ul>
+        <li>گزارش‌های روزانه: ${this.toFa(this.weekReports())}</li>
+        <li>طرح‌های درس: ${this.toFa(this.weekPlans())}</li>
+        <li>جلسات: ${this.toFa(this.weekSessions())}</li>
+        <li>روزهای ردیاب: ${this.toFa(this.weeklyTrackedDays())} از ۷</li>
+        <li>بازاندیشی‌ها: ${this.toFa(this.weekJournal())}</li>
+        <li>وضعیت هدف: ${done}</li>
+      </ul>
+      <script>window.onload = () => setTimeout(() => window.print(), 250);</script>
+      </body></html>`;
+    win.document.write(html);
+    win.document.close();
+  }
+
+  private escapeHtml(s: string): string {
+    return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+  }
+
   private readonly today = new Date().toISOString().slice(0, 10);
 
   ngOnInit(): void {
@@ -993,6 +1286,8 @@ export class DashboardComponent implements OnInit {
         }
       });
       this.loadTrainingReport();
+    } else {
+      this.loadCoachMeaning();
     }
   }
 

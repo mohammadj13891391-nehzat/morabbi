@@ -58,3 +58,23 @@ export function latestJournalFor(kind: JournalEntry['kind'], before?: string): J
   );
   return list.length ? list[0] : null;
 }
+
+/**
+ * بازاندیشی‌های حول‌وحوشِ همین روز در سال‌های گذشته — «یک سال قبل، امروز».
+ * دیدنِ ریشه، معنا می‌سازد: آدم کارِ یک‌سالهٔ خودش را به یاد می‌آورد.
+ */
+export function journalAnniversaries(now: Date = new Date(), windowDays = 4): JournalEntry[] {
+  const hits: JournalEntry[] = [];
+  for (const j of readJournal()) {
+    const d = new Date(j.at);
+    if (isNaN(d.getTime())) continue;
+    for (let back = 1; back <= 6; back++) {
+      const target = new Date(now.getFullYear() - back, now.getMonth(), now.getDate());
+      if (Math.abs(target.getTime() - d.getTime()) <= windowDays * 86_400_000) {
+        hits.push(j);
+        break;
+      }
+    }
+  }
+  return hits;
+}
