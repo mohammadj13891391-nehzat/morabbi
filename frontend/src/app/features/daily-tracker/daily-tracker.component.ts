@@ -3,6 +3,18 @@ import { Component, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AuthService } from '../../core/services/api.service';
 import { DailyTracker, UpsertTrackerPayload } from '../../core/models/morabbi.models';
+import {
+  formatJalali,
+  fromJalali,
+  isoFromJalali,
+  JALALI_MONTHS,
+  jalaliFromIso,
+  jalaliMonthLength,
+  jalaliWeekday,
+  localTodayIso,
+  toFaDigits,
+  toJalali
+} from '../../core/utils/jalali';
 
 type BoolKey = Exclude<keyof UpsertTrackerPayload, 'date'>;
 
@@ -25,8 +37,17 @@ const ITEMS: Array<{ key: BoolKey; label: string }> = [
   template: `
     <div class="page-header">
       <h1 class="page-title">ردیاب روزانه</h1>
-      <div class="toolbar">
-        <input type="date" [(ngModel)]="date" (ngModelChange)="loadDay()" dir="ltr" />
+      <div class="toolbar jalali-picker">
+        <select class="jd-select" [ngModel]="jd" (ngModelChange)="setJalaliDay($event)" aria-label="روز">
+          <option *ngFor="let d of dayOptions()" [ngValue]="d">{{ toFa(d) }}</option>
+        </select>
+        <select class="jm-select" [ngModel]="jm" (ngModelChange)="setJalaliMonth($event)" aria-label="ماه">
+          <option *ngFor="let m of months; let i = index" [ngValue]="i + 1">{{ m }}</option>
+        </select>
+        <select class="jy-select" [ngModel]="jy" (ngModelChange)="setJalaliYear($event)" aria-label="سال">
+          <option *ngFor="let y of yearOptions()" [ngValue]="y">{{ toFa(y) }}</option>
+        </select>
+        <button type="button" class="btn btn-secondary btn-sm" (click)="goToday()">امروز</button>
       </div>
     </div>
 
@@ -36,7 +57,7 @@ const ITEMS: Array<{ key: BoolKey; label: string }> = [
     <div class="card">
       <div class="tracker-head">
         <div>
-          <h3 class="card-title" style="margin-bottom: 4px">ثبت روز {{ date }}</h3>
+          <h3 class="card-title" style="margin-bottom: 4px">ثبت روز {{ heading() }}</h3>
           <p class="hint" style="margin: 0">هر موردی که تازه تیک بخورد، یک امتیاز به شما تعلق می‌گیرد.</p>
         </div>
         <div class="score-box">
@@ -84,7 +105,7 @@ const ITEMS: Array<{ key: BoolKey; label: string }> = [
           </thead>
           <tbody>
             <tr *ngFor="let d of history()">
-              <td dir="ltr">{{ d.date }}</td>
+              <td>{{ jalaliCell(d.date) }}</td>
               <td *ngFor="let it of items()">
                 <span class="dot" [class.on]="d[it.key]">{{ d[it.key] ? '✓' : '·' }}</span>
               </td>
@@ -190,6 +211,20 @@ const ITEMS: Array<{ key: BoolKey; label: string }> = [
     .table-wrap {
       overflow-x: auto;
     }
+    .jalali-picker {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .jalali-picker select {
+      width: auto;
+      min-width: 84px;
+      padding: 8px 10px;
+    }
+    .jalali-picker .jy-select {
+      min-width: 92px;
+    }
     .dot {
       color: #cbd5d0;
       text-align: center;
@@ -211,7 +246,11 @@ export class DailyTrackerComponent implements OnInit {
   readonly info = signal<string | null>(null);
   readonly history = signal<DailyTracker[]>([]);
 
-  date = new Date().toISOString().slice(0, 10);
+  date = localTodayIso();
+  readonly months = JALALI_MONTHS;
+  jy = 0;
+  jm = 0;
+  jd = 0;
   form: UpsertTrackerPayload = {
     date: null,
     salat_fajr: false,
@@ -227,7 +266,74 @@ export class DailyTrackerComponent implements OnInit {
   };
 
   ngOnInit(): void {
+    this.syncJalali();
     this.loadHistory();
+  }
+
+  /** گزینه‌های روز (۱..آخرین روز ماه جلالی فعلی). */
+  dayOptions(): number[] {
+    return Array.from({ length: jalaliMonthLength(this.jy, this.jm) }, (_, i) => i + 1);
+  }
+
+  yearOptions(): number[] {
+    const base = toJalali(new Date()).jy;
+    return Array.from({ length: 8 }, (_, i) => base - 6 + i);
+  }
+
+  toFa(value: number): string {
+    return toFaDigits(value);
+  }
+
+  /** «پنج‌شنبه ۲۷ آذر ۱۴۰۵» */
+  heading(): string {
+    return `${jalaliWeekday(fromJalali({ jy: this.jy, jm: this.jm, jd: this.jd }))} ${formatJalali({
+      jy: this.jy,
+      jm: this.jm,
+      jd: this.jd
+    })}`;
+  }
+
+  /** ستون تاریخ تاریخچه — شمسی؛ رشته غیرقابل‌تجزیه → همان متن اصلی. */
+  jalaliCell(iso: string): string {
+    const j = jalaliFromIso(iso);
+    return j ? formatJalali(j) : iso;
+  }
+
+  setJalaliDay(day: number): void {
+    this.jd = day;
+    this.applyJalali();
+  }
+
+  setJalaliMonth(month: number): void {
+    this.jm = month;
+    this.jd = Math.min(this.jd, jalaliMonthLength(this.jy, this.jm));
+    this.applyJalali();
+  }
+
+  setJalaliYear(year: number): void {
+    this.jy = year;
+    this.jd = Math.min(this.jd, jalaliMonthLength(this.jy, this.jm));
+    this.applyJalali();
+  }
+
+  goToday(): void {
+    this.date = localTodayIso();
+    this.syncJalali();
+    this.loadDay();
+  }
+
+  /** شمسی انتخاب‌شده ← ISO میلادی برای بکند. */
+  private applyJalali(): void {
+    this.date = isoFromJalali({ jy: this.jy, jm: this.jm, jd: this.jd });
+    this.loadDay();
+  }
+
+  /** ISO فعلی ← فیلدهای شمسی (سنکرون‌سازی یک‌طرفه state). */
+  private syncJalali(): void {
+    const j = jalaliFromIso(this.date) ?? toJalali(new Date());
+    this.jy = j.jy;
+    this.jm = j.jm;
+    this.jd = j.jd;
   }
 
   loadHistory(): void {
