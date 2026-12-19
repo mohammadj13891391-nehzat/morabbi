@@ -161,10 +161,6 @@ export const PLAN_TYPE_LABELS: Record<string, string> = {
   monthly: 'ماهانه'
 };
 
-export const PLAN_TYPE_OPTIONS: { value: string; label: string }[] = Object.entries(PLAN_TYPE_LABELS).map(
-  ([value, label]) => ({ value, label })
-);
-
 export function planTypeLabel(t: string | null | undefined): string {
   const v = (t ?? '').trim();
   if (!v) return '—';
@@ -174,16 +170,64 @@ export function planTypeLabel(t: string | null | undefined): string {
 // گزینه‌های کشویی + نگه‌داشتن مقدارهای کهنه که در فهرست نیستند (تا دادهٔ کاربر گم نشود).
 // اگر مقدار فعلی فقط با بزرگی حرف یا فاصله فرق دارد، همان رشتهٔ اصلی به عنوان value برمی‌گردد
 // تا <option> انتخاب‌شده با مقدار فرم یکی بماند و کاربر ناگهان گزینهٔ خالی نبیند.
-export function planTypeOptions(current?: string | null): { value: string; label: string }[] {
+export function selectOptionsFor(
+  labels: Record<string, string>,
+  current?: string | null
+): { value: string; label: string }[] {
   const raw = current ?? '';
   const v = raw.trim();
-  const known = v ? PLAN_TYPE_LABELS[v.toLowerCase()] : undefined;
+  const known = v ? labels[v.toLowerCase()] : undefined;
+  const base = Object.entries(labels).map(([value, label]) => ({ value, label }));
   if (known) {
-    return PLAN_TYPE_OPTIONS.map((o) => (o.value === v.toLowerCase() ? { value: raw, label: known } : o));
+    return base.map((o) => (o.value === v.toLowerCase() ? { value: raw, label: known } : o));
   }
-  const list = [...PLAN_TYPE_OPTIONS];
+  const list = [...base];
   if (v) list.push({ value: raw, label: `سایر: ${raw}` });
   return list;
+}
+
+export function planTypeOptions(current?: string | null): { value: string; label: string }[] {
+  return selectOptionsFor(PLAN_TYPE_LABELS, current);
+}
+
+// «الگوی گزارش» = ترتیب چیدمان بخش‌ها و «سبک گزارش» = شیوۀ نگارش — فهرست بسته بر اساس
+// کتاب گزارش‌نویسیِ نهضت (تقدّمِ زمانی/قیاس/استقرایی و توصیفی/تحلیلی/انتقادی/تجویزی).
+// مثل نوعِ طرح، در دیتابیس همان token انگلیسی ذخیره می‌شود؛ اینجا فقط نمایش فارسی + حفظ مقدار کهنه.
+export const REPORT_PATTERN_LABELS: Record<string, string> = {
+  chronological: 'تقدّم زمانی',
+  deductive: 'قیاسی',
+  inductive: 'استقرایی'
+};
+
+export const REPORT_STYLE_LABELS: Record<string, string> = {
+  descriptive: 'توصیفی',
+  analytical: 'تحلیلی',
+  critical: 'انتقادی',
+  prescriptive: 'تجویزی'
+};
+
+// پیش‌فرض‌های کتاب: گزارش روزانه بر پایۀ «تقدّمِ زمانی» و سبک «توصیفی» (زیربنای سبک‌های دیگر).
+export const DEFAULT_REPORT_PATTERN = 'chronological';
+export const DEFAULT_REPORT_STYLE = 'descriptive';
+
+export function reportPatternLabel(v: string | null | undefined): string {
+  const t = (v ?? '').trim();
+  if (!t) return '—';
+  return REPORT_PATTERN_LABELS[t.toLowerCase()] ?? t;
+}
+
+export function reportStyleLabel(v: string | null | undefined): string {
+  const t = (v ?? '').trim();
+  if (!t) return '—';
+  return REPORT_STYLE_LABELS[t.toLowerCase()] ?? t;
+}
+
+export function reportPatternOptions(current?: string | null): { value: string; label: string }[] {
+  return selectOptionsFor(REPORT_PATTERN_LABELS, current);
+}
+
+export function reportStyleOptions(current?: string | null): { value: string; label: string }[] {
+  return selectOptionsFor(REPORT_STYLE_LABELS, current);
 }
 
 export function parseJsonList(raw: string | null | undefined): string[] {

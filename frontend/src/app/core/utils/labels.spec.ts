@@ -1,4 +1,12 @@
-import { parseJsonList, planTypeLabel, planTypeOptions } from './labels';
+import {
+  parseJsonList,
+  planTypeLabel,
+  planTypeOptions,
+  reportPatternLabel,
+  reportPatternOptions,
+  reportStyleLabel,
+  reportStyleOptions
+} from './labels';
 
 describe('parseJsonList', () => {
   it('lists stored as JSON array', () => {
@@ -69,5 +77,41 @@ describe('نوع طرح (planType)', () => {
     for (const v of ['daily', 'session', 'weekly', 'biweekly']) {
       expect(planTypeOptions(v).some((o) => o.value === v)).toBe(true);
     }
+  });
+});
+
+describe('الگو و سبکِ گزارش (بر اساس کتاب گزارش‌نویسی)', () => {
+  it('token‌های کتاب را فارسی برمی‌گرداند', () => {
+    expect(reportPatternLabel('chronological')).toBe('تقدّم زمانی');
+    expect(reportPatternLabel('deductive')).toBe('قیاسی');
+    expect(reportPatternLabel('inductive')).toBe('استقرایی');
+    expect(reportStyleLabel('descriptive')).toBe('توصیفی');
+    expect(reportStyleLabel('analytical')).toBe('تحلیلی');
+    expect(reportStyleLabel('critical')).toBe('انتقادی');
+    expect(reportStyleLabel('prescriptive')).toBe('تجویزی');
+  });
+
+  it('بی‌حساس به بزرگی حرف/فاصله است؛ خالی «—» و مقدار کهنه را دست‌نخورده نگه می‌دارد', () => {
+    expect(reportPatternLabel(' Deductive ')).toBe('قیاسی');
+    expect(reportStyleLabel('ANALYTICAL')).toBe('تحلیلی');
+    expect(reportPatternLabel(null)).toBe('—');
+    expect(reportStyleLabel('')).toBe('—');
+    expect(reportPatternLabel('روزانه')).toBe('روزانه');
+    expect(reportStyleLabel('روایتی')).toBe('روایتی');
+  });
+
+  it('کشویی‌ها فهرست بستهٔ کتاب را دارند و مقدار کهنه را «سایر» می‌کنند', () => {
+    expect(reportPatternOptions().map((o) => o.value)).toEqual(['chronological', 'deductive', 'inductive']);
+    expect(reportStyleOptions().map((o) => o.value)).toEqual([
+      'descriptive',
+      'analytical',
+      'critical',
+      'prescriptive'
+    ]);
+    const legacy = reportPatternOptions('جلسه');
+    expect(legacy).toHaveLength(4);
+    expect(legacy[3]).toEqual({ value: 'جلسه', label: 'سایر: جلسه' });
+    // مقدار فعلی با بزرگی حرف/فاصله‌دار حفظ می‌شود
+    expect(reportStyleOptions('Prescriptive').find((o) => o.value === 'Prescriptive')!.label).toBe('تجویزی');
   });
 });

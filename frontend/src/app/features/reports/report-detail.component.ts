@@ -9,6 +9,8 @@ import {
   parseJsonList,
   parseJsonRecord,
   planTypeLabel as planTypeLabelFn,
+  reportPatternLabel as reportPatternLabelFn,
+  reportStyleLabel as reportStyleLabelFn,
   statusLabel as statusLabelFn
 } from '../../core/utils/labels';
 
@@ -59,6 +61,10 @@ import {
         <dd>{{ planTypeLabel(report()!.planType) }}</dd>
         <dt>رویکرد</dt>
         <dd>{{ report()!.approach || '—' }}</dd>
+        <dt>الگوی گزارش</dt>
+        <dd>{{ reportPatternLabel(report()!.reportPattern) }}</dd>
+        <dt>سبک گزارش</dt>
+        <dd>{{ reportStyleLabel(report()!.reportStyle) }}</dd>
         <dt>تعداد حاضرین</dt>
         <dd>{{ report()!.attendeesCount }}</dd>
         <dt>خلاصه</dt>
@@ -196,6 +202,8 @@ export class ReportDetailComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   readonly statusLabel = statusLabelFn;
   readonly planTypeLabel = planTypeLabelFn;
+  readonly reportPatternLabel = reportPatternLabelFn;
+  readonly reportStyleLabel = reportStyleLabelFn;
   readonly formatDate = formatDateFn;
 
   readonly id = signal<number>(0);
