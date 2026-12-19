@@ -148,6 +148,40 @@ public class DailyReportService : IDailyReportService
             .FirstOrDefaultAsync(r => r.Id == id);
     }
 
+    /// <summary>
+    /// علامت «گزارش الگو» را می‌زند یا برمی‌دارند؛ با الگو شدن، نویسنده اعلان می‌گیرد.
+    /// </summary>
+    public async Task<DailyReport> ToggleModelAsync(int id, string? note, int actorId)
+    {
+        var report = await _db.DailyReports
+            .Include(r => r.Instructor)
+            .FirstOrDefaultAsync(r => r.Id == id)
+            ?? throw new KeyNotFoundException("Report not found");
+
+        report.IsModel = !report.IsModel;
+        report.ModelNote = report.IsModel ? (string.IsNullOrWhiteSpace(note) ? null : note.Trim()) : null;
+        report.UpdatedAt = DateTime.UtcNow;
+        await _db.SaveChangesAsync();
+
+        if (report.IsModel)
+        {
+            await _notificationService.CreateAsync(report.InstructorId, "report_model",
+                "گزارش شما به گنجینۀ الگوها پیوست",
+                $"«{report.Subject}» به‌عنوان الگوی گزارش‌نویسی علامت خورد{(!string.IsNullOrEmpty(report.ModelNote) ? $" — {report.ModelNote}" : "")}. این الگو را فقط مدیران می‌بینند.");
+        }
+        return report;
+    }
+
+    public async Task<List<DailyReport>> GetModelsAsync()
+    {
+        return await _db.DailyReports
+            .Include(r => r.Branch)
+            .Include(r => r.Instructor)
+            .Where(r => r.IsModel)
+            .OrderByDescending(r => r.CreatedAt)
+            .ToListAsync();
+    }
+
     private static void ApplyUpdate(DailyReport report, UpdateDailyReportRequest r)
     {
         if (r.Subject is not null) report.Subject = r.Subject;

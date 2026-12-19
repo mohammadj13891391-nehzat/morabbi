@@ -247,6 +247,12 @@ namespace EducationalPlatform.Morabbi.Infrastructure.Migrations
                     b.Property<int>("InstructorId")
                         .HasColumnType("int");
 
+                    b.Property<bool>("IsModel")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("ModelNote")
+                        .HasColumnType("nvarchar(500)");
+
                     b.Property<string>("PedagogicalNotes")
                         .HasColumnType("nvarchar(max)");
 
