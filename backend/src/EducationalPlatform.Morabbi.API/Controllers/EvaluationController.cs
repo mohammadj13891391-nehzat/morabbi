@@ -123,6 +123,10 @@ public class EvaluationController : MorabbiControllerBase
         {
             return NotFound(GenericErrorMessages.NotFound);
         }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
     }
 
     [HttpPut("evaluations/{id}")]
@@ -137,6 +141,10 @@ public class EvaluationController : MorabbiControllerBase
         catch (KeyNotFoundException)
         {
             return NotFound(GenericErrorMessages.NotFound);
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
         }
     }
 }

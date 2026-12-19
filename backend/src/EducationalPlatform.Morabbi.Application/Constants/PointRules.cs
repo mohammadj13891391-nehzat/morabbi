@@ -12,6 +12,8 @@ public static class PointRules
     public const string TrackerItem = "TRACKER_ITEM";
     public const string RecognitionBonus = "RECOGNITION_BONUS";
     public const string ManualAward = "MANUAL_AWARD";
+    public const string AcademyLessonPassed = "ACADEMY_LESSON_PASSED";
+    public const string AcademyCourseCompleted = "ACADEMY_COURSE_COMPLETED";
 
     public const int ReportSavedAmount = 5;
     public const int ReportApprovedAmount = 10;
@@ -22,6 +24,8 @@ public static class PointRules
     public const int SessionSavedAmount = 3;
     public const int TaskCompletedAmount = 1;
     public const int TrackerItemAmount = 1;
+    public const int AcademyLessonPassedAmount = 10;
+    public const int AcademyCourseCompletedAmount = 50;
 
     public const double HighEvaluationThreshold = 80.0;
 }

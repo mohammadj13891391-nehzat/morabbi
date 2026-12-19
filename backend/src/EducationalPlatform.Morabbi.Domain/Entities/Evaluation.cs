@@ -26,6 +26,13 @@ public class Evaluation
     [Column(TypeName = "nvarchar(max)")]
     public string? OverallComment { get; set; }
 
+    /// <summary>
+    /// چک‌لیست بازبینی ارزیاب (JSON): تأیید دستی چهار بخش گزارش + «نقطۀ قوت» و «قابل بهبود».
+    /// کتاب «أصول و روش گزارش‌نویسی»: ارزیابی باید بازخورد سازنده داشته باشد، نه فقط نمره.
+    /// </summary>
+    [Column(TypeName = "nvarchar(max)")]
+    public string? Checklist { get; set; }
+
     [Column(TypeName = "nvarchar(50)")]
     public string Status { get; set; } = "DRAFT";
 

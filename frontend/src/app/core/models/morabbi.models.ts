@@ -498,6 +498,8 @@ export interface Evaluation {
   evaluator: MorabbiUser | null;
   scores: string;
   overallComment: string | null;
+  /** چک‌لیست بازبین ارزیاب (JSON) — قرارداد: core/utils/eval-review.ts */
+  checklist: string | null;
   status: string;
   createdAt: string;
   updatedAt: string;
@@ -509,6 +511,7 @@ export interface CreateEvaluationPayload {
   scores?: string | null;
   overallComment?: string | null;
   status?: string | null;
+  checklist?: string | null;
 }
 
 /** یک نقطه از روند امتیازهای مربی (endpoint: /api/evaluations/my-trend). */
@@ -525,6 +528,7 @@ export interface UpdateEvaluationPayload {
   scores?: string | null;
   overallComment?: string | null;
   status?: 'DRAFT' | 'FINAL' | 'REVISED' | null;
+  checklist?: string | null;
 }
 
 export interface EvaluationCriteria {
@@ -1037,3 +1041,110 @@ export interface CreatePolicyPayload {
 }
 
 export type UpdatePolicyPayload = Partial<CreatePolicyPayload>;
+
+// ===== آکادمی مربی =====
+
+export interface AcademySubmissionInfo {
+  id: number;
+  status: string; // open | submitted | passed | rejected
+  score?: number | null;
+  submittedAt?: string | null;
+  reviewNote?: string | null;
+  onTime?: boolean;
+  firstTryPassed?: boolean;
+}
+
+export interface AcademyLesson {
+  id: number;
+  weekNo: number;
+  title: string;
+  contentMd?: string | null;
+  exerciseType: string; // LESSON_PLAN | REPORT
+  taskNote?: string | null;
+  submission?: AcademySubmissionInfo | null;
+}
+
+export interface AcademyEnrollmentInfo {
+  id: number;
+  status: string; // active | completed | failed
+  startedAt?: string;
+  finalScore?: number | null;
+  grade?: string | null;
+}
+
+export interface AcademyCourseSummary {
+  id: number;
+  title: string;
+  description?: string | null;
+  courseLevel: number;
+  passScore: number;
+  status: string; // draft | published | archived
+  startsAt?: string | null;
+  bonusNote?: string | null;
+  lessonCount: number;
+  myEnrollment?: AcademyEnrollmentInfo | null;
+}
+
+export interface AcademyCourseDetail {
+  course: Pick<AcademyCourseSummary, 'id' | 'title' | 'description' | 'courseLevel' | 'passScore' | 'status' | 'startsAt' | 'bonusNote'>;
+  lessons: AcademyLesson[];
+  enrollment?: AcademyEnrollmentInfo | null;
+}
+
+export interface AcademyCertification {
+  id: number;
+  certificateNo: string;
+  baseScore: number;
+  bonusPoints: number;
+  finalScore: number;
+  grade: string; // PASS | GOOD | EXCELLENT | SUPERB
+  issuedAt: string;
+}
+
+export interface MyAcademyResult {
+  enrollment: (AcademyEnrollmentInfo & {
+    courseId: number;
+    courseTitle?: string | null;
+    passScore: number;
+    coachLevel?: string | null;
+    lessons: Array<Pick<AcademyLesson, 'id' | 'weekNo' | 'title' | 'exerciseType'> & { submission?: AcademySubmissionInfo | null }>;
+  }) | null;
+  certifications: AcademyCertification[];
+}
+
+export interface AcademyPendingSubmission {
+  id: number;
+  userId: number;
+  userName?: string | null;
+  branchName?: string | null;
+  courseTitle?: string | null;
+  weekNo?: number | null;
+  lessonTitle?: string | null;
+  targetType: string;
+  targetId: number;
+  targetTitle?: string | null;
+  targetStatus?: string | null;
+  submittedAt?: string | null;
+  onTime: boolean;
+  firstTryPassed: boolean;
+  autoScore?: number | null;
+}
+
+export interface AcademyEnrollmentRow {
+  id: number;
+  userId: number;
+  userName?: string | null;
+  coachLevel?: string | null;
+  branchId?: number | null;
+  branchName?: string | null;
+  courseId: number;
+  courseTitle?: string | null;
+  status: string;
+  startedAt?: string;
+  finalScore?: number | null;
+  grade?: string | null;
+  passedCount: number;
+  totalLessons: number;
+  avgScore?: number | null;
+  readyToCertify: boolean;
+}

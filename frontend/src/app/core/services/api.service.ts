@@ -86,7 +86,13 @@ import {
   UpdateUserPayload,
   UpsertTrackerPayload,
   UserListItem,
-  UserListResult
+  UserListResult,
+  AcademyCertification,
+  AcademyCourseDetail,
+  AcademyCourseSummary,
+  AcademyEnrollmentRow,
+  AcademyPendingSubmission,
+  MyAcademyResult
 } from '../models/morabbi.models';
 
 const TOKEN_KEY = 'morabbi_token';
@@ -816,6 +822,82 @@ export class AuthService {
 
   getUsers(): Observable<AuthUserDto[]> {
     return this.http.get<AuthUserDto[]>(`${this.base}/api/books/users`);
+  }
+
+  // ===== آکادمی مربی =====
+  academyCourses(): Observable<AcademyCourseSummary[]> {
+    return this.http.get<AcademyCourseSummary[]>(`${this.base}/api/academy/courses`);
+  }
+
+  academyCourse(id: number): Observable<AcademyCourseDetail> {
+    return this.http.get<AcademyCourseDetail>(`${this.base}/api/academy/courses/${id}`);
+  }
+
+  myAcademy(): Observable<MyAcademyResult | null> {
+    return this.http.get<MyAcademyResult | null>(`${this.base}/api/academy/me`);
+  }
+
+  /** اتصال تمرین (طرح درس/گزارش موجود) به هفتهٔ دوره. */
+  academySubmit(lessonId: number, payload: { targetType: string; targetId: number }): Observable<{ submission: unknown; message: string }> {
+    return this.http.post<{ submission: unknown; message: string }>(`${this.base}/api/academy/lessons/${lessonId}/submit`, payload);
+  }
+
+  academyPendingSubmissions(branchId?: number): Observable<AcademyPendingSubmission[]> {
+    let params = new HttpParams();
+    if (branchId != null) params = params.set('branchId', branchId.toString());
+    return this.http.get<AcademyPendingSubmission[]>(`${this.base}/api/academy/manage/submissions`, { params });
+  }
+
+  academyReview(id: number, payload: { decision: string; score?: number | null; note?: string | null }): Observable<{ submission: unknown; message: string }> {
+    return this.http.post<{ submission: unknown; message: string }>(`${this.base}/api/academy/submissions/${id}/review`, payload);
+  }
+
+  academyEnrollments(params: { branchId?: number; courseId?: number; status?: string } = {}): Observable<AcademyEnrollmentRow[]> {
+    let http = new HttpParams();
+    if (params.branchId != null) http = http.set('branchId', params.branchId.toString());
+    if (params.courseId != null) http = http.set('courseId', params.courseId.toString());
+    if (params.status) http = http.set('status', params.status);
+    return this.http.get<AcademyEnrollmentRow[]>(`${this.base}/api/academy/manage/enrollments`, { params: http });
+  }
+
+  createAcademyCourse(payload: {
+    title: string;
+    description?: string | null;
+    courseLevel: number;
+    passScore?: number | null;
+    startsAt?: string | null;
+    bonusNote?: string | null;
+  }): Observable<{ course: { id: number } }> {
+    return this.http.post<{ course: { id: number } }>(`${this.base}/api/academy/courses`, payload);
+  }
+
+  updateAcademyCourse(id: number, payload: Record<string, unknown>): Observable<{ course: unknown }> {
+    return this.http.put<{ course: unknown }>(`${this.base}/api/academy/courses/${id}`, payload);
+  }
+
+  addAcademyLesson(courseId: number, payload: {
+    weekNo: number;
+    title: string;
+    contentMd?: string | null;
+    exerciseType?: string;
+    taskNote?: string | null;
+  }): Observable<{ lesson: unknown }> {
+    return this.http.post<{ lesson: unknown }>(`${this.base}/api/academy/courses/${courseId}/lessons`, payload);
+  }
+
+  academyEnroll(payload: { courseId: number; userIds: number[]; branchId?: number | null }): Observable<{ created: unknown[]; message: string }> {
+    return this.http.post<{ created: unknown[]; message: string }>(`${this.base}/api/academy/enroll`, payload);
+  }
+
+  academyCertify(enrollmentId: number): Observable<{ certification: AcademyCertification; message: string }> {
+    return this.http.post<{ certification: AcademyCertification; message: string }>(
+      `${this.base}/api/academy/enrollments/${enrollmentId}/certify`,
+      null
+    );
+  }
+
+  academySetLevel(userId: number, level: string): Observable<{ id: number; name: string; coachLevel: string }> {
+    return this.http.patch<{ id: number; name: string; coachLevel: string }>(`${this.base}/api/academy/users/${userId}/level`, { level });
   }
 
   logout(): void {

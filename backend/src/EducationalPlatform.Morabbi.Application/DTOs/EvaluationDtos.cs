@@ -8,13 +8,15 @@ public record CreateEvaluationRequest(
     int TargetId,
     string? Scores,
     string? OverallComment,
-    string? Status
+    string? Status,
+    string? Checklist
 );
 
 public record UpdateEvaluationRequest(
     string? Scores,
     string? OverallComment,
-    string? Status
+    string? Status,
+    string? Checklist
 );
 
 public record CreateEvaluationCriterionRequest(
@@ -51,6 +53,7 @@ public record EvaluationDto(
     string Status,
     string? Scores,
     string? OverallComment,
+    string? Checklist,
     int EvaluatorId,
     string? EvaluatorName,
     DateTime CreatedAt
