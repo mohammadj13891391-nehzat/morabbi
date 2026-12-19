@@ -12,6 +12,12 @@ public interface IDailyReportService
     Task<List<DailyReport>> GetByBranchAsync(int branchId);
     Task<List<DailyReport>> GetAllAsync();
     Task<DailyReport?> FindByIdAsync(int id);
+
+    /// <summary>علامت «گزارش الگو» را می‌زند یا برمی‌دارد (فقط مدیران — کنترل نقش در کنترلر).</summary>
+    Task<DailyReport> ToggleModelAsync(int id, string? note, int actorId);
+
+    /// <summary>گنجینۀ گزارش‌ها؛ برخلاف گنجینۀ طرح‌ها فقط مدیران می‌خوانندشان.</summary>
+    Task<List<DailyReport>> GetModelsAsync();
 }
 
 public interface ILessonPlanService

@@ -106,6 +106,17 @@ public class DailyReport
     [Column(TypeName = "nvarchar(50)")]
     public string Status { get; set; } = "DRAFT";
 
+    /// <summary>
+    /// «گزارش الگو» — علامت مدیر برای ورود به گنجینۀ گزارش‌ها (قدم ۴ کتاب گزارش‌نویسی).
+    /// برخلاف گنجینۀ طرح‌ها، این گنجینه فقط برای مدیران خواندنی است: گزارش، نام متربی
+    /// و جزئیات حلقه را دارد و انتشار عمومی‌اش حریم خصوصی را می‌شکند.
+    /// </summary>
+    public bool IsModel { get; set; }
+
+    /// <summary>چرا الگو شد؟ (یک خط — در گنجینه و اعلان نویسنده نمایش داده می‌شود)</summary>
+    [Column(TypeName = "nvarchar(500)")]
+    public string? ModelNote { get; set; }
+
     public int? EvaluatorId { get; set; }
 
     [ForeignKey(nameof(EvaluatorId))]

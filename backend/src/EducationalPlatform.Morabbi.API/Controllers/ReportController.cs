@@ -106,6 +106,37 @@ public class ReportController : MorabbiControllerBase
         }
     }
 
+    /// <summary>
+    /// گنجینۀ گزارش‌ها — برخلاف گنجینۀ طرح‌ها فقط برای مدیران (branch_manager به بالا).
+    /// گزارش، نام متربی و جزئیات حلقه را دارد؛ عمومی‌کردنش حریم خصوصی را می‌شکند.
+    /// </summary>
+    [HttpGet("models")]
+    [Authorize(Roles = "branch_manager,manager,admin")]
+    public async Task<IActionResult> GetModels()
+    {
+        return Ok(await _reportService.GetModelsAsync());
+    }
+
+    [HttpPut("{id}/model")]
+    [Authorize(Roles = "branch_manager,manager,admin")]
+    public async Task<IActionResult> ToggleModel(int id, [FromBody] MarkModelRequest? request)
+    {
+        var current = await GetCurrentUserAsync();
+        if (current is null)
+        {
+            return Unauthorized(GenericErrorMessages.Unauthorized);
+        }
+        try
+        {
+            var report = await _reportService.ToggleModelAsync(id, request?.Note, current.Id);
+            return Ok(new { report, message = report.IsModel ? "گزارش به گنجینۀ الگوها اضافه شد." : "علامت الگو برداشته شد." });
+        }
+        catch (KeyNotFoundException)
+        {
+            return NotFound(GenericErrorMessages.NotFound);
+        }
+    }
+
     [HttpPost("{id}/return")]
     [Authorize(Roles = "evaluator,branch_manager,manager,admin")]
     public async Task<IActionResult> Return(int id, [FromBody] ReturnReportRequest request)
