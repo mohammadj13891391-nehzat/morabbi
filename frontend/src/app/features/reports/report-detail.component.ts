@@ -14,10 +14,58 @@ import {
   statusLabel as statusLabelFn
 } from '../../core/utils/labels';
 import { putStructureSeed } from '../../core/utils/report-structure';
+import {
+  CHECKLIST_TEXT_MAX,
+  describeEvalChecklist,
+  emptyEvalChecklist,
+  evalChecklistProgress,
+  EVAL_SECTIONS,
+  parseEvalChecklist,
+  serializeEvalChecklist,
+  suggestSections,
+  type EvalChecklist,
+  type EvalSectionKey
+} from '../../core/utils/eval-review';
 
 @Component({
   selector: 'app-report-detail',
   imports: [CommonModule, FormsModule],
+  styles: [
+    `
+      .eval-checklist {
+        background: #f8fafc;
+        border: 1px solid var(--lp-border, #e2e8f0);
+        border-right: 3px solid #2e7d32;
+        margin: 14px 0;
+        padding: 12px 14px;
+      }
+      .eval-checklist .ec-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        flex-wrap: wrap;
+        margin-bottom: 4px;
+      }
+      .eval-checklist .ec-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+        gap: 6px 12px;
+        margin-bottom: 10px;
+      }
+      .eval-checklist .ec-item {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 13px;
+        cursor: pointer;
+      }
+      .eval-checklist .ec-item input {
+        width: auto;
+        accent-color: #2e7d32;
+      }
+    `,
+  ],
   template: `
     <div class="page-header">
       <h1 class="page-title">گزارش: {{ report()?.subject ?? '...' }}</h1>
@@ -174,6 +222,48 @@ import { putStructureSeed } from '../../core/utils/report-structure';
         <label>دیدگاه کلی</label>
         <textarea [(ngModel)]="overallComment" name="overallComment"></textarea>
       </div>
+      <div class="card eval-checklist">
+        <div class="ec-head">
+          <h4 class="card-title" style="margin: 0">چک‌لیست بازبین</h4>
+          <button class="btn btn-secondary btn-sm" type="button" (click)="autoFillChecklist()">
+            پیشنهاد خودکار از متن
+          </button>
+        </div>
+        <small class="hint" style="display: block; margin-bottom: 8px">
+          کتاب: گزارش کامل = عنوان + خلاصه + بدنه + توصیه‌ها. این چهار تیک، دیدۀ خودِ توست، نه ماشین.
+        </small>
+        <div class="ec-grid">
+          <label *ngFor="let s of evalSections" class="ec-item" [title]="s.hint">
+            <input
+              type="checkbox"
+              [checked]="checklist().sections[s.key]"
+              (change)="setSection(s.key, $event)"
+            />
+            {{ s.label }}
+          </label>
+        </div>
+        <div class="field">
+          <label>نقطۀ قوت — چه چیزی خوب بود؟</label>
+          <textarea
+            rows="2"
+            [maxlength]="checklistTextMax"
+            [ngModel]="checklist().strengths"
+            (ngModelChange)="setChecklistText('strengths', $event)"
+            name="ecStrengths"
+          ></textarea>
+        </div>
+        <div class="field">
+          <label>قابل بهبود — یک پیشنهاد عملی برای مربی</label>
+          <textarea
+            rows="2"
+            [maxlength]="checklistTextMax"
+            [ngModel]="checklist().improvements"
+            (ngModelChange)="setChecklistText('improvements', $event)"
+            name="ecImprovements"
+          ></textarea>
+        </div>
+        <small class="hint">{{ checklistProgressText() }}</small>
+      </div>
       <div class="field">
         <label>وضعیت ارزیابی</label>
         <select [(ngModel)]="evalStatus" name="evalStatus">
@@ -201,6 +291,7 @@ import { putStructureSeed } from '../../core/utils/report-structure';
             <th>تاریخ</th>
             <th>وضعیت</th>
             <th>دیدگاه کلی</th>
+            <th>بازبینی</th>
             <th></th>
           </tr>
         </thead>
@@ -212,6 +303,7 @@ import { putStructureSeed } from '../../core/utils/report-structure';
               <span class="badge">{{ e.status }}</span>
             </td>
             <td>{{ e.overallComment || '—' }}</td>
+            <td>{{ describeChecklist(e.checklist) || '—' }}</td>
             <td>
               <button *ngIf="canEvaluate()" class="btn btn-secondary btn-sm" (click)="editEvaluation(e)">ویرایش</button>
             </td>
@@ -249,6 +341,48 @@ export class ReportDetailComponent implements OnInit {
   overallComment = '';
   evalStatus = 'DRAFT';
   returnComment = '';
+
+  /** چک‌لیست بازبین ارزیاب (قدم ۵ سند): چهار بخش + نقطۀ قوت + قابل بهبود */
+  readonly evalSections = EVAL_SECTIONS;
+  readonly checklistTextMax = CHECKLIST_TEXT_MAX;
+  readonly checklist = signal<EvalChecklist>(emptyEvalChecklist());
+
+  readonly describeChecklist = describeEvalChecklist;
+
+  setSection(key: EvalSectionKey, event: Event): void {
+    const checked = (event.target as HTMLInputElement | null)?.checked ?? false;
+    this.checklist.update((c) => ({ ...c, sections: { ...c.sections, [key]: checked } }));
+  }
+
+  setChecklistText(field: 'strengths' | 'improvements', value: string): void {
+    this.checklist.update((c) => ({ ...c, [field]: value ?? '' }));
+  }
+
+  /** تیک‌ها را از همان سنجش ماشینی قدم ۳ پیش‌پر می‌کند؛ متن‌های قوت/بهبود دست نمی‌خورد. */
+  autoFillChecklist(): void {
+    const r = this.report();
+    if (!r) return;
+    const sections = suggestSections({
+      subject: r.subject ?? '',
+      summary: r.summary ?? '',
+      content: r.content ?? '',
+      recommendations: r.recommendations ?? ''
+    });
+    this.checklist.update((c) => ({ ...c, sections }));
+    const { done, total } = evalChecklistProgress({ ...emptyEvalChecklist(), sections });
+    this.info.set(
+      done === total
+        ? 'چهار بخش پر به نظر می‌رسد؛ خودت هم تأیید کن و اگر جایی ایراد دارد تیک را بردار.'
+        : `${done} از ${total} بخش کامل دیده شد — بقیه را خودت قضاوت کن.`
+    );
+  }
+
+  checklistProgressText(): string {
+    const { done, total } = evalChecklistProgress(this.checklist());
+    return done === total
+      ? `✓ هر ${done} بخش بازبینی شد`
+      : `${done} از ${total} بخش بازبینی شد (نمره دادن به جای خواندنِ ساختار نباشد)`;
+  }
 
   ngOnInit(): void {
     const id = Number(this.route.snapshot.paramMap.get('id'));
@@ -392,6 +526,7 @@ export class ReportDetailComponent implements OnInit {
       Object.fromEntries(Object.entries(record).map(([k, v]) => [Number(k), typeof v === 'number' ? v : 0]))
     );
     this.overallComment = e.overallComment ?? '';
+    this.checklist.set(parseEvalChecklist(e.checklist) ?? emptyEvalChecklist());
     this.evalStatus = e.status;
     this.editingEvalId.set(e.id);
   }
@@ -399,6 +534,7 @@ export class ReportDetailComponent implements OnInit {
   resetEvalForm(): void {
     this.scores.set({});
     this.overallComment = '';
+    this.checklist.set(emptyEvalChecklist());
     this.evalStatus = 'DRAFT';
     this.editingEvalId.set(null);
   }
@@ -406,6 +542,7 @@ export class ReportDetailComponent implements OnInit {
   saveEvaluation(): void {
     const id = this.id();
     const scoresJson = JSON.stringify(this.scores());
+    const checklistJson = serializeEvalChecklist(this.checklist());
     this.busy.set(true);
     this.error.set(null);
     if (this.editingEvalId()) {
@@ -413,6 +550,7 @@ export class ReportDetailComponent implements OnInit {
         .updateEvaluation(this.editingEvalId()!, {
           scores: scoresJson,
           overallComment: this.overallComment || null,
+          checklist: checklistJson,
           status: this.evalStatus as 'DRAFT' | 'FINAL' | 'REVISED'
         })
         .subscribe({
@@ -426,6 +564,7 @@ export class ReportDetailComponent implements OnInit {
           targetId: id,
           scores: scoresJson,
           overallComment: this.overallComment || null,
+          checklist: checklistJson,
           status: this.evalStatus
         })
         .subscribe({

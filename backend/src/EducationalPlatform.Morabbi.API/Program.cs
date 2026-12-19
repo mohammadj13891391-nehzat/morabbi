@@ -153,6 +153,7 @@ builder.Services.AddScoped<ITarbiyatiService, TarbiyatiService>();
 builder.Services.AddScoped<IPointsService, PointsService>();
 builder.Services.AddScoped<IAnalyticsService, AnalyticsService>();
 builder.Services.AddScoped<ITrainingReportService, TrainingReportService>();
+builder.Services.AddScoped<IAcademyService, AcademyService>();
 builder.Services.AddScoped<IExportService, ExportService>();
 builder.Services.AddScoped<ISearchService, SearchService>();
 builder.Services.AddScoped<IFallbackSearchService, MeiliSearchService>();

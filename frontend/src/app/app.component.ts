@@ -64,6 +64,10 @@ interface GsGroup {
             <span class="ico">📚</span> گنجینۀ گزارش‌ها
           </a>
           <a routerLink="/recognition" routerLinkActive="active"> <span class="ico">⭐</span> تشویق‌ها و امتیازها </a>
+          <a routerLink="/academy" routerLinkActive="active"> <span class="ico">🎓</span> آکادمی مربی </a>
+          <a routerLink="/academy/manage" routerLinkActive="active" *ngIf="auth.canEvaluate()">
+            <span class="ico">🧑‍🏫</span> مدیریت آکادمی
+          </a>
           <a routerLink="/approvals" routerLinkActive="active" *ngIf="auth.canApprove()">
             <span class="ico">✅</span> تأیید کاربران
           </a>

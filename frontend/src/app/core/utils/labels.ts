@@ -58,7 +58,13 @@ export const NOTIFICATION_TYPE_LABELS: Record<string, string> = {
   feedback_resolved: 'پاسخ بازخورد',
   training_report_week: 'گزارش آماری هفتگی',
   training_report_biweek: 'گزارش آماری دو هفتگی',
-  training_report_month: 'گزارش آماری ماهانه'
+  training_report_month: 'گزارش آماری ماهانه',
+  academy_enrolled: 'ثبت‌نام آکادمی',
+  academy_submission_passed: 'قبولی تمرین دوره',
+  academy_submission_returned: 'بازگشت تمرین دوره',
+  academy_ready: 'آمادهٔ مدرک',
+  academy_failed: 'دورۀ ناموفق',
+  academy_certificate: 'صدور مدرک'
 };
 
 export const FEEDBACK_CATEGORY_LABELS: Record<string, string> = {
@@ -276,5 +282,35 @@ export function formatDate(iso: string | null | undefined): string {
     return new Date(iso).toLocaleDateString('fa-IR');
   } catch {
     return iso;
+  }
+}
+
+/** سطح آکادمی مربی (نردبان تربیت): کارآموز ← مربی یار ← مربی. */
+export function coachLevelLabel(level: string | null | undefined): string {
+  switch (level) {
+    case 'trainee':
+      return 'کارآموز';
+    case 'coach_assistant':
+      return 'مربی یار';
+    case 'coach':
+      return 'مربی';
+    default:
+      return 'مربی'; // تربیت‌یافتۀ پیشین
+  }
+}
+
+/** رتبۀ مدرک آکادمی (آستانه‌های مصوب: ۸۰/۹۰/۱۰۰/۱۱۰). */
+export function academyGradeLabel(grade: string | null | undefined): string {
+  switch (grade) {
+    case 'SUPERB':
+      return 'ممتاز';
+    case 'EXCELLENT':
+      return 'عالی';
+    case 'GOOD':
+      return 'خوب';
+    case 'PASS':
+      return 'مقبول';
+    default:
+      return '—';
   }
 }

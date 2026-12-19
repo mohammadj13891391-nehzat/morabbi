@@ -72,6 +72,19 @@ export const appRoutes: Routes = [
         loadComponent: () => import('./features/recognition/recognition.component').then((m) => m.RecognitionComponent)
       },
       {
+        path: 'academy',
+        loadComponent: () => import('./features/academy/academy-courses.component').then((m) => m.AcademyCoursesComponent)
+      },
+      {
+        path: 'academy/course/:id',
+        loadComponent: () => import('./features/academy/academy-course.component').then((m) => m.AcademyCourseComponent)
+      },
+      {
+        path: 'academy/manage',
+        canActivate: [roleGuard('admin', 'manager', 'branch_manager', 'evaluator')],
+        loadComponent: () => import('./features/academy/academy-manage.component').then((m) => m.AcademyManageComponent)
+      },
+      {
         path: 'approvals',
         canActivate: [roleGuard('admin', 'manager', 'branch_manager')],
         loadComponent: () => import('./features/approvals/approvals.component').then((m) => m.ApprovalsComponent)

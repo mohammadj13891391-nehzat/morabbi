@@ -81,6 +81,51 @@ public class EvaluationService : IEvaluationService
 
     // ===== Evaluations =====
 
+    /// <summary>سقف طول چک‌لیست (نویسه) — بیشتر از این، یعنی متن‌ها به «دیدگاه کلی» رفته‌اند.</summary>
+    private const int MaxChecklistChars = 2000;
+
+    /// <summary>
+    /// چک‌لیست بازبینی ارزیاب را می‌سنجد. قرارداد (قرینۀ فرانت، core/utils/eval-review.ts):
+    /// { "sections": { "title": bool, "summary": bool, "body": bool, "recommendations": bool },
+    ///   "strengths": "...", "improvements": "..." }
+    /// دادهٔ ساختگی نمی‌سازیم: یا معتبر است و ذخیره می‌شود، یا با پیام فارسی رد می‌شود.
+    /// </summary>
+    private static string? NormalizeChecklist(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return null;
+        if (json.Length > MaxChecklistChars)
+        {
+            throw new ArgumentException($"چک‌لیست نباید بیشتر از {MaxChecklistChars} نویسه باشد.");
+        }
+
+        JsonNode? node;
+        try
+        {
+            node = JsonNode.Parse(json);
+        }
+        catch (JsonException)
+        {
+            throw new ArgumentException("چک‌لیست باید یک شیء JSON معتبر باشد.");
+        }
+
+        if (node is not JsonObject obj)
+        {
+            throw new ArgumentException("چک‌لیست باید یک شیء JSON معتبر باشد.");
+        }
+        if (obj["sections"] is not null and not JsonObject)
+        {
+            throw new ArgumentException("بخش «sections» باید مجموعه‌ای از بله/خیرها باشد.");
+        }
+        foreach (var field in new[] { "strengths", "improvements" })
+        {
+            if (obj[field] is JsonValue value && !value.TryGetValue<string>(out _))
+            {
+                throw new ArgumentException($"بخش «{field}» باید متن باشد.");
+            }
+        }
+        return json.Trim();
+    }
+
     public async Task<Evaluation> CreateAsync(int evaluatorId, CreateEvaluationRequest request)
     {
         var evaluation = new Evaluation
@@ -90,6 +135,7 @@ public class EvaluationService : IEvaluationService
             EvaluatorId = evaluatorId,
             Scores = request.Scores ?? "{}",
             OverallComment = request.OverallComment,
+            Checklist = NormalizeChecklist(request.Checklist),
             Status = request.Status is "FINAL" or "REVISED" ? request.Status : "DRAFT"
         };
         _db.Evaluations.Add(evaluation);
@@ -110,6 +156,7 @@ public class EvaluationService : IEvaluationService
         var wasFinal = evaluation.Status == "FINAL";
         if (request.Scores is not null) evaluation.Scores = request.Scores;
         if (request.OverallComment is not null) evaluation.OverallComment = request.OverallComment;
+        if (request.Checklist is not null) evaluation.Checklist = NormalizeChecklist(request.Checklist);
         if (request.Status is "FINAL" or "REVISED" or "DRAFT") evaluation.Status = request.Status;
         evaluation.UpdatedAt = DateTime.UtcNow;
         await _db.SaveChangesAsync();
@@ -158,6 +205,7 @@ public class EvaluationService : IEvaluationService
                 e.Status,
                 e.Scores,
                 e.OverallComment,
+                e.Checklist,
                 e.EvaluatorId,
                 e.Evaluator?.Name,
                 e.CreatedAt))

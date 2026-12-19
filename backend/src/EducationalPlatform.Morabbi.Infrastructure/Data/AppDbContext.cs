@@ -34,6 +34,11 @@ public class AppDbContext : DbContext
     public DbSet<UserFeedback> UserFeedbacks => Set<UserFeedback>();
     public DbSet<FeedbackVote> FeedbackVotes => Set<FeedbackVote>();
     public DbSet<RefBook> RefBooks => Set<RefBook>();
+    public DbSet<TrainingCourse> TrainingCourses => Set<TrainingCourse>();
+    public DbSet<TrainingLesson> TrainingLessons => Set<TrainingLesson>();
+    public DbSet<TrainingEnrollment> TrainingEnrollments => Set<TrainingEnrollment>();
+    public DbSet<TrainingSubmission> TrainingSubmissions => Set<TrainingSubmission>();
+    public DbSet<TrainingCertification> TrainingCertifications => Set<TrainingCertification>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -285,6 +290,94 @@ public class AppDbContext : DbContext
                 .WithMany()
                 .HasForeignKey(e => e.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // آکادمی مربی: دوره → هفته → ثبت‌نام → تمرین → مدرک
+        modelBuilder.Entity<TrainingCourse>(entity =>
+        {
+            entity.HasIndex(e => e.Status);
+        });
+
+        modelBuilder.Entity<TrainingEnrollment>(entity =>
+        {
+            entity.Property(e => e.FinalScore).HasPrecision(9, 2);
+        });
+
+        modelBuilder.Entity<TrainingSubmission>(entity =>
+        {
+            entity.Property(e => e.Score).HasPrecision(9, 2);
+        });
+
+        modelBuilder.Entity<TrainingCertification>(entity =>
+        {
+            entity.Property(e => e.BaseScore).HasPrecision(9, 2);
+            entity.Property(e => e.FinalScore).HasPrecision(9, 2);
+        });
+
+        modelBuilder.Entity<TrainingLesson>(entity =>
+        {
+            entity.HasIndex(e => new { e.CourseId, e.WeekNo }).IsUnique();
+            entity.HasOne(e => e.Course)
+                .WithMany()
+                .HasForeignKey(e => e.CourseId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<TrainingEnrollment>(entity =>
+        {
+            entity.HasIndex(e => new { e.CourseId, e.UserId }).IsUnique();
+            entity.HasIndex(e => e.Status);
+            entity.HasOne(e => e.Course)
+                .WithMany()
+                .HasForeignKey(e => e.CourseId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(e => e.User)
+                .WithMany()
+                .HasForeignKey(e => e.UserId)
+                .OnDelete(DeleteBehavior.ClientCascade);
+            entity.HasOne(e => e.Branch)
+                .WithMany()
+                .HasForeignKey(e => e.BranchId)
+                .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<TrainingSubmission>(entity =>
+        {
+            entity.HasIndex(e => new { e.EnrollmentId, e.LessonId });
+            entity.HasIndex(e => new { e.UserId, e.Status });
+            entity.HasOne(e => e.Enrollment)
+                .WithMany()
+                .HasForeignKey(e => e.EnrollmentId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(e => e.Lesson)
+                .WithMany()
+                .HasForeignKey(e => e.LessonId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(e => e.User)
+                .WithMany()
+                .HasForeignKey(e => e.UserId)
+                .OnDelete(DeleteBehavior.ClientCascade);
+        });
+
+        modelBuilder.Entity<TrainingCertification>(entity =>
+        {
+            entity.HasIndex(e => e.CertificateNo).IsUnique();
+            entity.HasOne(e => e.Enrollment)
+                .WithMany()
+                .HasForeignKey(e => e.EnrollmentId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(e => e.User)
+                .WithMany()
+                .HasForeignKey(e => e.UserId)
+                .OnDelete(DeleteBehavior.ClientCascade);
+            entity.HasOne(e => e.Course)
+                .WithMany()
+                .HasForeignKey(e => e.CourseId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(e => e.IssuedBy)
+                .WithMany()
+                .HasForeignKey(e => e.IssuedById)
+                .OnDelete(DeleteBehavior.Restrict);
         });
     }
 }

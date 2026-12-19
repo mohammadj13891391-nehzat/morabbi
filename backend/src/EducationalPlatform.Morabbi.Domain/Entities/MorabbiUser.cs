@@ -30,6 +30,13 @@ public class MorabbiUser
     [Column(TypeName = "nvarchar(50)")]
     public string Role { get; set; } = "coach";
 
+    /// <summary>
+    /// سطح آکادمی مربی: trainee (کارآموز) ← instructor_assistant (مربی یار) ← coach (مربی).
+    /// null = تربیت‌یافتۀ پیشین (هم‌راستا با «مربی» رفتار می‌کند).
+    /// </summary>
+    [Column(TypeName = "nvarchar(30)")]
+    public string? CoachLevel { get; set; }
+
     [Column(TypeName = "nvarchar(50)")]
     public string? TrainingLoop { get; set; }
 
