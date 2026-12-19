@@ -291,6 +291,81 @@ def parse_blocks(md: str):
 
 
 # ---------------- ساخت سند Word ----------------
+# ---------- استایل‌هایی که Word برای «بازخوانی فیلدِ فهرست» مصرف می‌کند ----------
+# اگر toc 1..4 و Hyperlink در styles.xml تعریف‌نشده باشند، Word (به‌ویژه ۲۰۱۳) هنگام
+# بازکردن سند یا F9 آن‌ها را از الگوی پیش‌فرضِ خودش می‌سازد؛ در نسخۀ غیرRTLِ آن
+# الگوها، فهرستِ بازتولیدشده از بقیۀ سند متفاوت (و در برخی نسخه‌ها جداچینه) می‌افتد.
+# پس هر چهار سطح + قلم Hyperlink را صریحاً Tahoma/RTL و با نقطه‌چین تعریف می‌کنیم.
+WNS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'
+
+TOC_STYLE = (
+    '<w:style {w} w:type="paragraph" w:styleId="TOC{lvl}">'
+    '<w:name w:val="toc {lvl}"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/>'
+    '<w:uiPriority w:val="{ui}"/><w:unhideWhenUsed/>'
+    '<w:pPr><w:bidi/><w:tabs><w:tab w:val="right" w:leader="dot" w:pos="{tw}"/></w:tabs>'
+    '<w:spacing w:before="{before}" w:after="20" w:line="240" w:lineRule="auto"/>'
+    '<w:ind w:right="{ind}" w:left="0"/></w:pPr>'
+    '<w:rPr><w:rFonts w:ascii="{f}" w:hAnsi="{f}" w:eastAsia="{f}" w:cs="{f}"/>'
+    '<w:color w:val="1A1A1A"/><w:szCs w:val="{sz}"/><w:rtl/></w:rPr></w:style>'
+)
+
+LINK_STYLE = (
+    '<w:style {w} w:type="character" w:styleId="Hyperlink">'
+    '<w:name w:val="Hyperlink"/><w:basedOn w:val="DefaultParagraphFont"/>'
+    '<w:uiPriority w:val="99"/><w:unhideWhenUsed/>'
+    '<w:rPr><w:rFonts w:ascii="{f}" w:hAnsi="{f}" w:eastAsia="{f}" w:cs="{f}"/>'
+    '<w:color w:val="1F4E79"/><w:u w:val="none"/><w:rtl/></w:rPr></w:style>'
+)
+
+
+def _style_el(doc, sid):
+    for s in doc.styles.element.findall(qn("w:style")):
+        if s.get(qn("w:styleId")) == sid:
+            return s
+    return None
+
+
+def _force_rtl_style(doc, sid, size):
+    """روی استایلِ آمادهٔ قالب (Footer/Header/TOCHeading) قلم و جهت را صریح می‌نشاند."""
+    el = _style_el(doc, sid)
+    if el is None:
+        return False
+    rpr = el.get_or_add_rPr()
+    rf = rpr.find(qn("w:rFonts"))
+    if rf is None:
+        rf = put(rpr, RPR, "rFonts")
+    for a in ("ascii", "hAnsi", "cs", "eastAsia"):
+        rf.set(qn("w:" + a), BODY_FONT)
+    cur = rpr.find(qn("w:sz"))
+    sz = cur.get(qn("w:val")) if cur is not None else str(int(size * 2))
+    put(rpr, RPR, "szCs", val=sz)
+    put(rpr, RPR, "rtl")
+    put(el.get_or_add_pPr(), PPR, "bidi", val="1")
+    return True
+
+
+def define_rtl_styles(doc, content_tw, toc_sizes):
+    """افزودن toc 1..4 + Hyperlink (در صورت نبود) و RTL‌سازی استایل‌های موجود."""
+    from docx.oxml import parse_xml
+
+    have = {s.get(qn("w:styleId")) for s in doc.styles.element.findall(qn("w:style"))}
+    made = []
+    for lvl in (1, 2, 3, 4):
+        sid = "TOC%d" % lvl
+        if sid in have:
+            continue
+        doc.styles.element.append(parse_xml(TOC_STYLE.format(
+            w=WNS, lvl=lvl, ui=38 + lvl, tw=content_tw,
+            before=40 if lvl == 1 else 0, ind=227 * (lvl - 1),
+            f=BODY_FONT, sz=int(toc_sizes[lvl] * 2))))
+        made.append(sid)
+    if "Hyperlink" not in have:
+        doc.styles.element.append(parse_xml(LINK_STYLE.format(w=WNS, f=BODY_FONT)))
+        made.append("Hyperlink")
+    fixed = [s for s in ("TOCHeading", "Footer", "Header") if _force_rtl_style(doc, s, 11)]
+    return made, fixed
+
+
 def setup(doc):
     st = doc.styles
     rtl_paragraph_style(st["Normal"]); rtl_run_style(st["Normal"])
@@ -309,6 +384,7 @@ def setup(doc):
         s.paragraph_format.keep_with_next = True
 
     sec = doc.sections[0]
+    define_rtl_styles(doc, CONTENT_TW, TOC_SIZES)
     sec.page_height, sec.page_width = Cm(29.7), Cm(21.0)
     sec.top_margin = sec.bottom_margin = Cm(2.0)
     sec.right_margin = sec.left_margin = Cm(2.0)
@@ -439,8 +515,10 @@ def page_break(doc):
 # ---------------- فهرست مطالب: TOC فیلدِ واقعی Word ----------------
 # فهرست md یک لیست ۶۸ خطی از عنوان‌هاست؛ در Word همان اطلاعات به شکل «فیلد فهرست
 # مطالب» (\o "1-4" + hyperlink) درمی‌آید: سطح‌بندی، نقطه‌چین و شمارۀ صفحۀ واقعی.
-# شمارۀ صفحه‌ها از رندر خودِ Word گرفته می‌شود (دو-گذره)، و dirty=1 است تا با F9
-# دوباره حساب شود.
+# شمارۀ صفحه‌ها از رندر خودِ Word گرفته می‌شود (دو-گذره) و در قلم‌های فیلد می‌نشیند؛
+# فیلد عمداً «کثیف» (dirty) نیست تا Word هنگام بازکردن، نتیجۀ درستِ ما را دور نریزد.
+# استایل‌های toc 1..4 و Hyperlink هم در styles.xml تعریف می‌شوند تا اگر کاربر دستی F9
+# زد، فهرست با همان قلم/جهت/نقطه‌چین بازسازی شود.
 CONTENT_TW = 9638
 TOC_SIZES = {1: 11.0, 2: 10.5, 3: 10.0, 4: 9.5}
 PAGEMAP = DOCS / "tools" / "_build" / "pagemap.json"
@@ -497,6 +575,9 @@ def toc_block(doc, items, levels, pagemap):
         p = doc.add_paragraph()
         rtl_paragraph(p)
         ppr = p._p.get_or_add_pPr()
+        # استایل «toc N» (که در setup تعریف شده) + فرمت دستی هم‌ارز؛ این‌طور اگر کاربر
+        # F9 بزند، Word همان ظاهر RTL/Tahoma/نقطه‌چین را بازتولید می‌کند.
+        put(ppr, PPR, "pStyle", val="TOC%d" % min(lvl, 4))
         put(ppr, PPR, "tabs")
         put(ppr.find(qn("w:tabs")), ["tab"], "tab", val="right", leader="dot", pos=str(CONTENT_TW))
         ind = put(ppr, PPR, "ind", right=str(227 * (lvl - 1)))
@@ -506,7 +587,13 @@ def toc_block(doc, items, levels, pagemap):
         pf.space_before = Pt(3 if lvl == 1 else 0)
         pf.line_spacing = 1.0
         if n == 0:
-            _fld(p, "begin", dirty=True)
+            # ⚠️ عمداً بی‌dirty: با dirty=1، Word (مخصوصاً ۲۰۱۳) همین‌که سند باز می‌شود
+            # کل فهرست را از الگوی درونیِ خودش می‌سازد و قلم‌های دست‌سازِ ما (با شمارۀ
+            # فارسیِ به‌دست‌آمده از رندرِ خودِ Word در گذر ۱) دور ریخته می‌شود — در
+            # بعضی نصب‌ها شماره‌ها لاتین یا نقطه‌چین/سطوبندی عوض می‌افتد.
+            # شمارۀ صفحات واقعی است، پس نتیجهٔ فیلد دست‌نخورده می‌ماند و فقط با F9ِ
+            # کاربر تازه می‌شود؛ و چون toc 1..4 و Hyperlink تعریف شده‌اند، F9 هم درست است.
+            _fld(p, "begin")
             _fld(p, None, instr=' TOC \\o "1-4" \\h \\z \\u ')
             _fld(p, "separate")
         for piece in re.split(r"(\*\*.+?\*\*|`[^`]+`)", text):

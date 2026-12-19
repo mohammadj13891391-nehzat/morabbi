@@ -133,7 +133,53 @@ nolrm = sum(1 for p in paras for r in p.runs
             if re.search(r"[A-Za-z]{3}", r.text) and "\u200e" not in r.text and "Consolas" not in
             (r.font.name or ""))
 print("  latin runs without LRM guard:", nolrm)
+
+# استایل‌های فهرست: toc 1..4 + Hyperlink باید در styles.xml تعریف شده باشند (وگرنه
+# Word هنگام F9 آن‌ها را از الگوی انگلیسیِ خودش می‌سازد) و قلم/جهت درست داشته باشند.
+STX = z.read("word/styles.xml").decode("utf-8")
+
+
+def style_block(sid):
+    m = re.search(r'<w:style [^>]*w:styleId="%s">.*?</w:style>' % sid, STX, re.S)
+    return m.group(0) if m else None
+
+
+style_problems = []
+for sid in ("TOC1", "TOC2", "TOC3", "TOC4", "Hyperlink"):
+    b = style_block(sid)
+    if b is None:
+        style_problems.append(sid + ": نیست")
+        continue
+    if 'w:cs="Tahoma"' not in b:
+        style_problems.append(sid + ": w:cs")
+    if "<w:rtl" not in b:
+        style_problems.append(sid + ": w:rtl")
+    if sid != "Hyperlink":
+        if "<w:bidi" not in b:
+            style_problems.append(sid + ": w:bidi")
+        if 'w:leader="dot"' not in b:
+            style_problems.append(sid + ": نقطه‌چین")
+for sid in ("Normal", "Heading1", "Heading2", "Heading3", "Heading4", "TOCHeading",
+            "Footer", "Header"):
+    b = style_block(sid)
+    if b is None:
+        # سه استایلِ قالب_optionalاند؛ نبودشان خطا نیست (سند با فرمت دستی می‌نویسدشان)
+        if sid not in ("TOCHeading", "Footer", "Header"):
+            style_problems.append(sid + ": نبود استایل")
+        continue
+    if 'w:cs="Tahoma"' not in b:
+        style_problems.append(sid + ": w:cs")
+    if re.search(r'<w:spacing w:val="[1-9]', b):
+        style_problems.append(sid + ": فاصلۀ حروف!")
+    if sid not in ("Hyperlink",) and "<w:rtl" not in b:
+        style_problems.append(sid + ": w:rtl")
+
+# قلم‌های فهرست باید به استایل toc N تکیه کنند (نه فرمت دستیِ تنها)
+toc_styles_used = set(re.findall(r'<w:pStyle w:val="(TOC\d)"', xml))
+print("  styles toc1..4 used in body:", len(toc_styles_used), " problems:", len(style_problems),
+      style_problems[:6])
 hard = (len(missing) or z.testzip() is not None or bad or nolrm or not hf.count('instr="PAGE')
-        or toc_instr < 1 or blank_pg or wrong_dir or toc_paged < dots)
+        or toc_instr < 1 or blank_pg or wrong_dir or toc_paged < dots or style_problems
+        or len(toc_styles_used) < 4)
 print("\nRESULT:", "OK — سخت‌گیرانه قبول" if not hard else "FAIL")
 raise SystemExit(0 if not hard else 1)
