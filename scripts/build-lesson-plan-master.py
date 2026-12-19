@@ -209,7 +209,7 @@ TAIL_TMPL = """
 
 **۱. ویرایش:** تنها در سند مادر (هر سه فایل در `docs/lesson-plan/`)؛ ویرایش دستی این فایل، با بازتولید بعدی از بین می‌رود.
 
-**۲. بازتولید:** `python scripts/build-lesson-plan-master.py` (Markdown) — و برای نسخۀ Word: `python scripts/build-lesson-plan-docx.py --pagemap` → `docs/lesson-plan/LESSON_PLAN_MASTER-v<نسخه>.docx` (نگاشت مکانیکی همان فایل، با `python-docx`؛ ویرایش دستی در Word نکنید). `--pagemap` دوگذره است: گذر ۱ با Word به PDF رندر می‌شود تا صفحۀ هر عنوان دست بیاید، گذر ۲ همان شماره‌ها را در قلم‌های فیلد `TOC` می‌نشاند؛ چون فیلد `dirty=1` است، Word با بازکردن سند یا F9 شماره‌ها را خودش تازه می‌کند.
+**۲. بازتولید:** `python scripts/build-lesson-plan-master.py` (Markdown) — و برای نسخۀ Word: `python scripts/build-lesson-plan-docx.py --pagemap` → `docs/lesson-plan/LESSON_PLAN_MASTER-v<نسخه>.docx` (نگاشت مکانیکی همان فایل، با `python-docx`؛ ویرایش دستی در Word نکنید). `--pagemap` دوگذره است: گذر ۱ با Word به PDF رندر می‌شود تا صفحۀ هر عنوان دست بیاید، گذر ۲ همان شماره‌ها را در قلم‌های فیلد `TOC` می‌نشاند. فیلد عمداً `dirty` نیست، تا Word هنگام بازکردن سند این نتیجۀ راستی‌آزمایی‌شده را از نو نسازد؛ استایل‌های `toc 1..4` و `Hyperlink` هم در فایل تعریف می‌شوند تا اگر دستی `F9` بزنید، فهرست با همان قلم (Tahoma)، جهت (راست‌به‌چپ) و نقطه‌چین بازسازی شود.
 
 **۳. سنجه‌ها (شرط انتشار) — همه در `docs/lesson-plan/tools/`:**
 
