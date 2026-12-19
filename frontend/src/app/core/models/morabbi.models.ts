@@ -353,6 +353,12 @@ export interface DailyReport {
   evaluatedAt: string | null;
   createdAt: string;
   updatedAt: string;
+  /**
+   * «گزارش الگو» — علامت مدیر برای گنجینۀ گزارش‌ها.
+   * برخلاف گنجینۀ طرح‌ها، این گنجینه فقط برای مدیران است (نام متربی در گزارش هست).
+   */
+  isModel?: boolean;
+  modelNote?: string | null;
 }
 
 export interface CreateReportPayload {

@@ -61,6 +61,13 @@ export const appRoutes: Routes = [
           import('./features/lesson-plans/plan-treasury.component').then((m) => m.PlanTreasuryComponent)
       },
       {
+        // گنجینۀ گزارش‌ها: نام متربی در متن است، پس فقط مدیران وارد می‌شوند
+        path: 'report-treasury',
+        canActivate: [roleGuard('admin', 'manager', 'branch_manager')],
+        loadComponent: () =>
+          import('./features/reports/report-treasury.component').then((m) => m.ReportTreasuryComponent)
+      },
+      {
         path: 'recognition',
         loadComponent: () => import('./features/recognition/recognition.component').then((m) => m.RecognitionComponent)
       },

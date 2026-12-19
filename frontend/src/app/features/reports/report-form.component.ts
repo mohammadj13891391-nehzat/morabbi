@@ -20,6 +20,7 @@ import {
   reportStyleOptions as buildReportStyleOptions
 } from '../../core/utils/labels';
 import { reviewReport, reviewScore, type ReportCheck } from '../../core/utils/report-review';
+import { applyStructureSeed, takeStructureSeed } from '../../core/utils/report-structure';
 import { Branch, CreateReportPayload, DailyReport, TargetStatus } from '../../core/models/morabbi.models';
 
 interface ReportForm {
@@ -612,6 +613,20 @@ export class ReportFormComponent implements OnInit, OnDestroy {
     return `${toFaDigits(String(s.done))} از ${toFaDigits(String(s.total))}`;
   }
 
+  /**
+   * گنجینۀ گزارش‌ها: اگر مدیر «برداشت ساختار» را زده باشد، چهار خانۀ ساختاری از الگو می‌آید.
+   * متن هرگز کپی نمی‌شود — در بدنهٔ گزارش نام متربی هست.
+   */
+  private applyModelSeed(): void {
+    const seed = takeStructureSeed();
+    if (!seed) return;
+    const res = applyStructureSeed(this.form, seed);
+    this.form = res.form;
+    if (res.applied.length) {
+      this.info.set(`ساختار از گزارشِ الگو برداشته شد: ${res.applied.join('، ')} — متن را خودتان بنویسید.`);
+    }
+  }
+
   copyFromLastSession(): void {
     this.auth.getSessions().subscribe({
       next: (list) => {
@@ -780,6 +795,7 @@ export class ReportFormComponent implements OnInit, OnDestroy {
     } else {
       this.applyDefaults();
       this.loadDraftLocal();
+      this.applyModelSeed();
       this.ready.set(true);
     }
     this.showBranch.set(this.auth.isStaff());

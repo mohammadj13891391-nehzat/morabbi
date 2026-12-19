@@ -481,6 +481,16 @@ export class AuthService {
     return this.http.post<{ message: string }>(`${this.base}/api/reports/${id}/return`, { comment });
   }
 
+  /** گنجینۀ گزارش‌های الگو — برخلاف گنجینۀ طرح‌ها فقط مدیران می‌خوانند (نام متربی در گزارش است) */
+  getReportModels(): Observable<DailyReport[]> {
+    return this.http.get<DailyReport[]>(`${this.base}/api/reports/models`);
+  }
+
+  /** علامت «گزارش الگو» (فقط مدیران) */
+  toggleReportModel(id: number, note: string | null): Observable<{ report: DailyReport; message: string }> {
+    return this.http.put<{ report: DailyReport; message: string }>(`${this.base}/api/reports/${id}/model`, { note });
+  }
+
   getLessonPlans(branchId?: number): Observable<LessonPlan[]> {
     let params = new HttpParams();
     if (branchId) params = params.set('branchId', branchId.toString());

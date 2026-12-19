@@ -52,6 +52,7 @@ export const NOTIFICATION_TYPE_LABELS: Record<string, string> = {
   report_returned: 'بازگشت گزارش',
   plan_returned: 'بازگشت طرح درس',
   plan_model: 'طرح الگو شد',
+  report_model: 'گزارش الگو شد',
   evaluation_done: 'ارزیابی انجام شد',
   feedback_new: 'بازخورد تازه',
   feedback_resolved: 'پاسخ بازخورد',

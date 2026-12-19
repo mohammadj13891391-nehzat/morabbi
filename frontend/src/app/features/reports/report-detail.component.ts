@@ -13,6 +13,7 @@ import {
   reportStyleLabel as reportStyleLabelFn,
   statusLabel as statusLabelFn
 } from '../../core/utils/labels';
+import { putStructureSeed } from '../../core/utils/report-structure';
 
 @Component({
   selector: 'app-report-detail',
@@ -22,6 +23,7 @@ import {
       <h1 class="page-title">گزارش: {{ report()?.subject ?? '...' }}</h1>
       <div class="toolbar">
         <span class="badge badge-{{ report()?.status || 'draft' }}">{{ statusLabel(report()?.status) }}</span>
+        <span class="badge" *ngIf="report()?.isModel" title="گزارش الگو">⭐ الگو</span>
         <button
           *ngIf="canEdit()"
           class="btn btn-secondary btn-sm"
@@ -31,6 +33,12 @@ import {
         </button>
         <button *ngIf="canReturn()" class="btn btn-danger btn-sm" (click)="returnMode.set(!returnMode())">
           {{ returnMode() ? 'انصراف' : 'بازگردانی' }}
+        </button>
+        <button *ngIf="report()?.isModel" class="btn btn-secondary btn-sm" (click)="takeStructure()">
+          🧱 برداشت ساختار
+        </button>
+        <button *ngIf="canManage() && report()" class="btn btn-secondary btn-sm" (click)="toggleModel()">
+          {{ report()!.isModel ? 'برداشتن نشان الگو' : '⭐ گزارش الگو کن' }}
         </button>
       </div>
     </div>
@@ -45,6 +53,19 @@ import {
         <textarea [(ngModel)]="returnComment" name="returnComment"></textarea>
       </div>
       <button class="btn btn-danger btn-sm" [disabled]="busy()" (click)="doReturn()">تأیید بازموردانی</button>
+    </div>
+
+    <div class="card" *ngIf="markMode()">
+      <h3 class="card-title">⭐ افزودن به گنجینۀ الگوها</h3>
+      <div class="field">
+        <label>این گزارش چرا الگو است؟ (یک خط — در گنجینه و اعلان نویسنده نمایش داده می‌شود)</label>
+        <textarea [(ngModel)]="modelNote" name="modelNote" rows="2"></textarea>
+      </div>
+      <div style="display: flex; gap: 8px">
+        <button class="btn btn-sm" [disabled]="busy()" (click)="confirmMark()">ثبت در گنجینه</button>
+        <button class="btn btn-secondary btn-sm" (click)="markMode.set(false)">انصراف</button>
+      </div>
+      <p class="hint">گنجینۀ گزارش‌ها فقط برای مدیران است؛ مربی‌ها آن را نمی‌بینند.</p>
     </div>
 
     <div class="card" *ngIf="report()">
@@ -87,6 +108,10 @@ import {
         <dd>{{ report()!.evaluationResult || '—' }}</dd>
         <dt>تاریخ ارزیابی</dt>
         <dd>{{ formatDate(report()!.evaluatedAt) }}</dd>
+        <ng-container *ngIf="report()!.isModel">
+          <dt>چرا الگو است؟</dt>
+          <dd>⭐ {{ report()!.modelNote || 'به تشخیص مدیر' }}</dd>
+        </ng-container>
       </dl>
     </div>
 
@@ -246,6 +271,58 @@ export class ReportDetailComponent implements OnInit {
   canReturn(): boolean {
     const r = this.report();
     return !!r && this.auth.canEvaluate() && (r.status === 'SUBMITTED' || r.status === 'UNDER_REVIEW');
+  }
+
+  /** علامت «گزارش الگو» فقط با تأیید مدیران (branch_manager به بالا) */
+  canManage(): boolean {
+    return this.auth.canApprove();
+  }
+
+  readonly markMode = signal(false);
+  modelNote = '';
+
+  toggleModel(): void {
+    const r = this.report();
+    if (!r) return;
+    if (r.isModel) {
+      this.busy.set(true);
+      this.error.set(null);
+      this.auth.toggleReportModel(r.id, null).subscribe({
+        next: (res) => {
+          this.busy.set(false);
+          this.info.set(res.message);
+          this.load();
+        },
+        error: (err) => this.fail(err)
+      });
+      return;
+    }
+    this.modelNote = '';
+    this.markMode.set(true);
+  }
+
+  confirmMark(): void {
+    const r = this.report();
+    if (!r) return;
+    this.busy.set(true);
+    this.error.set(null);
+    this.auth.toggleReportModel(r.id, this.modelNote.trim() || null).subscribe({
+      next: (res) => {
+        this.busy.set(false);
+        this.markMode.set(false);
+        this.info.set(res.message + ' نویسنده با یک اعلان خبردار می‌شود.');
+        this.load();
+      },
+      error: (err) => this.fail(err)
+    });
+  }
+
+  /** ساختارِ الگو به فرم گزارش جدید؛ متن کپی نمی‌شود (نام متربی در بدنه است). */
+  takeStructure(): void {
+    const r = this.report();
+    if (!r) return;
+    putStructureSeed(r);
+    this.router.navigate(['/reports/new']);
   }
 
   load(): void {
