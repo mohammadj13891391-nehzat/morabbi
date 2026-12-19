@@ -12,7 +12,14 @@ import { addJournalEntry, latestJournalFor, type JournalEntry } from '../../core
 import { speechSupported, SpeechSession, startSpeech } from '../../core/utils/speech';
 import { JalaliDateInputComponent } from '../../shared/jalali-date-input.component';
 import { localTodayIso, toFaDigits } from '../../core/utils/jalali';
-import { planTypeOptions as buildPlanTypeOptions } from '../../core/utils/labels';
+import {
+  DEFAULT_REPORT_PATTERN,
+  DEFAULT_REPORT_STYLE,
+  planTypeOptions as buildPlanTypeOptions,
+  reportPatternOptions as buildReportPatternOptions,
+  reportStyleOptions as buildReportStyleOptions
+} from '../../core/utils/labels';
+import { reviewReport, reviewScore, type ReportCheck } from '../../core/utils/report-review';
 import { Branch, CreateReportPayload, DailyReport, TargetStatus } from '../../core/models/morabbi.models';
 
 interface ReportForm {
@@ -49,11 +56,13 @@ interface ReportForm {
 
 const emptyForm = (): ReportForm => ({
   branchId: null,
-  date: new Date().toISOString().slice(0, 10),
+  // ponytail: localTodayIso — toISOString نزدیک نیمه‌شبِ تهران روزِ دیروز را پیش‌فرض می‌کند
+  date: localTodayIso(),
   subject: '',
   summary: '',
-  reportPattern: '',
-  reportStyle: '',
+  // پیش‌فرض بر اساس کتاب: گزارش روزانه بر پایۀ تقدّمِ زمانی، با سبک توصیفی (پایۀ سبک‌های دیگر)
+  reportPattern: DEFAULT_REPORT_PATTERN,
+  reportStyle: DEFAULT_REPORT_STYLE,
   content: '',
   recommendations: '',
   audience: '',
@@ -133,6 +142,10 @@ const emptyForm = (): ReportForm => ({
       .done-impact { color: #1565c0; margin: 0 0 6px; }
       .done-prev { background: #f1f8e9; border-right: 3px solid #7cb342; padding: 6px 10px; border-radius: 6px; font-size: 13px; margin: 0 0 6px; }
       .done-card .field { margin-top: 10px; }
+      .check-list { list-style: none; margin: 6px 0 0; padding: 0; font-size: 13px; line-height: 2.1; }
+      .check-list .ck-ok { color: #2e7d32; }
+      .check-list .ck-warn { color: #e65100; }
+      .check-score { font-weight: 400; font-size: 12px; color: var(--lp-muted, #8a8578); margin-inline-start: 6px; }
     `,
   ],
   template: `
@@ -202,11 +215,17 @@ const emptyForm = (): ReportForm => ({
         <div class="grid-2">
           <div class="field">
             <label>الگوی گزارش</label>
-            <input name="reportPattern" [(ngModel)]="form.reportPattern" />
+            <select name="reportPattern" [(ngModel)]="form.reportPattern">
+              <option *ngFor="let o of reportPatternOptions; trackBy: trackOpt" [value]="o.value">{{ o.label }}</option>
+            </select>
+            <p class="hint">چیدمان بخش‌های گزارش (کتاب: گزارش روزانه بر پایۀ تقدّمِ زمانی)</p>
           </div>
           <div class="field">
             <label>سبک گزارش</label>
-            <input name="reportStyle" [(ngModel)]="form.reportStyle" />
+            <select name="reportStyle" [(ngModel)]="form.reportStyle">
+              <option *ngFor="let o of reportStyleOptions; trackBy: trackOpt" [value]="o.value">{{ o.label }}</option>
+            </select>
+            <p class="hint">توصیفی = ثبت دقیق وقایع؛ تحلیلی/انتقادی/تجویزی بر پایۀ آن ساخته می‌شود</p>
           </div>
         </div>
       </div>
@@ -379,6 +398,20 @@ const emptyForm = (): ReportForm => ({
         </div>
       </div>
 
+      <!-- سنجش بر اساس کتاب: چهار بخش کامل + خلاصۀ کوتاه (أصول گزارش‌نویسی) -->
+      <div class="card" *ngIf="!busy()" style="margin-top: 16px">
+        <h3 class="card-title">
+          سنجش گزارشت
+          <small class="check-score">{{ scoreText() }} — چهار بخش کتاب</small>
+        </h3>
+        <ul class="check-list">
+          <li *ngFor="let c of reportChecks()">
+            <span [class]="c.ok ? 'ck-ok' : 'ck-warn'">{{ c.ok ? '✅' : '⚠️' }}</span> {{ c.text }}
+          </li>
+        </ul>
+        <p class="hint">ثبات ساختار: دکمۀ «📋 از روی آخرین گزارش» بالا، الگو و سبک و ساختار همان گزارش را می‌آورد.</p>
+      </div>
+
       <div style="display: flex; gap: 10px; margin-top: 18px; justify-content: flex-end; flex-wrap: wrap">
         <button type="button" class="btn btn-secondary" (click)="cancel()">انصراف</button>
         <button type="button" class="btn btn-secondary" [disabled]="busy()" (click)="saveDraftLocal()" *ngIf="!editId()">💾 فعلاً همین؛ ادامه می‌دهم</button>
@@ -437,6 +470,17 @@ export class ReportFormComponent implements OnInit, OnDestroy {
     return buildPlanTypeOptions(this.form.planType);
   }
   trackPlanType(_: number, o: { value: string }): string {
+    return o.value;
+  }
+
+  // «الگو/سبک گزارش»: همان مکانیزم کشویی فارسی — فهرست بسته بر اساس کتاب گزارش‌نویسی
+  get reportPatternOptions(): { value: string; label: string }[] {
+    return buildReportPatternOptions(this.form.reportPattern);
+  }
+  get reportStyleOptions(): { value: string; label: string }[] {
+    return buildReportStyleOptions(this.form.reportStyle);
+  }
+  trackOpt(_: number, o: { value: string }): string {
     return o.value;
   }
 
@@ -538,10 +582,17 @@ export class ReportFormComponent implements OnInit, OnDestroy {
           return;
         }
         const f = this.form;
-        const texts: (keyof ReportForm)[] = ['reportPattern', 'reportStyle', 'planType', 'approach', 'audience'];
-        for (const k of texts) {
+        // «ثبات ساختار» (کتاب): الگو/سبکِ آخرین گزارش باید بتواند جای پیش‌فرضِ کتاب را بگیرد؛
+        // ولی چیزی که کاربر خودش تایپ کرده، حفظ می‌ماند.
+        const structuralKeys = ['reportPattern', 'reportStyle', 'planType', 'approach', 'audience'] as const;
+        for (const k of structuralKeys) {
           const src = last[k as keyof DailyReport];
-          if (typeof src === 'string' && src && !f[k]) (f as unknown as Record<string, unknown>)[k] = src;
+          if (typeof src !== 'string' || !src) continue;
+          const cur = f[k];
+          const isDefault =
+            (k === 'reportPattern' && cur === DEFAULT_REPORT_PATTERN) ||
+            (k === 'reportStyle' && cur === DEFAULT_REPORT_STYLE);
+          if (!cur || isDefault) (f as unknown as Record<string, unknown>)[k] = src;
         }
         if (!f.attendeesCount && last.attendeesCount) f.attendeesCount = last.attendeesCount;
         if (!f.traineeCount && last.traineeCount) f.traineeCount = last.traineeCount;
@@ -550,6 +601,15 @@ export class ReportFormComponent implements OnInit, OnDestroy {
       },
       error: () => this.error.set('دریافت آخرین گزارش ممکن نشد.')
     });
+  }
+
+  /** کتاب: گزارش کامل = عنوان + خلاصهٔ کوتاه + بدنه + توصیه‌ها. سنجش زندهٔ همین چهار اصل. */
+  reportChecks(): ReportCheck[] {
+    return reviewReport(this.form);
+  }
+  scoreText(): string {
+    const s = reviewScore(this.reportChecks());
+    return `${toFaDigits(String(s.done))} از ${toFaDigits(String(s.total))}`;
   }
 
   copyFromLastSession(): void {
@@ -855,8 +915,9 @@ export class ReportFormComponent implements OnInit, OnDestroy {
     const base = emptyForm();
     const common = {
       ...this.form,
-      reportPattern: kind === 'daily' ? 'روزانه' : kind === 'session' ? 'جلسه' : 'هفتگی',
-      reportStyle: kind === 'weekly' ? 'تحلیلی' : 'روایتی'
+      // بازۀ زمانی (روزانه/جلسه/هفتگی) در planType ثبت می‌شود؛ «الگو» چیدمان محتواست (کتاب: تقدّم زمانی)
+      reportPattern: DEFAULT_REPORT_PATTERN,
+      reportStyle: kind === 'weekly' ? 'analytical' : DEFAULT_REPORT_STYLE
     };
 
     if (kind === 'daily') {
@@ -918,6 +979,9 @@ export class ReportFormComponent implements OnInit, OnDestroy {
       if (!raw) return;
       const parsed = JSON.parse(raw) as Partial<ReportForm>;
       this.form = { ...emptyForm(), ...parsed };
+      // پیش‌نویس‌های قدیمی این دو کلید را نداشتند (یا خالی داشتند)؛ پیش‌فرضِ کتاب جای خالی را پر می‌کند
+      if (!this.form.reportPattern) this.form.reportPattern = DEFAULT_REPORT_PATTERN;
+      if (!this.form.reportStyle) this.form.reportStyle = DEFAULT_REPORT_STYLE;
       this.lastDraftJson = raw;
       this.info.set('پیش‌نویس محلی بازیابی شد — ادامه همان کاری که نیمه‌کاره ماند.');
     } catch {
