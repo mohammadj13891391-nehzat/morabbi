@@ -113,6 +113,10 @@ export const appRoutes: Routes = [
         loadComponent: () => import('./features/guide/guide.component').then((m) => m.GuideComponent)
       },
       {
+        path: 'role-guide',
+        loadComponent: () => import('./features/roles/role-matrix.component').then((m) => m.RoleMatrixComponent)
+      },
+      {
         path: 'people',
         loadComponent: () => import('./features/people/people.component').then((m) => m.PeopleComponent)
       },

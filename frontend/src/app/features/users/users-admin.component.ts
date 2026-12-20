@@ -3,8 +3,8 @@ import { Component, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { AuthService } from '../../core/services/api.service';
-import { Branch, Maktab, UpdateUserPayload, UserListItem, UserListResult } from '../../core/models/morabbi.models';
-import { ALL_ROLES, BRANCH_REQUIRED_ROLES, roleLabel as roleLabelFn, userSecondRole } from '../../core/utils/labels';
+import { Branch, Maktab, UpdateUserPayload, UserListItem, UserListResult, UserRoleItem } from '../../core/models/morabbi.models';
+import { ALL_ROLES, BRANCH_REQUIRED_ROLES, roleLabel as roleLabelFn } from '../../core/utils/labels';
 
 const LOOPS = ['مبانی', 'تأسیس', 'تعالی'];
 const SECOND_ROLE_STATUS = [
@@ -119,8 +119,13 @@ interface EditForm {
             </td>
             <td dir="ltr">{{ u.phone }}</td>
             <td>
-              {{ roleLabel(u.role) }}
-              <span class="chip" *ngIf="secondOf(u)"> + {{ secondOf(u) }}</span>
+              <div class="role-cell">
+                <span class="role-chip role-primary">{{ roleLabel(u.role) }}</span>
+                <span class="role-chip" *ngFor="let it of extraRoles(u)" [class]="roleChipClass(it)">
+                  {{ roleLabel(it.role) }}
+                  <em *ngIf="it.status !== 'approved'">({{ roleStatusLabel(it.status) }})</em>
+                </span>
+              </div>
             </td>
             <td>
               <span *ngIf="u.branchName || u.branchId">{{ u.branchName || '#' + u.branchId }}</span>
@@ -219,6 +224,41 @@ interface EditForm {
         </div>
       </div>
 
+      <!-- نقش‌های چندگانه (فقط مدیران) -->
+      <div class="roles-box" *ngIf="canManage && editing()">
+        <h4 class="roles-title">نقش‌های «{{ editing()?.name }}»</h4>
+        <div class="role-chips">
+          <span class="role-chip role-primary">{{ roleLabel(editing()!.role) }} (اصلی)</span>
+          <span class="role-chip" *ngFor="let it of extraRoles(editing()!)" [class]="roleChipClass(it)">
+            {{ roleLabel(it.role) }}
+            <em *ngIf="it.status !== 'approved'">({{ roleStatusLabel(it.status) }})</em>
+            <button type="button" class="role-revoke" *ngIf="it.status === 'approved'"
+                    [disabled]="busyId() === editing()!.id"
+                    (click)="revokeRole(editing()!, it.role)" title="عزل این نقش">×</button>
+          </span>
+        </div>
+        <div class="role-add">
+          <select name="grantRole" [(ngModel)]="grantRole">
+            <option value="">— نقش جدید برای افزودن —</option>
+            <option *ngFor="let r of grantableRoles(editing()!)" [value]="r">{{ roleLabel(r) }}</option>
+          </select>
+          <button class="btn btn-sm" [disabled]="!grantRole || busyId() === editing()!.id"
+                  (click)="grantRoleAction(editing()!)">افزودن نقش</button>
+        </div>
+        <div class="role-requested">
+          <label>نقش درخواستی ثبت‌نام:
+            <strong *ngIf="editing()?.requestedRole">{{ roleLabel(editing()!.requestedRole) }}</strong>
+            <span class="note" *ngIf="!editing()?.requestedRole">— تعیین‌نشده —</span>
+          </label>
+          <div class="role-requested-actions">
+            <select name="reqRole" [(ngModel)]="requestedRoleEdit" (ngModelChange)="onRequestedRoleChange()">
+              <option value="">— حذف نقش درخواستی —</option>
+              <option *ngFor="let r of allRoles" [value]="r">{{ roleLabel(r) }}</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
       <label class="check">
         <input type="checkbox" [(ngModel)]="form.active" />
         حساب فعال باشد (با غیرفعال کردن، فرد وارد سامانه نمی‌شود اما سوابقش می‌ماند)
@@ -293,6 +333,88 @@ interface EditForm {
       border-radius: 10px;
       padding: 1px 7px;
       font-size: 11px;
+    }
+    .role-cell {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+    .role-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: #eef4ff;
+      color: #2b5cad;
+      border-radius: 10px;
+      padding: 2px 8px;
+      font-size: 11px;
+    }
+    .role-chip em {
+      font-style: normal;
+      opacity: .7;
+    }
+    .role-chip.role-primary {
+      background: #e6f4ea;
+      color: #2f855a;
+      font-weight: 600;
+    }
+    .role-chip.role-pending {
+      background: #fff7e6;
+      color: #b45309;
+    }
+    .role-chip.role-rejected {
+      background: #fde8e8;
+      color: #c53030;
+      text-decoration: line-through;
+    }
+    .role-revoke {
+      border: 0;
+      background: transparent;
+      cursor: pointer;
+      font-size: 13px;
+      line-height: 1;
+      color: inherit;
+      padding: 0 2px;
+    }
+    .role-revoke:hover {
+      color: #c53030;
+    }
+    .roles-box {
+      margin-top: 14px;
+      padding: 12px;
+      background: #f7faf8;
+      border-radius: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .roles-title {
+      margin: 0;
+      font-size: 14px;
+    }
+    .role-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .role-add {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .role-add select {
+      min-width: 180px;
+    }
+    .role-requested {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      border-top: 1px solid #e2e8e4;
+      padding-top: 10px;
+    }
+    .role-requested label {
+      font-size: 13px;
     }
     .warn {
       color: #b45309;
@@ -373,6 +495,10 @@ export class UsersAdminComponent implements OnInit {
   includeInactive = true;
   page = signal(1);
   readonly pageSize = 25;
+  /** نقش جدید برای افزودن (در کارت ویرایش). */
+  grantRole = '';
+  /** نقش درخواستیِ ثبت‌نام برای ویرایش (رشتهٔ خالی = حذف). */
+  requestedRoleEdit = '';
 
   ngOnInit(): void {
     this.load();
@@ -400,7 +526,8 @@ export class UsersAdminComponent implements OnInit {
       })
       .subscribe({
         next: (res) => {
-          this.rows.set(res.items ?? []);
+          const items = res.items ?? [];
+          this.rows.set(items);
           this.total.set(res.total ?? 0);
           this.stats.set({
             pendingCount: res.pendingCount,
@@ -408,6 +535,12 @@ export class UsersAdminComponent implements OnInit {
             inactiveCount: res.inactiveCount,
             pendingSecondRoleCount: res.pendingSecondRoleCount
           });
+          // اگر کارت ویرایش باز است، دادهٔ آن را هم تازه‌سازی کن (نقش‌های جدید/درخواستی).
+          const editingId = this.editing()?.id;
+          if (editingId !== undefined) {
+            const fresh = items.find((u) => u.id === editingId);
+            if (fresh) this.editing.set(fresh);
+          }
           this.loading.set(false);
         },
         error: (err) => {
@@ -460,8 +593,93 @@ export class UsersAdminComponent implements OnInit {
     return BRANCH_REQUIRED_ROLES.includes(role);
   }
 
-  secondOf(user: UserListItem): string {
-    return userSecondRole(user) ?? '';
+  /** نقش‌های تکمیلی (بدون نقش اصلی) از roleItems؛ اگر نبود، از secondRole بساز. */
+  extraRoles(user: UserListItem): UserRoleItem[] {
+    if (user.roleItems && user.roleItems.length > 0) {
+      return user.roleItems.filter((it) => it.role !== user.role);
+    }
+    if (user.secondRole) {
+      return [{ role: user.secondRole, status: user.secondRoleStatus ?? 'approved' }];
+    }
+    return [];
+  }
+
+  roleChipClass(it: UserRoleItem): string {
+    if (it.status === 'approved') return '';
+    if (it.status === 'pending') return 'role-pending';
+    return 'role-rejected';
+  }
+
+  roleStatusLabel(status: string): string {
+    return status === 'pending' ? 'در انتظار' : status === 'rejected' ? 'ردشده' : status;
+  }
+
+  /** نقش‌هایی که هنوز فعال نیستند و قابل اعطا هستند. */
+  grantableRoles(user: UserListItem): string[] {
+    const active = new Set<string>(user.activeRoleList ?? [user.role]);
+    for (const r of active) active.add(r.toLowerCase());
+    return this.allRoles.filter((r) => !active.has(r.toLowerCase()));
+  }
+
+  grantRoleAction(user: UserListItem): void {
+    if (!this.grantRole) return;
+    const role = this.grantRole;
+    this.grantRole = '';
+    this.error.set(null);
+    this.info.set(null);
+    this.busyId.set(user.id);
+    this.auth.adminGrantRole(user.id, role).subscribe({
+      next: (res) => {
+        this.busyId.set(null);
+        this.info.set(res.message || `نقش «${this.roleLabel(role)}» افزوده شد.`);
+        this.load();
+      },
+      error: (err) => {
+        this.busyId.set(null);
+        this.error.set(err?.error?.message ?? 'خطا در افزودن نقش');
+      }
+    });
+  }
+
+  revokeRole(user: UserListItem, role: string): void {
+    const sure = window.confirm(`نقش «${this.roleLabel(role)}» از «${user.name}» جدا شود؟`);
+    if (!sure) return;
+    this.error.set(null);
+    this.info.set(null);
+    this.busyId.set(user.id);
+    this.auth.adminRevokeRole(user.id, role).subscribe({
+      next: (res) => {
+        this.busyId.set(null);
+        this.info.set(res.message || `نقش «${this.roleLabel(role)}» عزل شد.`);
+        this.load();
+      },
+      error: (err) => {
+        this.busyId.set(null);
+        this.error.set(err?.error?.message ?? 'خطا در عزل نقش');
+      }
+    });
+  }
+
+  /** نقش درخواستی ثبت‌نام را تغییر/حذف کن (فوق‌العاده برای مدیر). */
+  onRequestedRoleChange(): void {
+    const user = this.editing();
+    if (!user) return;
+    const current = user.requestedRole ?? '';
+    if (this.requestedRoleEdit === current) return;
+    this.error.set(null);
+    this.info.set(null);
+    this.busyId.set(user.id);
+    this.auth.adminSetRequestedRole(user.id, this.requestedRoleEdit || null).subscribe({
+      next: () => {
+        this.busyId.set(null);
+        this.info.set(this.requestedRoleEdit ? `نقش درخواستی به «${this.roleLabel(this.requestedRoleEdit)}» تغییر کرد.` : 'نقش درخواستی حذف شد.');
+        this.load();
+      },
+      error: (err) => {
+        this.busyId.set(null);
+        this.error.set(err?.error?.message ?? 'خطا در تغییر نقش درخواستی');
+      }
+    });
   }
 
   trackUser(_: number, u: UserListItem): number {
@@ -479,6 +697,8 @@ export class UsersAdminComponent implements OnInit {
   openEdit(user: UserListItem): void {
     this.editError.set(null);
     this.editing.set(user);
+    this.grantRole = '';
+    this.requestedRoleEdit = user.requestedRole ?? '';
     this.form = {
       name: user.name,
       role: user.role,

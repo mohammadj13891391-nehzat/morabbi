@@ -87,6 +87,9 @@ import {
   UpsertTrackerPayload,
   UserListItem,
   UserListResult,
+  UserRoleItem,
+  UserRolesResult,
+  RoleMatrixResult,
   AcademyCertification,
   AcademyCourseDetail,
   AcademyCourseSummary,
@@ -97,7 +100,7 @@ import {
 
 const TOKEN_KEY = 'morabbi_token';
 const USER_KEY = 'morabbi_user';
-const VIEW_AS_KEY = 'morabbi_view_as_role';
+const SCOPED_ROLE_KEY = 'morabbi_scoped_role';
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
@@ -106,38 +109,77 @@ export class AuthService {
 
   readonly user = signal<AuthUserDto | null>(this.restoreUser());
   readonly isAuthenticated = signal<boolean>(!!localStorage.getItem(TOKEN_KEY));
-  /** فقط برای ادمین واقعی: نقشِ نمایشیِ فعال (مشاهدهٔ سامانه به‌عنوان آن نقش). */
-  readonly viewAsRole = signal<string | null>(this.restoreViewAsRole());
+  /**
+   * نقشِ نشستِ سوییچ‌شده (scoped session). در این حالت توکنِ ذخیره‌شده فقط یک claim «role»
+   * دارد و گاردهای **سرور** دسترسی نقش‌های دیگر را قفل کرده‌اند — نه فقط UI.
+   * null = نشست کامل (همۀ نقش‌های فعال).
+   */
+  readonly scopedRole = signal<string | null>(this.restoreScopedRole());
   /** آخرین پاسخ sso-status؛ برای بستن هم‌زمان نشست SSO هنگام خروج استفاده می‌شود. */
   private ssoEnabledFlag = false;
 
-  /** نقش واقعی کاربرِ لاگین‌شده (بدون توجه به حالت مشاهده). */
+  /** نقش اصلی (واقعی) کاربرِ لاگین‌شده. */
   realRole(): string | null {
     return this.user()?.role ?? null;
   }
 
-  /** آیا کاربر واقعاً ادمین است؟ (حالت مشاهده این را تغییر نمی‌دهد) */
-  isRealAdmin(): boolean {
-    const r = this.realRole();
-    return r?.toLowerCase() === 'admin';
-  }
-
-  /** نقش مؤثر برای نمایش/دسترسی UI: در حالت مشاهده برای ادمین، نقشِ انتخاب‌شده. */
+  /** نقش مؤثر برای نمایش/دسترسی UI: در نشست سوییچ‌شده، همان نقشِ انتخابی. */
   effectiveRole(): string | null {
-    const view = this.viewAsRole();
-    if (view && this.isRealAdmin()) return view;
+    const scoped = this.scopedRole();
+    if (scoped) return scoped;
     return this.realRole();
   }
 
-  /** فعال/غیرفعال کردن مشاهده به‌عنوان یک نقش (فقط ادمین واقعی). */
-  setViewAsRole(role: string | null): void {
-    if (!this.isRealAdmin()) return;
+  /** آیا نشست فعلی تک‌نقشی (سوییچ‌شده) است؟ */
+  isScopedSession(): boolean {
+    return this.scopedRole() !== null;
+  }
+
+  /** نقش‌های فعال (تأییدشده) کاربر — مبنا برای انتخابگر سوییچ نقش. */
+  activeRoles(): string[] {
+    const u = this.user();
+    if (!u) return [];
+    if (u.allRoles && u.allRoles.length > 0) return u.allRoles;
+    const set = new Set<string>([u.role]);
+    if (u.secondRole && u.secondRoleStatus === 'approved') set.add(u.secondRole);
+    return Array.from(set);
+  }
+
+  /**
+   * سوییچ نقش در همان نشست: توکن تازهٔ تک‌claimی از سرور می‌آید و ذخیره می‌شود؛
+   * نقش خالی = بازگشت به نشست کامل (همۀ نقش‌ها).
+   */
+  switchRole(role: string | null): Observable<LoginResponse> {
+    return this.http.post<LoginResponse>(`${this.base}/api/auth/switch-role`, { role: role ?? '' }).pipe(
+      tap((res) => {
+        localStorage.setItem(TOKEN_KEY, res.token);
+        localStorage.setItem(USER_KEY, JSON.stringify(res.user));
+        this.user.set(res.user);
+        this.setScopedLocal(role);
+      })
+    );
+  }
+
+  private setScopedLocal(role: string | null): void {
     if (role) {
-      localStorage.setItem(VIEW_AS_KEY, role);
-      this.viewAsRole.set(role);
+      localStorage.setItem(SCOPED_ROLE_KEY, role);
+      this.scopedRole.set(role);
     } else {
-      localStorage.removeItem(VIEW_AS_KEY);
-      this.viewAsRole.set(null);
+      this.clearScoped();
+    }
+  }
+
+  /** پاک‌کردن حالت سوییچ (ورود/خروج تازه = نشست کامل). */
+  private clearScoped(): void {
+    localStorage.removeItem(SCOPED_ROLE_KEY);
+    this.scopedRole.set(null);
+  }
+
+  private restoreScopedRole(): string | null {
+    try {
+      return localStorage.getItem(SCOPED_ROLE_KEY) || null;
+    } catch {
+      return null;
     }
   }
 
@@ -151,13 +193,14 @@ export class AuthService {
     localStorage.setItem(USER_KEY, JSON.stringify(user));
     this.user.set(user);
     this.isAuthenticated.set(true);
-    this.clearViewAs();
+    this.clearScoped();
   }
 
   /** توکن محلی را می‌گیرد تا interceptor (مثلاً در me()) از آن استفاده کند. */
   adoptLocalToken(token: string): void {
     localStorage.setItem(TOKEN_KEY, token);
     this.isAuthenticated.set(true);
+    this.clearScoped();
   }
 
   /** حذف توکن محلی بدون پاک‌کردن cache کاربر (برای مسیر خطای callback). */
@@ -221,7 +264,7 @@ export class AuthService {
         localStorage.setItem(USER_KEY, JSON.stringify(res.user));
         this.user.set(res.user);
         this.isAuthenticated.set(true);
-        this.clearViewAs();
+        this.clearScoped();
       })
     );
   }
@@ -309,6 +352,34 @@ export class AuthService {
 
   adminSetSecondRole(id: number, payload: { role: string | null; status?: string | null }): Observable<UserListItem> {
     return this.http.patch<UserListItem>(`${this.base}/api/users/${id}/second-role`, payload);
+  }
+
+  /** همۀ نقش‌های یک کاربر با وضعیت (GET /api/users/{id}/roles). */
+  adminListUserRoles(id: number): Observable<UserRolesResult> {
+    return this.http.get<UserRolesResult>(`${this.base}/api/users/${id}/roles`);
+  }
+
+  /** اعطای نقش تکمیلی (POST /api/users/{id}/roles). */
+  adminGrantRole(id: number, role: string, status?: string): Observable<UserRolesResult> {
+    return this.http.post<UserRolesResult>(`${this.base}/api/users/${id}/roles`, { role, status: status ?? 'approved' });
+  }
+
+  /** عزلی نقش تکمیلی (DELETE /api/users/{id}/roles/{role}). */
+  adminRevokeRole(id: number, role: string): Observable<UserRolesResult> {
+    return this.http.delete<UserRolesResult>(`${this.base}/api/users/${id}/roles/${encodeURIComponent(role)}`);
+  }
+
+  /**
+   * تغییر/حذف نقش درخواستیِ ثبت‌نام (PATCH /api/users/{id}/requested-role).
+   * رشتهٔ خالی = حذف نقش درخواستی؛ فقط admin/manager.
+   */
+  adminSetRequestedRole(id: number, role: string | null): Observable<UserListItem> {
+    return this.http.patch<UserListItem>(`${this.base}/api/users/${id}/requested-role`, { role: role ?? '' });
+  }
+
+  /** ماتریس رسمی نقش‌ها و دسترسی‌ها (GET /api/roles/matrix). */
+  getRoleMatrix(): Observable<RoleMatrixResult> {
+    return this.http.get<RoleMatrixResult>(`${this.base}/api/roles/matrix`);
   }
 
   adminDeleteUser(id: number): Observable<DeleteUserResult> {
@@ -903,7 +974,7 @@ export class AuthService {
   logout(): void {
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(USER_KEY);
-    this.clearViewAs();
+    this.clearScoped();
     this.user.set(null);
     this.isAuthenticated.set(false);
   }
@@ -911,12 +982,14 @@ export class AuthService {
   hasRole(...roles: string[]): boolean {
     const u = this.user();
     if (!u) return false;
-    // حالت «مشاهده به‌عنوان نقش» فقط برای ادمین واقعی: UI دقیقاً نقش انتخاب‌شده را می‌بیند.
-    const view = this.viewAsRole();
-    if (view && this.isRealAdmin()) {
-      return roles.some((r) => r.toLowerCase() === view.toLowerCase());
+    // نشست سوییچ‌شده: فقط همان نقشِ فعالِ انتخابی (محدودیت واقعی، نه فقط نمایشی).
+    const scoped = this.scopedRole();
+    if (scoped) {
+      return roles.some((r) => r.toLowerCase() === scoped.toLowerCase());
     }
-    const active = new Set<string>([u.role.toLowerCase()]);
+    const active = new Set<string>();
+    const list = u.allRoles && u.allRoles.length > 0 ? u.allRoles : [u.role];
+    for (const r of list) active.add(r.toLowerCase());
     if (u.secondRole && u.secondRoleStatus === 'approved') active.add(u.secondRole.toLowerCase());
     return roles.some((r) => active.has(r.toLowerCase()));
   }
@@ -954,19 +1027,5 @@ export class AuthService {
     } catch {
       return null;
     }
-  }
-
-  private restoreViewAsRole(): string | null {
-    try {
-      const raw = localStorage.getItem(VIEW_AS_KEY);
-      return raw ? raw : null;
-    } catch {
-      return null;
-    }
-  }
-
-  private clearViewAs(): void {
-    localStorage.removeItem(VIEW_AS_KEY);
-    this.viewAsRole.set(null);
   }
 }

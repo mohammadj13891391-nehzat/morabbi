@@ -1064,7 +1064,7 @@ export class DashboardComponent implements OnInit {
   constructor() {
     // با تغییر «مشاهده به‌عنوان …» (بدون باردائول) روند دوباره بارگذاری می‌شود
     effect(() => {
-      this.auth.viewAsRole();
+      this.auth.scopedRole();
       this.loadTrend();
     }, { allowSignalWrites: true });
   }
