@@ -32,6 +32,8 @@ public class AppDbContext : DbContext
     public DbSet<Policy> Policies => Set<Policy>();
     public DbSet<PolicyBranch> PolicyBranches => Set<PolicyBranch>();
     public DbSet<UserFeedback> UserFeedbacks => Set<UserFeedback>();
+    public DbSet<UserRole> UserRoles => Set<UserRole>();
+    public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     public DbSet<FeedbackVote> FeedbackVotes => Set<FeedbackVote>();
     public DbSet<RefBook> RefBooks => Set<RefBook>();
     public DbSet<TrainingCourse> TrainingCourses => Set<TrainingCourse>();
@@ -78,6 +80,28 @@ public class AppDbContext : DbContext
             entity.HasOne(e => e.Maktab)
                 .WithMany()
                 .HasForeignKey(e => e.MaktabId)
+                .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        // چند-نقشی: هر نقش تکمیلی، یک‌بار برای هر کاربر.
+        modelBuilder.Entity<UserRole>(entity =>
+        {
+            entity.HasIndex(e => new { e.UserId, e.Role }).IsUnique();
+            entity.HasIndex(e => new { e.Role, e.Status });
+            entity.HasOne(e => e.User)
+                .WithMany(u => u.Roles)
+                .HasForeignKey(e => e.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // دفتر ممیزی: رد‌گیری «چه کسی، کی، چه کرد».
+        modelBuilder.Entity<AuditLog>(entity =>
+        {
+            entity.HasIndex(e => e.TargetUserId);
+            entity.HasIndex(e => new { e.Action, e.CreatedAt });
+            entity.HasOne(e => e.TargetUser)
+                .WithMany()
+                .HasForeignKey(e => e.TargetUserId)
                 .OnDelete(DeleteBehavior.SetNull);
         });
 
