@@ -35,8 +35,8 @@ public class UserRolesAdminTests : IDisposable
             ["LocalAuth:TokenLifetimeMinutes"] = "60"
         }).Build();
 
-        _users = new MorabbiUserService(_db, new TokenService(config));
-        _admin = new UserAdminService(_db);
+        _users = new MorabbiUserService(_db, new TokenService(config), new AuditService(_db));
+        _admin = new UserAdminService(_db, new AuditService(_db));
     }
 
     public void Dispose()
@@ -94,7 +94,7 @@ public class UserRolesAdminTests : IDisposable
     [InlineData(RoleNames.Coach, true)]
     [InlineData(RoleNames.CoachAssistant, true)]
     [InlineData(RoleNames.InstructorAssistant, true)]
-    [InlineData(RoleNames.BranchManager, true)]
+    [InlineData(RoleNames.BranchManager, false)]
     [InlineData(RoleNames.Evaluator, false)]
     [InlineData(RoleNames.Admin, false)]
     [InlineData(null, false)]
@@ -198,13 +198,24 @@ public class UserRolesAdminTests : IDisposable
     [InlineData(RoleNames.Coach)]
     [InlineData(RoleNames.CoachAssistant)]
     [InlineData(RoleNames.InstructorAssistant)]
-    [InlineData(RoleNames.BranchManager)]
     public async Task RegisterAsync_RoleRequiringBranchWithoutBranch_Throws(string role)
     {
         var ex = await Assert.ThrowsAsync<InvalidOperationException>(() =>
             _users.RegisterAsync(new RegisterRequest("09121110001", "شخص", null, "password123", role, null, null)));
         Assert.Contains("شعبه", ex.Message);
         Assert.False(await _db.Users.AnyAsync(u => u.Phone == "09121110001"));
+    }
+
+    /// <summary>تصمیم محصول: «مسئول شعبه» دیگر در ثبت‌نام شعبه نمی‌خواهد (بازخورد #16).</summary>
+    [Fact]
+    public async Task RegisterAsync_BranchManagerWithoutBranch_IsAllowed()
+    {
+        var dto = await _users.RegisterAsync(new RegisterRequest(
+            "09121110021", "مسئول شعبهٔ بدون شعبه", null, "password123", RoleNames.BranchManager, null, null));
+
+        Assert.Equal(RoleNames.BranchManager, dto.Role);
+        Assert.Null(dto.BranchId);
+        Assert.Equal(RoleNames.Pending, dto.ApprovalStatus);
     }
 
     [Fact]
@@ -251,7 +262,7 @@ public class UserRolesAdminTests : IDisposable
     {
         var user = await SeedUserAsync(RoleNames.Pending, approval: RoleNames.Pending);
         user.Role = RoleNames.Coach;
-        user.RequestedRole = RoleNames.BranchManager;
+        user.RequestedRole = RoleNames.InstructorAssistant;
         user.BranchId = null;
         await _db.SaveChangesAsync();
 
@@ -301,7 +312,7 @@ public class UserRolesAdminTests : IDisposable
     {
         var user = await SeedUserAsync(RoleNames.Coach); // بدون شعبه
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            _users.RequestSecondRoleAsync(user.Id, new RequestSecondRoleRequest(RoleNames.BranchManager, null, null)));
+            _users.RequestSecondRoleAsync(user.Id, new RequestSecondRoleRequest(RoleNames.InstructorAssistant, null, null)));
     }
 
     [Fact]
@@ -327,7 +338,7 @@ public class UserRolesAdminTests : IDisposable
     public async Task ReviewSecondRoleAsync_RejectsApproval_WhenBranchMissing()
     {
         var user = await SeedUserAsync(RoleNames.Coach);
-        user.SecondRole = RoleNames.BranchManager;
+        user.SecondRole = RoleNames.InstructorAssistant;
         user.SecondRoleStatus = RoleNames.Pending;
         await _db.SaveChangesAsync();
 
@@ -453,6 +464,241 @@ public class UserRolesAdminTests : IDisposable
         Assert.False(res.Blocked);
         Assert.Null(await _db.Users.FirstOrDefaultAsync(u => u.Id == user.Id));
         Assert.False(await _db.Notifications.AnyAsync(n => n.UserId == user.Id));
+    }
+
+    [Fact]
+    public async Task ListAsync_RoleFilter_MatchesApprovedUserRoleRow_NotJustSecondRole()
+    {
+        var user = await SeedUserAsync(RoleNames.Coach);
+        _db.UserRoles.Add(new UserRole
+        {
+            UserId = user.Id, Role = RoleNames.Evaluator, Status = RoleNames.Approved,
+            ApprovedAt = DateTime.UtcNow
+        });
+        var pendingUser = await SeedUserAsync(RoleNames.Coach);
+        _db.UserRoles.Add(new UserRole
+        {
+            UserId = pendingUser.Id, Role = RoleNames.Evaluator, Status = RoleNames.Pending
+        });
+        await _db.SaveChangesAsync();
+
+        var res = await _admin.ListAsync(new UserListQuery(null, RoleNames.Evaluator, null, null));
+        Assert.Equal(1, res.Total);
+        Assert.Contains(res.Items, i => i.Id == user.Id);
+        Assert.DoesNotContain(res.Items, i => i.Id == pendingUser.Id);
+        Assert.Contains(RoleNames.Evaluator, res.Items.Single(i => i.Id == user.Id).ActiveRoleList!);
+    }
+
+    [Fact]
+    public async Task ListAsync_OnlyMissingBranch_UsesUserRolesAwareFilter()
+    {
+        var branch = await SeedBranchAsync();
+        var withBranch = await SeedUserAsync(RoleNames.Coach, branch.Id);
+        // بی‌شعبهٔ بی‌ضرر (مسئول شعبه) در شمارش «کمبود شعبه» شمرده نمی‌شود؛
+        // بی‌شعبه‌ای که نقشش (اصلی یا تکمیلیِ تأییدشده) شعبه می‌خواهد، شمرده می‌شود.
+        var harmlessBranchless = await SeedUserAsync(RoleNames.BranchManager);
+        var badBranchless = await SeedUserAsync(RoleNames.Evaluator);
+        _db.UserRoles.Add(new UserRole
+        {
+            UserId = badBranchless.Id, Role = RoleNames.InstructorAssistant, Status = RoleNames.Approved,
+            ApprovedAt = DateTime.UtcNow
+        });
+        await _db.SaveChangesAsync();
+
+        var res = await _admin.ListAsync(new UserListQuery(null, null, null, null, OnlyMissingBranch: true));
+        Assert.DoesNotContain(res.Items, i => i.Id == withBranch.Id);
+        Assert.DoesNotContain(res.Items, i => i.Id == harmlessBranchless.Id);
+        Assert.Contains(res.Items, i => i.Id == badBranchless.Id);
+        Assert.Equal(1, res.MissingBranchCount);
+    }
+
+    [Fact]
+    public async Task ManageRoleAsync_Grant_WritesUserRoleRow_LegacyColumnsAndAudit()
+    {
+        var user = await SeedUserAsync(RoleNames.Coach, (await SeedBranchAsync()).Id);
+        var res = await _admin.ManageRoleAsync(user.Id, new ManageRoleRequest(RoleNames.Evaluator), "مدیر");
+
+        Assert.Contains(RoleNames.Evaluator, res.ActiveRoles);
+        Assert.Equal(RoleNames.Approved, res.Roles.Single(r => r.Role == RoleNames.Evaluator).Status);
+        var fresh = await _db.Users.FirstAsync(u => u.Id == user.Id);
+        Assert.Equal(RoleNames.Evaluator, fresh.SecondRole);
+        Assert.Equal(RoleNames.Approved, fresh.SecondRoleStatus);
+        Assert.NotNull(await _db.UserRoles.FirstOrDefaultAsync(r =>
+            r.UserId == user.Id && r.Role == RoleNames.Evaluator && r.Status == RoleNames.Approved));
+        var audit = await _db.AuditLogs.SingleAsync(a => a.Action == "role.grant");
+        Assert.Equal(user.Id, audit.TargetUserId);
+        Assert.Contains(RoleNames.Evaluator, audit.NewValue);
+    }
+
+    [Fact]
+    public async Task ManageRoleAsync_BranchRoleForBranchlessUser_Throws()
+    {
+        var user = await SeedUserAsync(RoleNames.Evaluator);
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            _admin.ManageRoleAsync(user.Id, new ManageRoleRequest(RoleNames.InstructorAssistant), "مدیر"));
+        Assert.Contains("شعبه", ex.Message);
+        Assert.False(await _db.UserRoles.AnyAsync(r => r.UserId == user.Id));
+    }
+
+    [Fact]
+    public async Task RevokeRoleAsync_SetsRejected_CleansLegacyAndLogs()
+    {
+        var user = await SeedUserAsync(RoleNames.Coach, (await SeedBranchAsync()).Id);
+        await _admin.ManageRoleAsync(user.Id, new ManageRoleRequest(RoleNames.Evaluator), "مدیر");
+
+        var res = await _admin.RevokeRoleAsync(user.Id, RoleNames.Evaluator, "مدیر");
+        Assert.DoesNotContain(RoleNames.Evaluator, res.ActiveRoles);
+
+        var fresh = await _db.Users.FirstAsync(u => u.Id == user.Id);
+        Assert.Null(fresh.SecondRole);
+        var row = await _db.UserRoles.SingleAsync(r => r.UserId == user.Id && r.Role == RoleNames.Evaluator);
+        Assert.Equal(RoleNames.Rejected, row.Status);
+        Assert.NotNull(row.RevokedAt);
+        Assert.True(await _db.AuditLogs.AnyAsync(a => a.Action == "role.revoke" && a.TargetUserId == user.Id));
+    }
+
+    [Fact]
+    public async Task RevokeRoleAsync_PrimaryOrUnknownRole_Throws()
+    {
+        var user = await SeedUserAsync(RoleNames.Coach);
+        var exPrimary = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            _admin.RevokeRoleAsync(user.Id, RoleNames.Coach, "مدیر"));
+        Assert.Contains("نقش اصلی", exPrimary.Message);
+
+        var exUnknown = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            _admin.RevokeRoleAsync(user.Id, RoleNames.Evaluator, "مدیر"));
+        Assert.Contains("ثبت نشده", exUnknown.Message);
+    }
+
+    [Fact]
+    public async Task SetRequestedRoleAsync_Change_AlignsPendingPrimary_AndLogs()
+    {
+        var user = await SeedUserAsync(RoleNames.Coach, approval: RoleNames.Pending);
+        var dto = await _admin.SetRequestedRoleAsync(user.Id, RoleNames.Evaluator, "مدیر");
+
+        Assert.Equal(RoleNames.Evaluator, dto.RequestedRole);
+        Assert.Equal(RoleNames.Evaluator, dto.Role);
+        Assert.True(await _db.AuditLogs.AnyAsync(a => a.Action == "role.change_primary" && a.TargetUserId == user.Id));
+        var change = await _db.AuditLogs.SingleAsync(a => a.Action == "role.requested_change");
+        Assert.Equal(user.Id, change.TargetUserId);
+        Assert.Equal(RoleNames.Coach, change.OldValue);
+        Assert.Equal(RoleNames.Evaluator, change.NewValue);
+    }
+
+    [Fact]
+    public async Task SetRequestedRoleAsync_Clear_SetsNull_AndLogs()
+    {
+        var user = await SeedUserAsync(RoleNames.Coach, approval: RoleNames.Pending);
+        var dto = await _admin.SetRequestedRoleAsync(user.Id, null, "مدیر");
+        Assert.Null(dto.RequestedRole);
+        var audit = await _db.AuditLogs.SingleAsync(a => a.Action == "role.requested_clear");
+        Assert.Equal(RoleNames.Coach, audit.OldValue);
+    }
+
+    [Fact]
+    public async Task SetRequestedRoleAsync_InvalidOrBranchRoleForBranchless_Throws()
+    {
+        var user = await SeedUserAsync(RoleNames.Evaluator);
+        Assert.NotNull(user.RequestedRole); // ثبت‌نام خودش نقش درخواستی را نگه می‌دارد
+        var exInvalid = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            _admin.SetRequestedRoleAsync(user.Id, "not_a_role", "مدیر"));
+        Assert.Contains("معتبر نیست", exInvalid.Message);
+
+        var exBranch = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            _admin.SetRequestedRoleAsync(user.Id, RoleNames.InstructorAssistant, "مدیر"));
+        Assert.Contains("شعبه", exBranch.Message);
+        Assert.Equal(RoleNames.Evaluator, (await _db.Users.FirstAsync(u => u.Id == user.Id)).RequestedRole);
+    }
+
+    [Fact]
+    public async Task Dashboard_BranchlessBranchManager_SeesNothing()
+    {
+        var branch = await SeedBranchAsync();
+        var coach = await SeedUserAsync(RoleNames.Coach, branch.Id);
+        _db.DailyReports.Add(new DailyReport
+        {
+            InstructorId = coach.Id, BranchId = branch.Id,
+            Subject = "گزارش", Content = "متن", Status = "SUBMITTED"
+        });
+        _db.LessonPlans.Add(new LessonPlan
+        {
+            InstructorId = coach.Id, BranchId = branch.Id,
+            Title = "طرح", Status = "SUBMITTED"
+        });
+        var bm = await SeedUserAsync(RoleNames.BranchManager);
+        await _db.SaveChangesAsync();
+
+        var dash = new DashboardService(_db, null!);
+        Assert.Equal(0, TotalOf(await dash.GetSummaryAsync(bm.Id, RoleNames.BranchManager, null), "reports"));
+        Assert.Equal(0, TotalOf(await dash.GetSummaryAsync(bm.Id, RoleNames.BranchManager, null), "lessonPlans"));
+
+        // کنترل مثبت: همان منطق با شعبه، فقط دادهٔ همان شعبه را می‌بیند.
+        Assert.Equal(1, TotalOf(await dash.GetSummaryAsync(bm.Id, RoleNames.BranchManager, branch.Id), "reports"));
+        Assert.Equal(1, TotalOf(await dash.GetSummaryAsync(bm.Id, RoleNames.BranchManager, branch.Id), "lessonPlans"));
+    }
+
+    /// <summary>خواندن total از شیء ناشناس داشبورد (نوع آن anonymous است).</summary>
+    private static int TotalOf(object summary, string section)
+    {
+        var sectionObj = summary.GetType().GetProperty(section)!.GetValue(summary)!;
+        var total = sectionObj.GetType().GetProperty("total")!.GetValue(sectionObj);
+        return total is int i ? i : Convert.ToInt32(total);
+    }
+
+    [Fact]
+    public void CreateTokenForRole_EmitsSingleRoleClaim_WithScopedFlag()
+    {
+        var user = new MorabbiUser
+        {
+            Name = "کاربر چندنقشی",
+            Phone = "09120000100",
+            Role = RoleNames.Coach,
+            SecondRole = RoleNames.Evaluator,
+            SecondRoleStatus = RoleNames.Approved,
+            BranchId = 7,
+            ApprovalStatus = RoleNames.Approved
+        };
+
+        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["LocalAuth:Secret"] = "test-secret-test-secret-test-secret-123"
+        }).Build();
+        var tokens = new TokenService(config);
+
+        var scopedJwt = new JwtSecurityTokenHandler().ReadJwtToken(tokens.CreateTokenForRole(user, RoleNames.Evaluator));
+        var scopedRoles = scopedJwt.Claims.Where(c => c.Type == "role").Select(c => c.Value).ToArray();
+        Assert.Equal(new[] { RoleNames.Evaluator }, scopedRoles);
+        Assert.Equal("1", scopedJwt.Claims.Single(c => c.Type == "scoped").Value);
+        Assert.Equal("7", scopedJwt.Claims.Single(c => c.Type == "branchId").Value);
+
+        // نشست کامل: هر دو نقش و بدون پرچم scoped.
+        var fullJwt = new JwtSecurityTokenHandler().ReadJwtToken(tokens.CreateToken(user));
+        var fullRoles = fullJwt.Claims.Where(c => c.Type == "role").Select(c => c.Value).OrderBy(r => r).ToArray();
+        Assert.Equal(new[] { RoleNames.Coach, RoleNames.Evaluator }.OrderBy(r => r).ToArray(), fullRoles);
+        Assert.DoesNotContain(fullJwt.Claims, c => c.Type == "scoped");
+    }
+
+    [Fact]
+    public void CreateTokenForRole_InactiveRole_Throws()
+    {
+        var user = new MorabbiUser
+        {
+            Name = "کاربر",
+            Phone = "09120000101",
+            Role = RoleNames.Coach,
+            SecondRole = RoleNames.Evaluator,
+            SecondRoleStatus = RoleNames.Pending,
+            ApprovalStatus = RoleNames.Approved
+        };
+
+        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["LocalAuth:Secret"] = "test-secret-test-secret-test-secret-123"
+        }).Build();
+
+        var ex = Assert.Throws<InvalidOperationException>(() =>
+            new TokenService(config).CreateTokenForRole(user, RoleNames.Evaluator));
+        Assert.Contains("نقش انتخابی از نقش‌های فعال", ex.Message);
     }
 
     [Fact]

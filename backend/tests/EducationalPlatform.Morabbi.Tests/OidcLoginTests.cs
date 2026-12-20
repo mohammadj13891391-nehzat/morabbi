@@ -35,7 +35,7 @@ public class OidcLoginTests : IDisposable
             ["LocalAuth:TokenLifetimeMinutes"] = "60"
         }).Build();
 
-        _users = new MorabbiUserService(_db, new TokenService(config));
+        _users = new MorabbiUserService(_db, new TokenService(config), new AuditService(_db));
     }
 
     public void Dispose()
