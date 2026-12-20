@@ -98,11 +98,12 @@ public class ExportService : IExportService
                 .Where(r => r.InstructorId == userId)
                 .OrderByDescending(r => r.CreatedAt).Take(500).ToListAsync();
         }
-        else if (role == "branch_manager" && branchId is not null)
+        else if (role == "branch_manager")
         {
+            // Empty-safe: مسئول شعبۀ بی‌شعبه نباید خروجی سراسری بگیرد.
             reports = await _db.DailyReports
                 .Include(r => r.Instructor).Include(r => r.Branch)
-                .Where(r => r.BranchId == branchId)
+                .Where(r => r.BranchId == (branchId ?? AccessScope.NoBranch))
                 .OrderByDescending(r => r.CreatedAt).Take(500).ToListAsync();
         }
         else
@@ -131,9 +132,10 @@ public class ExportService : IExportService
         {
             query = query.Where(p => p.InstructorId == userId);
         }
-        else if (role == "branch_manager" && branchId is not null)
+        else if (role == "branch_manager")
         {
-            query = query.Where(p => p.BranchId == branchId);
+            // Empty-safe: بدون شعبه، خروجی خالی می‌ماند (نه سراسری).
+            query = query.Where(p => p.BranchId == (branchId ?? AccessScope.NoBranch));
         }
         var plans = await query.OrderByDescending(p => p.CreatedAt).Take(500).ToListAsync();
 

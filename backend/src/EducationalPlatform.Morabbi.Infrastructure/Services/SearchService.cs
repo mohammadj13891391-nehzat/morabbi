@@ -1,3 +1,4 @@
+using EducationalPlatform.Morabbi.Application.Constants;
 using EducationalPlatform.Morabbi.Application.Interfaces;
 using EducationalPlatform.Morabbi.Domain.Entities;
 using EducationalPlatform.Morabbi.Infrastructure.Data;
@@ -42,7 +43,7 @@ public class SearchService : ISearchService
             .Include(r => r.Instructor).Include(r => r.Branch)
             .Where(r => r.Subject.Contains(query) || (r.Summary != null && r.Summary.Contains(query)) || r.Content.Contains(query));
         if (!isStaff) reportsQuery = reportsQuery.Where(r => r.InstructorId == userId);
-        else if (role == "branch_manager" && branchId is not null) reportsQuery = reportsQuery.Where(r => r.BranchId == branchId);
+        else if (role == "branch_manager") reportsQuery = reportsQuery.Where(r => r.BranchId == (branchId ?? AccessScope.NoBranch));
         var reportRows = await reportsQuery.OrderByDescending(r => r.CreatedAt).Take(perType).ToListAsync();
         var reports = reportRows.Select(r => new SearchHit("report", r.Id, r.Subject,
             $"{r.Instructor?.Name ?? ""} • {r.Branch?.Name ?? ""}", r.Date.ToString("yyyy-MM-dd"), r.Status)).ToList();
@@ -52,7 +53,7 @@ public class SearchService : ISearchService
             .Include(p => p.Instructor).Include(p => p.Branch)
             .Where(p => p.Title.Contains(query) || p.Subject.Contains(query) || (p.GeneralObjective != null && p.GeneralObjective.Contains(query)));
         if (!isStaff) plansQuery = plansQuery.Where(p => p.InstructorId == userId);
-        else if (role == "branch_manager" && branchId is not null) plansQuery = plansQuery.Where(p => p.BranchId == branchId);
+        else if (role == "branch_manager") plansQuery = plansQuery.Where(p => p.BranchId == (branchId ?? AccessScope.NoBranch));
         var planRows = await plansQuery.OrderByDescending(p => p.CreatedAt).Take(perType).ToListAsync();
         var plans = planRows.Select(p => new SearchHit("lesson_plan", p.Id, p.Title,
             $"{p.Instructor?.Name ?? ""} • {p.Branch?.Name ?? ""}", p.CreatedAt.ToString("yyyy-MM-dd"), p.Status)).ToList();

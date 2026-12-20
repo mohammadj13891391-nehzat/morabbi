@@ -1,5 +1,6 @@
 using EducationalPlatform.Morabbi.Application.Constants;
 using EducationalPlatform.Morabbi.Application.DTOs;
+using EducationalPlatform.Morabbi.Application.Extensions;
 using EducationalPlatform.Morabbi.Application.Interfaces;
 using EducationalPlatform.Morabbi.Domain.Entities;
 using EducationalPlatform.Morabbi.Infrastructure.Data;
@@ -39,8 +40,9 @@ public class AcademyService : IAcademyService
         _points = points;
     }
 
+    /// <summary>ستادی بودن از روی همۀ نقش‌های فعال (اصلی + تکمیلی تأییدشده).</summary>
     internal static bool IsStaff(MorabbiUser u) =>
-        RoleNames.Staff.Contains(RoleNames.Effective(u.Role, u.SecondRole, u.SecondRoleStatus));
+        RoleNames.Staff.Contains(RoleNames.Highest(u.ActiveRoles()));
 
     /// <summary>رتبۀ نهایی طبق آستانه‌های مصوب؛ زیر حد قبولی = null (ناموفق).</summary>
     public static string? GradeFor(decimal final, int passScore) =>

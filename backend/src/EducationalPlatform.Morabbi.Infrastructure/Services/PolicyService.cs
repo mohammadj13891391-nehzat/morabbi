@@ -160,12 +160,24 @@ public class PolicyService : IPolicyService
         _db.Policies.Add(policy);
         await _db.SaveChangesAsync();
 
-        // ابلاغ: به مدیر شعبه و مربیان شعب هدف اعلان می‌رود (نقش دوم تأییدشده هم حساب می‌شود)
+        // ابلاغ: به مدیر شعبه و مربیان شعب هدف اعلان می‌رود (همۀ نقش‌های فعال — اصلی/دوم/تکمیلی)
         var notifyUsers = await _db.Users
             .Where(u => u.Active && branchIds.Contains(u.BranchId ?? -1)
-                && (RoleNames.RequiresBranch.Contains(u.Role)
-                    || RoleNames.RequiresBranch.Contains(u.SecondRole!)))
-            .Select(u => new { u.Id, u.Phone, u.Role, u.SecondRole, u.SecondRoleStatus })
+                && (RoleNames.BranchStaff.Contains(u.Role)
+                    || RoleNames.BranchStaff.Contains(u.SecondRole!)
+                    || u.Roles.Any(r => r.Status == RoleNames.Approved
+                        && RoleNames.BranchStaff.Contains(r.Role))))
+            .Select(u => new
+            {
+                u.Id,
+                u.Phone,
+                u.Role,
+                u.SecondRole,
+                u.SecondRoleStatus,
+                ExtraRoles = u.Roles
+                    .Where(r => r.Status == RoleNames.Approved)
+                    .Select(r => r.Role).ToList()
+            })
             .ToListAsync();
         foreach (var uid in notifyUsers.Select(u => u.Id))
         {
@@ -176,7 +188,8 @@ public class PolicyService : IPolicyService
         // کانال یکپارچه‌سازی: مدیران شعبه در هَب نهضت-پلاس هم مطلع می‌شوند
         foreach (var u in notifyUsers.Where(u =>
                      u.Role == RoleNames.BranchManager
-                     || u.SecondRole == RoleNames.BranchManager && u.SecondRoleStatus == RoleNames.Approved))
+                     || u.SecondRole == RoleNames.BranchManager && u.SecondRoleStatus == RoleNames.Approved
+                     || u.ExtraRoles.Contains(RoleNames.BranchManager)))
         {
             await _nehzatHub.NotifyAsync(u.Phone, "info", "ابلاغ سیاست ستادی",
                 $"سیاست «{policy.Title}» برای شعبه شما ابلاغ شد.", "/policies");

@@ -1,5 +1,6 @@
 using EducationalPlatform.Morabbi.Application.Constants;
 using EducationalPlatform.Morabbi.Application.DTOs;
+using EducationalPlatform.Morabbi.Application.Extensions;
 using EducationalPlatform.Morabbi.Application.Helpers;
 using EducationalPlatform.Morabbi.Application.Interfaces;
 using EducationalPlatform.Morabbi.Domain.Entities;
@@ -13,12 +14,18 @@ public class MorabbiUserService : IMorabbiUserService
 {
     private readonly AppDbContext _db;
     private readonly ITokenService _tokenService;
+    private readonly IAuditService _audit;
 
-    public MorabbiUserService(AppDbContext db, ITokenService tokenService)
+    public MorabbiUserService(AppDbContext db, ITokenService tokenService, IAuditService audit)
     {
         _db = db;
         _tokenService = tokenService;
+        _audit = audit;
     }
+
+    /// <summary>کاربر + شعبه + نقش‌های تکمیلی (برای ActiveRoles/توکن درست).</summary>
+    private IQueryable<MorabbiUser> UsersWithRoles() =>
+        _db.Users.Include(u => u.Branch).Include(u => u.Roles);
 
     public async Task<LocalLoginResponse?> LocalLoginAsync(string phone, string password)
     {
@@ -93,8 +100,7 @@ public class MorabbiUserService : IMorabbiUserService
 
     public async Task<List<AuthUserDto>> GetPendingApprovalsAsync()
     {
-        var users = await _db.Users
-            .Include(u => u.Branch)
+        var users = await UsersWithRoles()
             .Where(u => u.ApprovalStatus == "pending")
             .OrderByDescending(u => u.CreatedAt)
             .ToListAsync();
@@ -103,11 +109,10 @@ public class MorabbiUserService : IMorabbiUserService
 
     public async Task<AuthUserDto> ApproveUserAsync(int userId, bool approved, string approvedByName)
     {
-        var user = await _db.Users
-            .Include(u => u.Branch)
-            .FirstOrDefaultAsync(u => u.Id == userId)
+        var user = await UsersWithRoles().FirstOrDefaultAsync(u => u.Id == userId)
             ?? throw new KeyNotFoundException("User not found");
 
+        var oldRole = user.Role;
         if (approved)
         {
             var role = RoleNames.IsKnown(user.RequestedRole) ? user.RequestedRole! : user.Role;
@@ -118,6 +123,11 @@ public class MorabbiUserService : IMorabbiUserService
             }
             user.ApprovalStatus = RoleNames.Approved;
             user.Role = role;
+            // نقش اصلی ردیف تکمیلی نمی‌خواهد؛ اگر قبلاً به‌عنوان تکمیلی ثبت شده، پاکش می‌کنیم.
+            UserRoleWriter.Drop(_db, user, role);
+            if (user.SecondRole == role) UserRoleWriter.Clear(user);
+            await _audit.LogAsync("role.change_primary", user.Id, null, approvedByName, oldRole, role,
+                "تأیید درخواست عضویت");
         }
         else
         {
@@ -127,24 +137,25 @@ public class MorabbiUserService : IMorabbiUserService
         user.ApprovedBy = approvedByName;
         user.ApprovedAt = DateTime.UtcNow;
         user.UpdatedAt = DateTime.UtcNow;
+        await _audit.LogAsync(approved ? "user.approve" : "user.reject", user.Id, null, approvedByName,
+            null, user.ApprovalStatus, "تأیید/رد حساب هنگام ورود");
         await _db.SaveChangesAsync();
         return ToDto(user);
     }
 
     public async Task<List<AuthUserDto>> GetPendingSecondRoleRequestsAsync()
     {
-        var users = await _db.Users
-            .Include(u => u.Branch)
-            .Where(u => u.SecondRoleStatus == RoleNames.Pending)
+        var users = await UsersWithRoles()
+            .Where(u => u.SecondRoleStatus == RoleNames.Pending || u.Roles.Any(r => r.Status == RoleNames.Pending))
             .OrderByDescending(u => u.SecondRoleRequestedAt)
             .ToListAsync();
         return users.Select(ToDto).ToList();
     }
 
-    /// <summary>کاربر می‌تواند برای خود نقش دوم درخواست بدهد (تأیید با مدیر).</summary>
+    /// <summary>کاربر می‌تواند برای خود هر نقش تکمیلی درخواست بدهد (تأیید با مدیر).</summary>
     public async Task<AuthUserDto> RequestSecondRoleAsync(int userId, RequestSecondRoleRequest request)
     {
-        var user = await _db.Users.FindAsync(userId)
+        var user = await UsersWithRoles().FirstOrDefaultAsync(u => u.Id == userId)
             ?? throw new KeyNotFoundException("User not found");
 
         var requested = request.Role?.Trim() ?? string.Empty;
@@ -156,20 +167,17 @@ public class MorabbiUserService : IMorabbiUserService
         {
             throw new InvalidOperationException("این نقش، همان نقش اصلی شماست.");
         }
-        if (user.SecondRole == requested && user.SecondRoleStatus == RoleNames.Pending)
+        var row = user.Roles.FirstOrDefault(r => r.Role == requested);
+        if (row?.Status == RoleNames.Pending)
         {
             throw new InvalidOperationException("درخواست شما برای این نقش قبلاً ثبت شده و در انتظار تأیید است.");
         }
-        if (user.SecondRole == requested && user.SecondRoleStatus == RoleNames.Approved)
+        if (row?.Status == RoleNames.Approved)
         {
             throw new InvalidOperationException("این نقش از پیش برای شما فعال است.");
         }
 
-        user.SecondRole = requested;
-        user.SecondRoleStatus = RoleNames.Pending;
-        user.SecondRoleRequestedAt = DateTime.UtcNow;
-
-        // اگر نقش دوم به شعبه نیاز دارد، شعبه هم باید مشخص باشد (یا از قبل، یا در همین درخواست).
+        // اگر نقش به شعبه نیاز دارد، شعبه هم باید مشخص باشد (یا از قبل، یا در همین درخواست).
         if (RoleNames.RequiresBranch.Contains(requested))
         {
             if (request.BranchId is not null)
@@ -187,33 +195,67 @@ public class MorabbiUserService : IMorabbiUserService
             }
         }
 
+        UserRoleWriter.Set(user, requested, RoleNames.Pending, user.Name);
+        await _audit.LogAsync("role.request", user.Id, user.Id, user.Name, null, requested, "درخواست کاربر");
         user.UpdatedAt = DateTime.UtcNow;
         await _db.SaveChangesAsync();
         return ToDto(user);
     }
 
-    public async Task<AuthUserDto> ReviewSecondRoleAsync(int userId, bool approved, string approvedByName)
+    public async Task<AuthUserDto> ReviewSecondRoleAsync(int userId, bool approved, string approvedByName, string? role = null)
     {
-        var user = await _db.Users
-            .Include(u => u.Branch)
-            .FirstOrDefaultAsync(u => u.Id == userId)
+        var user = await UsersWithRoles().FirstOrDefaultAsync(u => u.Id == userId)
             ?? throw new KeyNotFoundException("User not found");
-        if (user.SecondRoleStatus != RoleNames.Pending)
+
+        // اگر نقش مشخص نشده باشد، همان درخواست در ستون قدیمی («نقش دوم») مراد است.
+        var target = string.IsNullOrWhiteSpace(role)
+            ? user.Roles.FirstOrDefault(r => r.Status == RoleNames.Pending)?.Role ?? user.SecondRole
+            : role!.Trim();
+
+        var pending = user.Roles.Any(r => r.Role == target && r.Status == RoleNames.Pending)
+            || (user.SecondRole == target && user.SecondRoleStatus == RoleNames.Pending);
+        if (string.IsNullOrWhiteSpace(target) || !pending)
         {
             throw new InvalidOperationException("درخواست نقش دومی در انتظار تأیید نیست.");
         }
-
-        if (approved && RoleNames.RequiresBranchFor(user.SecondRole) && !user.BranchId.HasValue)
+        if (approved && RoleNames.RequiresBranchFor(target) && !user.BranchId.HasValue)
         {
             throw new InvalidOperationException(
-                $"نقش «{RoleNames.Label(user.SecondRole)}» نیازمند شعبه است؛ پیش از تأیید، شعبۀ این فرد را تعیین کنید.");
+                $"نقش «{RoleNames.Label(target)}» نیازمند شعبه است؛ پیش از تأیید، شعبۀ این فرد را تعیین کنید.");
         }
 
-        user.SecondRoleStatus = approved ? RoleNames.Approved : RoleNames.Rejected;
-        user.SecondRoleApprovedBy = approvedByName;
+        var oldStatus = UserRoleWriter.Set(user, target!, approved ? RoleNames.Approved : RoleNames.Rejected, approvedByName);
+        await _audit.LogAsync(approved ? "role.grant" : "role.reject", user.Id, null, approvedByName,
+            $"{target}:{oldStatus ?? "pending"}", $"{target}:{(approved ? RoleNames.Approved : RoleNames.Rejected)}",
+            "بررسی درخواست نقش");
         user.UpdatedAt = DateTime.UtcNow;
         await _db.SaveChangesAsync();
         return ToDto(user);
+    }
+
+    /// <summary>
+    /// سوییچ نقش در همان نشست: به‌جای خروج/ورود، توکن تازهٔ تک‌claimی صادر می‌شود.
+    /// چون همهٔ گاردها از claimها می‌خوانند، دسترسی نقش‌های دیگر در سرور بسته می‌شود.
+    /// نقش خالی = بازگشت به نشست کامل (همۀ نقش‌ها).
+    /// </summary>
+    public async Task<LocalLoginResponse> SwitchRoleAsync(int userId, string? role, string? actorName = null, string? fromRole = null)
+    {
+        var user = await UsersWithRoles().FirstOrDefaultAsync(u => u.Id == userId)
+            ?? throw new KeyNotFoundException("User not found");
+        if (!user.Active)
+            throw new InvalidOperationException("حساب شما غیرفعال شده است.");
+
+        var target = role?.Trim() ?? string.Empty;
+        var token = target.Length == 0
+            ? _tokenService.CreateToken(user)
+            : _tokenService.CreateTokenForRole(user, target);
+
+        await _audit.LogAsync("auth.switch_role", user.Id, user.Id, actorName ?? user.Name,
+            string.IsNullOrWhiteSpace(fromRole) ? "(full)" : fromRole,
+            target.Length == 0 ? "(full)" : target, "سوییچ نقش بدون خروج از حساب");
+        user.UpdatedAt = DateTime.UtcNow;
+        await _db.SaveChangesAsync();
+        return new LocalLoginResponse(token, ToDto(user));
     }
 
     public async Task ChangePasswordAsync(int userId, string oldPassword, string newPassword)
@@ -231,9 +273,7 @@ public class MorabbiUserService : IMorabbiUserService
 
     public async Task<AuthUserDto?> FindByIdAsync(int id)
     {
-        var user = await _db.Users
-            .Include(u => u.Branch)
-            .FirstOrDefaultAsync(u => u.Id == id);
+        var user = await UsersWithRoles().FirstOrDefaultAsync(u => u.Id == id);
         return user is null ? null : ToDto(user);
     }
 
@@ -242,7 +282,7 @@ public class MorabbiUserService : IMorabbiUserService
         var candidates = PhoneNormalizer.PhoneLookupCandidates(phone);
         if (candidates.Length == 0) return null;
 
-        var user = await _db.Users.FirstOrDefaultAsync(u => candidates.Contains(u.Phone));
+        var user = await UsersWithRoles().FirstOrDefaultAsync(u => candidates.Contains(u.Phone));
         if (user is not null) return user;
 
         // رکوردهای قدیمیِ نرمال‌نشده (ارقام فارسی/جداکننده‌دار) — مقایسه در حافظه.
@@ -250,12 +290,12 @@ public class MorabbiUserService : IMorabbiUserService
         if (normalized is null) return null;
         var phones = await _db.Users.Select(u => new { u.Id, u.Phone }).ToListAsync();
         var match = phones.FirstOrDefault(p => PhoneNormalizer.NormalizeMobile(p.Phone) == normalized);
-        return match is null ? null : await _db.Users.FindAsync(match.Id);
+        return match is null ? null : await UsersWithRoles().FirstOrDefaultAsync(u => u.Id == match.Id);
     }
 
     public async Task<MorabbiUser?> FindByOidcSubjectAsync(string subject)
     {
-        return await _db.Users.FirstOrDefaultAsync(u => u.OidcSubject == subject);
+        return await UsersWithRoles().FirstOrDefaultAsync(u => u.OidcSubject == subject);
     }
 
     public async Task<List<AuthUserDto>> GetAllAsync()
@@ -301,11 +341,11 @@ public class MorabbiUserService : IMorabbiUserService
         var nationalId = subject is { Length: >= 8 and <= 10 } && subject.All(char.IsDigit) ? subject : null;
         var phone = string.IsNullOrWhiteSpace(profile.Phone) ? null : profile.Phone!.Trim();
 
-        var user = await _db.Users.FirstOrDefaultAsync(u => u.OidcSubject == subject);
+        var user = await UsersWithRoles().FirstOrDefaultAsync(u => u.OidcSubject == subject);
         if (user is null && nationalId is not null)
-            user = await _db.Users.FirstOrDefaultAsync(u => u.NationalId == nationalId);
+            user = await UsersWithRoles().FirstOrDefaultAsync(u => u.NationalId == nationalId);
         if (user is null && phone is not null)
-            user = await _db.Users.FirstOrDefaultAsync(u => u.Phone == phone);
+            user = await UsersWithRoles().FirstOrDefaultAsync(u => u.Phone == phone);
 
         if (user is not null)
         {
@@ -356,6 +396,10 @@ public class MorabbiUserService : IMorabbiUserService
     private static AuthUserDto ToDto(MorabbiUser u) => new(
         u.Id, u.Name, u.Phone, u.NationalId, u.Role,
         u.BranchId, u.MaktabId, u.ApprovalStatus, u.TotalPoints, u.RecognitionsCount,
-        u.TrainingLoop, u.RequestedRole, u.SecondRole, u.SecondRoleStatus, u.Branch?.Name
-    );
+        u.TrainingLoop, u.RequestedRole, u.SecondRole, u.SecondRoleStatus, u.Branch?.Name,
+        UserRoleWriter.Items(u)
+    )
+    {
+        AllRoles = u.ActiveRoles()
+    };
 }

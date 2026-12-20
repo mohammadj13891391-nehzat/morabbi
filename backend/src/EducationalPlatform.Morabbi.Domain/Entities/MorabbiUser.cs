@@ -78,4 +78,10 @@ public class MorabbiUser
     public int RecognitionsCount { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
+
+    /// <summary>
+    /// نقش‌های تکمیلی (چندنقشی واقعی). نقش اصلی در <see cref="Role"/> می‌ماند تا
+    /// منطق موجود (فهرست‌ها/گزارش‌ها) نشکند؛ مجموعهٔ مؤثر = Role + اینها (approved).
+    /// </summary>
+    public List<UserRole> Roles { get; set; } = new();
 }
