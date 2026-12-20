@@ -26,7 +26,7 @@ public class PoliciesController : MorabbiControllerBase
         {
             return Unauthorized(GenericErrorMessages.Unauthorized);
         }
-        return Ok(await _policyService.GetListAsync(status, current.EffectiveRole(), current.BranchId ?? CurrentBranchId));
+        return Ok(await _policyService.GetListAsync(status, SessionRole(current), current.BranchId ?? CurrentBranchId));
     }
 
     [HttpGet("{id:int}")]
@@ -103,7 +103,7 @@ public class PoliciesController : MorabbiControllerBase
             return StatusCode(StatusCodes.Status403Forbidden, GenericErrorMessages.Forbidden);
         }
         var result = await _policyService.SetBranchProgressAsync(id, request,
-            current.EffectiveRole(), current.BranchId ?? CurrentBranchId);
+            SessionRole(current), current.BranchId ?? CurrentBranchId);
         return result is null ? NotFound() : Ok(result);
     }
 }

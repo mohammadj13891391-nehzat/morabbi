@@ -31,7 +31,7 @@ public class ExportController : MorabbiControllerBase
     {
         var current = await GetCurrentUserAsync();
         if (current is null) return Unauthorized(GenericErrorMessages.Unauthorized);
-        var file = await _exportService.GetCsvAsync(type, current.Id, current.EffectiveRole(), CurrentBranchId);
+        var file = await _exportService.GetCsvAsync(type, current.Id, SessionRole(current), CurrentBranchId);
         return File(file.Content, file.ContentType, file.FileName);
     }
 
@@ -81,7 +81,11 @@ public class ExportController : MorabbiControllerBase
     {
         var current = await GetCurrentUserAsync();
         if (current is null) return Unauthorized(GenericErrorMessages.Unauthorized);
-        var branchId = current.HasRole(RoleNames.BranchManager) ? CurrentBranchId : null;
+        // Empty-safe: مسئول شعبۀ بی‌شعبه نباید گزارش سراسری بگیرد.
+        var branchId = HasRole(RoleNames.BranchManager) && !HasRole(RoleNames.Admin, RoleNames.Manager)
+            ? (current.BranchId ?? CurrentBranchId ?? NoBranch)
+            : CurrentBranchId;
+        if (branchId == NoBranch) return NoBranchScope();
         var file = await _exportService.GetMonthlyPdfAsync(year, month, branchId, IsStaff);
         return File(file.Content, file.ContentType, file.FileName);
     }

@@ -100,6 +100,34 @@ public class AuthController : MorabbiControllerBase
         }
     }
 
+    /// <summary>
+    /// سوییچ نقش در همان نشست (بدون خروج). بدنه: {"role":"evaluator"} یا {"role":""} برای نشست کامل.
+    /// پاسخ مثل پاسخ ورود است: توکن تازه (تک‌claimی) + اطلاعات کاربر.
+    /// </summary>
+    [HttpPost("switch-role")]
+    public async Task<IActionResult> SwitchRole([FromBody] SwitchRoleRequest request)
+    {
+        var current = await GetCurrentUserAsync();
+        if (current is null)
+        {
+            return Unauthorized(GenericErrorMessages.Unauthorized);
+        }
+        try
+        {
+            var result = await _userService.SwitchRoleAsync(
+                current.Id, request.Role, current.Name, CurrentRole);
+            return Ok(result);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+        catch (KeyNotFoundException)
+        {
+            return NotFound(GenericErrorMessages.NotFound);
+        }
+    }
+
     /// <summary>درخواست نقش دوم از سوی خود کاربر (مدیر تأیید می‌کند).</summary>
     [HttpPost("second-role")]
     public async Task<IActionResult> RequestSecondRole([FromBody] RequestSecondRoleRequest request)
@@ -112,7 +140,7 @@ public class AuthController : MorabbiControllerBase
         try
         {
             var updated = await _userService.RequestSecondRoleAsync(current.Id, request);
-            return Ok(new { message = "درخواست نقش دوم ثبت شد و در انتظار تأیید مدیر است.", user = updated });
+            return Ok(new { message = "درخواست نقش ثبت شد و در انتظار تأیید مدیر است.", user = updated });
         }
         catch (InvalidOperationException ex)
         {
@@ -133,7 +161,7 @@ public class AuthController : MorabbiControllerBase
         try
         {
             var updated = await _userService.ReviewSecondRoleAsync(
-                request.UserId, request.Approved, current?.Name ?? "system");
+                request.UserId, request.Approved, current?.Name ?? "system", request.Role);
             return Ok(updated);
         }
         catch (InvalidOperationException ex)

@@ -46,7 +46,7 @@ public class CommentsController : MorabbiControllerBase
         if (current is null) return Unauthorized(GenericErrorMessages.Unauthorized);
         try
         {
-            await _commentService.DeleteAsync(id, current.Id, current.EffectiveRole());
+            await _commentService.DeleteAsync(id, current.Id, SessionRole(current));
             return NoContent();
         }
         catch (KeyNotFoundException)
