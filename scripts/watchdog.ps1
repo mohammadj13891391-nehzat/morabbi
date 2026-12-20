@@ -134,6 +134,11 @@ $BackendErrLog = Join-Path $LogDir "backend.err"
 $FrontendLog = Join-Path $LogDir "frontend.out"
 $FrontendErrLog = Join-Path $LogDir "frontend.err"
 
+# Pause support: while this file exists the watchdog never (re)starts a
+# service. The pre-push hook creates it for the duration of `dotnet test`
+# so the running API does not lock the DLLs the test build must copy.
+$PausePath = Join-Path $LogDir "watchdog.paused"
+
 Write-Log "Watchdog started (interval=${Interval}s, backend=$WatchBackend, frontend=$WatchFrontend, meili=$WatchMeili)"
 
 # Build backend once at startup so restarts are fast and reliable.
@@ -158,6 +163,11 @@ $frontendStartupCooldown = 90
 $meiliStartupCooldown = 30
 
 while ($true) {
+    if (Test-Path $PausePath) {
+        Write-Log "Watchdog PAUSED (logs\watchdog.paused present) - skipping restarts"
+        Start-Sleep -Seconds $Interval
+        continue
+    }
     if ($WatchBackend) {
         if (Test-PortListening 3010) {
             $lastBackendStart = [DateTime]::MinValue

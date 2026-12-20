@@ -73,7 +73,11 @@ npx ng build                        # typecheck + تولید bundle (دستور 
 - بکند `Server=.` در `appsettings.Development.json` = instance پیش‌فرض SQL Server روی همان دستگاه؛ برای دستگاه دیگر تنظیم شود.
 - لاگ‌های dev (`*.log/*.out/*.err`) gitignore شده‌اند.
 - `nehzat-plus` رپوی جدا در `D:\nehzat-plus` است — سورس بکند مورابی **فقط** همین ریپو است.
-- **Pre-commit hook "Morabbi Guardian"**: secret-scan + backup snapshot. معمولاً چند ده‌ثانیه طول می‌کشد؛ اگر commit طولانی شد، این hook در حال اجراست (مشکل نیست).
+- **Pre-commit hook "Morabbi Guardian"**: secret-scan + backup snapshot. معمولا‌ چند ده‌ثانیه طول می‌کشد؛ اگر commit طولانی شد، این hook در حال اجراست (مشکل نیست).
+- **Pre-push hook خودکار است**: watchdog را pause می‌کند (`logs/watchdog.paused`)، backend را stop، `dotnet test` + `npm build` را می‌گذراند و backend/frontend را دوباره بالا می‌آورد. پس push با watchdog فعال هم کار می‌کند — دستی هیچ‌چیز stop نکن.
+- **watchdog قابل pause است**: ساختن فایل `logs/watchdog.paused` باعث می‌شود watchdog تا حذف فایل هیچ سرویسی را restart نکند (hook pre-push از همین استفاده می‌کند).
+- **`ng serve` و `ng build` همزمان DEADLOCK می‌کنند** — هرگز `npx ng build` را در حالی که فرانت روی :4210 هست اجرا نکن (hook خودش فرانت را موقتا‌ stop می‌کند).
+- اسکرپت‌های کمکی: `scripts/stop-backend.ps1` / `start-backend.ps1` / `stop-frontend.ps1` / `start-frontend.ps1` (stop = kill پورت ۳۰۱۰/۴۲۱۰؛ start = hidden window + log در `logs/`).
 
 ## Watchdog (اختیاری)
 `scripts/watchdog.ps1` (یا `.bat`) هر ۱۵ ثانیه پورت‌های ۳۰۱۰/۴۲۱۰ را چک و اگر سرویسی DOWN باشد، آن را در پنجرهٔ مخفی دوباره بالا می‌آورد (log در `logs/watchdog.log`).
