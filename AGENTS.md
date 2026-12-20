@@ -34,10 +34,19 @@ dotnet test tests/EducationalPlatform.Morabbi.Tests   # xUnit (بکند را ا�
 # فرانت رسمی
 cd frontend
 npm install && npm start            # ng serve روی :4210
+npm test                            # jest — 18 suite / 104 test (utils فقط؛ component-test نیست)
 npx ng build                        # typecheck + تولید bundle (دستور build = ng build)
 ```
 
-> ⚠️ **فرانت تست ندارد** — `package.json` فاقد اسکریپت `test` و وابستگی Vitest است و هیچ `*.spec.ts` در ریپو نیست. `npx ng test` را نداری و اجرا نکن؛ برای راستی‌آزمایی از `npx ng build` (بدون خطا) + تست دستی در مرورگر استفاده کن.
+> ⚠️ **تست فرانت**: 18 spec file (10 utils + 8 component) — پوشش کامل نیست؛ برای راستی‌آزمایی UI از `npx ng build` (بدون خطا) + تست دستی در مرورگر استفاده کن.
+
+## احراز هویت و نقش‌ها (نکتۀ مهم)
+- **Login endpoint**: `POST /api/auth/local` (نه `/api/auth/login` — `login` مربوط به SSO/nehzat-plus است).
+- **نقش‌های کاربر**: منبع اصلی جدول `morabbi.Morabbi_user_roles` است (multi-role). ستون‌های `SecondRole*` legacy هستند و فقط برای rollback نگه داشته شده‌اند.
+- **سوییچ نقش**: `POST /api/auth/switch-role {role}` → توکن جدید با `scoped=1` و تک‌claim. بازگشت: `role: null`.
+- **Scope**: `branch_manager` بی‌شعبه (بدون `BranchId`) → `AccessScope.NoBranch` → 403 + پیام راهنما (هرگز سراسری).
+- **ماتریس دسترسی**: `GET /api/roles/matrix` → 36×12 (توانایی × نقش) + توانایی‌های کاربر جاری.
+- **Audit log**: همهٔ رویدادهای حساس (`auth.switch_role`, `role.grant`, `role.revoke`, `role.request*`, `role.requested_change`) در `morabbi.Morabbi_audit_logs` ثبت می‌شوند.
 
 ## حساب‌های دمو (رمز همه `password123`)
 | نقش | شماره |
@@ -64,6 +73,7 @@ npx ng build                        # typecheck + تولید bundle (دستور 
 - بکند `Server=.` در `appsettings.Development.json` = instance پیش‌فرض SQL Server روی همان دستگاه؛ برای دستگاه دیگر تنظیم شود.
 - لاگ‌های dev (`*.log/*.out/*.err`) gitignore شده‌اند.
 - `nehzat-plus` رپوی جدا در `D:\nehzat-plus` است — سورس بکند مورابی **فقط** همین ریپو است.
+- **Pre-commit hook "Morabbi Guardian"**: secret-scan + backup snapshot. معمولاً چند ده‌ثانیه طول می‌کشد؛ اگر commit طولانی شد، این hook در حال اجراست (مشکل نیست).
 
 ## Watchdog (اختیاری)
 `scripts/watchdog.ps1` (یا `.bat`) هر ۱۵ ثانیه پورت‌های ۳۰۱۰/۴۲۱۰ را چک و اگر سرویسی DOWN باشد، آن را در پنجرهٔ مخفی دوباره بالا می‌آورد (log در `logs/watchdog.log`).
