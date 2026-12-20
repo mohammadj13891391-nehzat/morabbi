@@ -16,8 +16,16 @@ public record UserListItemDto(
     string ApprovalStatus,
     bool Active,
     DateTime CreatedAt,
-    DateTime? SecondRoleRequestedAt
-);
+    DateTime? SecondRoleRequestedAt,
+    /// <summary>همۀ نقش‌ها با وضعیت (نقش اصلی + تکمیلی‌ها) — منبع چип‌های UI.</summary>
+    List<UserRoleItemDto>? RoleItems = null,
+    /// <summary>نقش‌های فعال (تأییدشده) — برای «سوییچ» و فیلتر.</summary>
+    string[]? ActiveRoleList = null
+)
+{
+    /// <summary>نام نقش اصلی به فارسی (برای نمایش).</summary>
+    public string RoleLabel => Application.Constants.RoleNames.Label(Role);
+}
 
 public record UserListQuery(
     string? Search,
@@ -50,7 +58,22 @@ public record UpdateUserRequest(
     int? MaktabId,
     string? TrainingLoop,
     bool? Active,
-    string? ApprovalStatus
+    string? ApprovalStatus,
+    /// <summary>
+    /// نقش درخواستی هنگام ثبت‌نام. مقدار = تغییر؛ رشتهٔ خالی = حذف؛ null = دست‌نخورده.
+    /// (بازخورد: کاربر نقش اشتباهی انتخاب کرده و مدیر باید بتواند اصلاح کند.)
+    /// </summary>
+    string? RequestedRole = null
 );
+
+/// <summary>اعزا/عزل نقش تکمیلی توسط مدیر.</summary>
+public record ManageRoleRequest(
+    string? Role,
+    /// <summary>approved (پیش‌فرض) | pending | rejected</summary>
+    string? Status = null
+);
+
+/// <summary>وضعیت نقش‌های یک کاربر پس از اعمال تغییر.</summary>
+public record UserRolesResult(List<UserRoleItemDto> Roles, string[] ActiveRoles, string Message);
 
 public record DeleteUserResult(bool Deleted, bool Blocked, int BlockingRecords, string Message);

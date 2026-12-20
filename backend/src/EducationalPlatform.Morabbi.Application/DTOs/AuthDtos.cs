@@ -17,12 +17,25 @@ public record AuthUserDto(
     string? RequestedRole = null,
     string? SecondRole = null,
     string? SecondRoleStatus = null,
-    string? BranchName = null
+    string? BranchName = null,
+    /// <summary>همۀ نقش‌های کاربر (اصلی + تکمیلی) با وضعیت — منبع نمایش UI.</summary>
+    List<UserRoleItemDto>? RoleItems = null
 )
 {
-    /// <summary>نقش‌های واقعی کاربر (نقش اصلی + نقش دوم تأییدشده).</summary>
-    public string[] Roles => RoleNames.ActiveRoles(Role, SecondRole, SecondRoleStatus);
+    /// <summary>نقش‌های واقعی کاربر (نقش اصلی + نقش دوم تأییدشده + تکمیلی تأییدشده).</summary>
+    public string[] Roles => AllRoles ?? RoleNames.ActiveRoles(Role, SecondRole, SecondRoleStatus);
+
+    /// <summary>مجموعۀ کامل نقش‌ها (سرور از دیتابیس محاسبه و پر می‌کند).</summary>
+    public string[]? AllRoles { get; init; }
+
+    /// <summary>نقش‌هایی که کاربر می‌تواند بدون خروج به آن‌ها سوییچ کند (تأییدشده‌ها).</summary>
+    public string[] SwitchableRoles => Roles;
 }
+
+/// <summary>یک ردیف نقش در نمایش چندنقشی.</summary>
+public record UserRoleItemDto(string Role, string Status, DateTime? RequestedAt = null, DateTime? ApprovedAt = null);
+
+public record SwitchRoleRequest(string? Role);
 
 public record LocalLoginRequest(string Phone, string Password);
 
@@ -58,5 +71,5 @@ public record ChangePasswordRequest(string OldPassword, string NewPassword);
 /// <summary>درخواست نقش دوم از سوی خود کاربر (منتهی به تأیید مدیر).</summary>
 public record RequestSecondRoleRequest(string Role, int? BranchId, string? Reason);
 
-/// <summary>تأیید یا رد نقش دوم توسط مدیر.</summary>
-public record ReviewSecondRoleRequest(int UserId, bool Approved, string? Note);
+/// <summary>تأیید یا رد یک درخواست نقش توسط مدیر. Role=null یعنی تنها درخواست در انتظار.</summary>
+public record ReviewSecondRoleRequest(int UserId, bool Approved, string? Note, string? Role = null);

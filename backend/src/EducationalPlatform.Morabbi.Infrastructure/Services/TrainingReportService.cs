@@ -60,7 +60,8 @@ public class TrainingReportService : ITrainingReportService
         var coachQuery = _db.Users.AsNoTracking().Where(u =>
             u.Active && u.ApprovalStatus == RoleNames.Approved
             && (RoleNames.CoachLike.Contains(u.Role)
-                || (u.SecondRoleStatus == RoleNames.Approved && u.SecondRole != null && RoleNames.CoachLike.Contains(u.SecondRole))));
+                || (u.SecondRoleStatus == RoleNames.Approved && u.SecondRole != null && RoleNames.CoachLike.Contains(u.SecondRole))
+                || u.Roles.Any(r => r.Status == RoleNames.Approved && RoleNames.CoachLike.Contains(r.Role))));
 
         if (scopeBranchId is not null)
         {
@@ -141,7 +142,9 @@ public class TrainingReportService : ITrainingReportService
         var managerIds = await _db.Users
             .Where(u => u.Active && (u.Role == RoleNames.Admin || u.Role == RoleNames.Manager
                 || (u.SecondRoleStatus == RoleNames.Approved
-                    && (u.SecondRole == RoleNames.Admin || u.SecondRole == RoleNames.Manager))))
+                    && (u.SecondRole == RoleNames.Admin || u.SecondRole == RoleNames.Manager))
+                || u.Roles.Any(r => r.Status == RoleNames.Approved
+                    && (r.Role == RoleNames.Admin || r.Role == RoleNames.Manager))))
             .Select(u => u.Id)
             .ToListAsync();
 
@@ -160,7 +163,8 @@ public class TrainingReportService : ITrainingReportService
         var branchManagers = await _db.Users.AsNoTracking()
             .Where(u => u.Active && u.BranchId != null
                 && (u.Role == RoleNames.BranchManager
-                    || (u.SecondRoleStatus == RoleNames.Approved && u.SecondRole == RoleNames.BranchManager)))
+                    || (u.SecondRoleStatus == RoleNames.Approved && u.SecondRole == RoleNames.BranchManager)
+                    || u.Roles.Any(r => r.Status == RoleNames.Approved && r.Role == RoleNames.BranchManager)))
             .Select(u => new { u.Id, u.BranchId })
             .ToListAsync();
 

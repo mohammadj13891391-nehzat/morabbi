@@ -10,9 +10,22 @@ namespace EducationalPlatform.Morabbi.Application.Extensions;
 /// </summary>
 public static class MorabbiUserExtensions
 {
-    /// <summary>همۀ نقش‌های فعال (نقش اصلی + نقش دوم تأییدشده).</summary>
-    public static string[] ActiveRoles(this MorabbiUser user) =>
-        RoleNames.ActiveRoles(user.Role, user.SecondRole, user.SecondRoleStatus);
+    /// <summary>
+    /// همۀ نقش‌های فعال: نقش اصلی + نقش دوم تأییدشده (سازگاری با دادهٔ قدیم)
+    /// + نقش‌های تکمیلی تأییدشدهٔ جدول UserRoles (چندنقشی واقعی).
+    /// </summary>
+    public static string[] ActiveRoles(this MorabbiUser user)
+    {
+        var roles = new List<string>(RoleNames.ActiveRoles(user.Role, user.SecondRole, user.SecondRoleStatus));
+        foreach (var r in user.Roles)
+        {
+            if (r.Status == RoleNames.Approved && RoleNames.IsKnown(r.Role) && !roles.Contains(r.Role))
+            {
+                roles.Add(r.Role);
+            }
+        }
+        return roles.ToArray();
+    }
 
     /// <summary>بالاترین دسترسی؛ برای پارامتر <c>role</c> سرویس‌ها (داشبورد، تحلیل، خروجی…).</summary>
     public static string EffectiveRole(this MorabbiUser user) =>

@@ -375,7 +375,9 @@ public class FeedbackService : IFeedbackService
         var recipients = await _db.Users
             .Where(u => u.Active && (u.Role == RoleNames.Admin || u.Role == RoleNames.Manager
                 || (u.SecondRoleStatus == RoleNames.Approved
-                    && (u.SecondRole == RoleNames.Admin || u.SecondRole == RoleNames.Manager))))
+                    && (u.SecondRole == RoleNames.Admin || u.SecondRole == RoleNames.Manager))
+                || u.Roles.Any(r => r.Status == RoleNames.Approved
+                    && (r.Role == RoleNames.Admin || r.Role == RoleNames.Manager))))
             .Select(u => u.Id)
             .ToListAsync();
 

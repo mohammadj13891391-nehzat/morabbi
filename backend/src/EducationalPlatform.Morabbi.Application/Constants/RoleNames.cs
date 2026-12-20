@@ -45,8 +45,19 @@ public static class RoleNames
     /// <summary>نقش‌های خانوادۀ مربی (کسی که با متربیان کار می‌کند و به شعبه نیاز دارد).</summary>
     public static readonly string[] CoachLike = { Coach, InstructorAssistant, CoachAssistant };
 
-    /// <summary>این نقش‌ها حتماً باید به یک شعبه متصل باشند (در ثبت‌نام و ویرایش).</summary>
-    public static readonly string[] RequiresBranch = { Coach, InstructorAssistant, CoachAssistant, BranchManager };
+    /// <summary>
+    /// نقش‌های شعبه‌ای که ابلاغ سیاست به آن‌ها می‌رود: مسئول شعبه + خانوادۀ مربی.
+    /// (جدا از <see cref="RequiresBranch"/>، چون «مسئول شعبه» دیگر شعبه‌الزامی نیست
+    /// ولی همچنان مخاطب ابلاغ است.)
+    /// </summary>
+    public static readonly string[] BranchStaff = { BranchManager, Coach, InstructorAssistant, CoachAssistant };
+
+    /// <summary>
+    /// این نقش‌ها حتماً باید به یک شعبه متصل باشند (در ثبت‌نام و ویرایش).
+    /// نکته: «مسئول شعبه» عمداً خارج است — با تصمیم محصول، مدیران از الزام انتخاب شعبه آزادند؛
+    /// دامنهٔ دید مسئول شعبۀ بی‌شعبه «هیچ» است (نه سراسری) — به همان دلیل در سرویس‌ها empty-safe شده.
+    /// </summary>
+    public static readonly string[] RequiresBranch = { Coach, InstructorAssistant, CoachAssistant };
 
     /// <summary>
     /// ترتیب اولویت نقش‌ها؛ هرچه جلوتر، دسترسی فراگیرتر.

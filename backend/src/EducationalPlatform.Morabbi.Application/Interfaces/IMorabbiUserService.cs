@@ -11,7 +11,13 @@ public interface IMorabbiUserService
     Task<List<AuthUserDto>> GetPendingSecondRoleRequestsAsync();
     Task<AuthUserDto> ApproveUserAsync(int userId, bool approved, string approvedByName);
     Task<AuthUserDto> RequestSecondRoleAsync(int userId, RequestSecondRoleRequest request);
-    Task<AuthUserDto> ReviewSecondRoleAsync(int userId, bool approved, string approvedByName);
+    /// <summary>تأیید/رد درخواست نقش. role=null یعنی تنها درخواست در انتظار.</summary>
+    Task<AuthUserDto> ReviewSecondRoleAsync(int userId, bool approved, string approvedByName, string? role = null);
+    /// <summary>
+    /// سوییچ نقش در همان نشست (بدون logout). نقش خالی = بازگشت به نشست کامل.
+    /// توکن بازگشتی فقط claim همان نقش را دارد، پس دسترسی بقیهٔ نقش‌ها در سرور قفل می‌شود.
+    /// </summary>
+    Task<LocalLoginResponse> SwitchRoleAsync(int userId, string? role, string? actorName = null, string? fromRole = null);
     Task ChangePasswordAsync(int userId, string oldPassword, string newPassword);
     Task<AuthUserDto?> FindByIdAsync(int id);
     Task<MorabbiUser?> FindByPhoneAsync(string phone);

@@ -1,5 +1,7 @@
 using EducationalPlatform.Morabbi.Application.Constants;
 using EducationalPlatform.Morabbi.Application.DTOs;
+using EducationalPlatform.Morabbi.Application.Extensions;
+using EducationalPlatform.Morabbi.Application.Filters;
 using EducationalPlatform.Morabbi.Application.Interfaces;
 using EducationalPlatform.Morabbi.Domain.Entities;
 using EducationalPlatform.Morabbi.Infrastructure.Data;
@@ -10,15 +12,22 @@ namespace EducationalPlatform.Morabbi.Infrastructure.Services;
 /// <summary>
 /// مدیریت کاربران از سوی مدیر. پیش از این فقط «تأیید/رد» وجود داشت و ستون Active
 /// از هیچ مسیری تغییر نمی‌کرد؛ این سرویس ویرایش، غیرفعال‌سازی و حذف مشروط را اضافه می‌کند.
+/// چندنقشی: هر نقش تکمیلی یک ردیف در Morabbi_user_roles دارد؛ ستون‌های قدیمی
+/// «نقش دوم» هم برای سازگاری نگه داشته می‌شوند.
 /// </summary>
 public class UserAdminService : IUserAdminService
 {
     private readonly AppDbContext _db;
+    private readonly IAuditService _audit;
 
-    public UserAdminService(AppDbContext db)
+    public UserAdminService(AppDbContext db, IAuditService audit)
     {
         _db = db;
+        _audit = audit;
     }
+
+    private IQueryable<MorabbiUser> UsersWithRoles() =>
+        _db.Users.Include(u => u.Branch).Include(u => u.Roles);
 
     public async Task<UserListResult> ListAsync(UserListQuery query)
     {
@@ -28,13 +37,11 @@ public class UserAdminService : IUserAdminService
         // شمارنده‌های بالا همیشه سراسری‌اند تا فیلتر، تصویر جمعیت را نبندد.
         var pendingCount = await _db.Users.CountAsync(u => u.ApprovalStatus == RoleNames.Pending);
         var inactiveCount = await _db.Users.CountAsync(u => !u.Active);
-        var missingBranchCount = await _db.Users.CountAsync(u =>
-            u.Active && !u.BranchId.HasValue
-            && (RoleNames.RequiresBranch.Contains(u.Role)
-                || u.SecondRoleStatus == RoleNames.Approved && RoleNames.RequiresBranch.Contains(u.SecondRole!)));
-        var pendingSecondRoleCount = await _db.Users.CountAsync(u => u.SecondRoleStatus == RoleNames.Pending);
+        var missingBranchCount = await _db.Users.CountAsync(UserFilters.MissingBranch);
+        var pendingSecondRoleCount = await _db.Users.CountAsync(u =>
+            u.SecondRoleStatus == RoleNames.Pending || u.Roles.Any(r => r.Status == RoleNames.Pending));
 
-        var q = _db.Users.Include(u => u.Branch).AsQueryable();
+        var q = UsersWithRoles();
 
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
@@ -46,7 +53,8 @@ public class UserAdminService : IUserAdminService
         {
             var role = query.Role.Trim();
             q = q.Where(u => u.Role == role
-                || u.SecondRole == role && u.SecondRoleStatus == RoleNames.Approved);
+                || u.SecondRole == role && u.SecondRoleStatus == RoleNames.Approved
+                || u.Roles.Any(r => r.Role == role && r.Status == RoleNames.Approved));
         }
         if (query.BranchId.HasValue)
         {
@@ -59,9 +67,7 @@ public class UserAdminService : IUserAdminService
         }
         if (query.OnlyMissingBranch)
         {
-            q = q.Where(u => u.Active && !u.BranchId.HasValue
-                && (RoleNames.RequiresBranch.Contains(u.Role)
-                    || u.SecondRoleStatus == RoleNames.Approved && RoleNames.RequiresBranch.Contains(u.SecondRole!)));
+            q = q.Where(UserFilters.MissingBranch);
         }
         if (!query.IncludeInactive)
         {
@@ -69,28 +75,28 @@ public class UserAdminService : IUserAdminService
         }
 
         var total = await q.CountAsync();
-        var items = await q
+        var rows = await q
             .OrderBy(u => u.Name)
             .Skip((page - 1) * size)
             .Take(size)
-            .Select(u => ToItem(u))
             .ToListAsync();
 
-        return new UserListResult(items, total, pendingCount, missingBranchCount, inactiveCount, pendingSecondRoleCount);
+        return new UserListResult(rows.Select(ToItem).ToList(), total, pendingCount,
+            missingBranchCount, inactiveCount, pendingSecondRoleCount);
     }
 
     public async Task<UserListItemDto?> GetAsync(int id)
     {
-        var user = await _db.Users.Include(u => u.Branch).FirstOrDefaultAsync(u => u.Id == id);
+        var user = await UsersWithRoles().FirstOrDefaultAsync(u => u.Id == id);
         return user is null ? null : ToItem(user);
     }
 
     public async Task<MorabbiUser?> FindRawAsync(int id) =>
-        await _db.Users.FirstOrDefaultAsync(u => u.Id == id);
+        await _db.Users.Include(u => u.Roles).FirstOrDefaultAsync(u => u.Id == id);
 
     public async Task<UserListItemDto> UpdateAsync(int id, UpdateUserRequest request, string actorName)
     {
-        var user = await _db.Users.Include(u => u.Branch).FirstOrDefaultAsync(u => u.Id == id)
+        var user = await UsersWithRoles().FirstOrDefaultAsync(u => u.Id == id)
             ?? throw new KeyNotFoundException("کاربر پیدا نشد.");
 
         if (!string.IsNullOrWhiteSpace(request.Name))
@@ -128,28 +134,35 @@ public class UserAdminService : IUserAdminService
             {
                 throw new InvalidOperationException("نقش انتخابی معتبر نیست.");
             }
-            var branchId = user.BranchId;
-            if (RoleNames.RequiresBranch.Contains(role) && !branchId.HasValue)
+            if (RoleNames.RequiresBranch.Contains(role) && !user.BranchId.HasValue)
             {
                 throw new InvalidOperationException("این نقش نیازمند شعبه است؛ پیش از تغییر نقش، شعبه را تعیین کنید.");
             }
+            var old = user.Role;
             user.Role = role;
-            user.RequestedRole = role;
+            // نقش جدید دیگر نباید به‌عنوان نقش تکمیلی هم ثبت باشد.
+            DropRoleRow(user, role);
             if (user.SecondRole == role)
             {
-                // نقش تکراری نباشد: نقش دوم حذف می‌شود.
                 ClearSecondRole(user);
             }
+            await _audit.LogAsync("role.change_primary", user.Id, null, actorName, old, role, "تغییر نقش اصلی");
         }
 
         if (request.SecondRoleStatus is not null && string.IsNullOrWhiteSpace(request.SecondRole)
             && user.SecondRole is not null)
         {
-            SetSecondRoleInternal(user, user.SecondRole, request.SecondRoleStatus, actorName);
+            await SetRoleStatusAsync(user, user.SecondRole, request.SecondRoleStatus, actorName);
         }
         else if (!string.IsNullOrWhiteSpace(request.SecondRole))
         {
-            SetSecondRoleInternal(user, request.SecondRole, request.SecondRoleStatus, actorName);
+            await ApplySecondRoleAsync(user, request.SecondRole, request.SecondRoleStatus, actorName);
+        }
+
+        // نقش درخواستیِ ثبت‌نام: مقدار = تغییر، رشتهٔ خالی = حذف (بازخورد: اصلاح اشتباه کاربر).
+        if (request.RequestedRole is not null)
+        {
+            await SetRequestedRoleAsync(user, request.RequestedRole, actorName);
         }
 
         if (request.Active.HasValue && request.Active.Value != user.Active)
@@ -178,63 +191,181 @@ public class UserAdminService : IUserAdminService
 
     public async Task<UserListItemDto> SetActiveAsync(int id, bool active, string actorName)
     {
-        var user = await _db.Users.Include(u => u.Branch).FirstOrDefaultAsync(u => u.Id == id)
+        var user = await UsersWithRoles().FirstOrDefaultAsync(u => u.Id == id)
             ?? throw new KeyNotFoundException("کاربر پیدا نشد.");
+        var old = user.Active;
         user.Active = active;
         user.UpdatedAt = DateTime.UtcNow;
+        await _audit.LogAsync(active ? "user.activate" : "user.deactivate", user.Id, null, actorName,
+            old.ToString(), active.ToString(), null);
         await _db.SaveChangesAsync();
         return ToItem(user);
     }
 
     public async Task<UserListItemDto> SetSecondRoleAsync(int id, string? role, string? status, string actorName)
     {
-        var user = await _db.Users.Include(u => u.Branch).FirstOrDefaultAsync(u => u.Id == id)
+        var user = await UsersWithRoles().FirstOrDefaultAsync(u => u.Id == id)
             ?? throw new KeyNotFoundException("کاربر پیدا نشد.");
-        SetSecondRoleInternal(user, role, status, actorName);
+        await ApplySecondRoleAsync(user, role, status, actorName);
         user.UpdatedAt = DateTime.UtcNow;
         await _db.SaveChangesAsync();
         return ToItem(user);
     }
 
-    private static void SetSecondRoleInternal(MorabbiUser user, string? role, string? status, string actorName)
+    /// <inheritdoc />
+    public async Task<UserRolesResult> ManageRoleAsync(int id, ManageRoleRequest request, string actorName)
+    {
+        var user = await UsersWithRoles().FirstOrDefaultAsync(u => u.Id == id)
+            ?? throw new KeyNotFoundException("کاربر پیدا نشد.");
+        var role = request.Role?.Trim() ?? string.Empty;
+        if (!RoleNames.IsKnown(role)) throw new InvalidOperationException("نقش انتخابی معتبر نیست.");
+
+        var status = string.IsNullOrWhiteSpace(request.Status) ? RoleNames.Approved : request.Status.Trim();
+        if (status is not (RoleNames.Pending or RoleNames.Approved or RoleNames.Rejected))
+        {
+            throw new InvalidOperationException("وضعیت نقش معتبر نیست.");
+        }
+        if (role == user.Role && status == RoleNames.Approved)
+        {
+            throw new InvalidOperationException("این نقش اصلی کاربر است و نیازی به اعطا ندارد.");
+        }
+        await SetRoleStatusAsync(user, role, status, actorName);
+        user.UpdatedAt = DateTime.UtcNow;
+        await _db.SaveChangesAsync();
+        return new UserRolesResult(RoleItems(user), user.ActiveRoles(), MessageFor(status));
+    }
+
+    /// <inheritdoc />
+    public async Task<UserRolesResult> RevokeRoleAsync(int id, string role, string actorName)
+    {
+        var user = await UsersWithRoles().FirstOrDefaultAsync(u => u.Id == id)
+            ?? throw new KeyNotFoundException("کاربر پیدا نشد.");
+        var key = role?.Trim() ?? string.Empty;
+        if (!RoleNames.IsKnown(key)) throw new InvalidOperationException("نقش انتخابی معتبر نیست.");
+        if (key == user.Role)
+        {
+            throw new InvalidOperationException("نقش اصلی را از این مسیر نمی‌توان عزل کرد؛ ابتدا نقش اصلی را تغییر دهید.");
+        }
+
+        var row = user.Roles.FirstOrDefault(r => r.Role == key);
+        if (row is null && user.SecondRole != key)
+        {
+            throw new InvalidOperationException("این نقش برای کاربر ثبت نشده است.");
+        }
+        UserRoleWriter.Revoke(_db, user, key, actorName);
+
+        await _audit.LogAsync("role.revoke", user.Id, null, actorName, key, null, "عزل نقش تکمیلی");
+        user.UpdatedAt = DateTime.UtcNow;
+        await _db.SaveChangesAsync();
+        return new UserRolesResult(RoleItems(user), user.ActiveRoles(), $"نقش «{RoleNames.Label(key)}» عزل شد.");
+    }
+
+    /// <inheritdoc />
+    public async Task<List<UserRoleItemDto>> ListRolesAsync(int id)
+    {
+        var user = await UsersWithRoles().FirstOrDefaultAsync(u => u.Id == id)
+            ?? throw new KeyNotFoundException("کاربر پیدا نشد.");
+        return RoleItems(user);
+    }
+
+    /// <inheritdoc />
+    public async Task<UserListItemDto> SetRequestedRoleAsync(int id, string? requestedRole, string actorName)
+    {
+        var user = await UsersWithRoles().FirstOrDefaultAsync(u => u.Id == id)
+            ?? throw new KeyNotFoundException("کاربر پیدا نشد.");
+        await SetRequestedRoleAsync(user, requestedRole, actorName);
+        user.UpdatedAt = DateTime.UtcNow;
+        await _db.SaveChangesAsync();
+        return ToItem(user);
+    }
+
+    /// <summary>
+    /// اصلاح/حذف «نقش درخواستی» ثبت‌نام. اگر حساب هنوز تأیید نشده باشد، تغییر نقش درخواستی
+    /// بلافاصله نقش اصلی را هم هم‌راستا می‌کند (تا مدیر بعد از تأیید، همان نقش را ببیند).
+    /// </summary>
+    private async Task SetRequestedRoleAsync(MorabbiUser user, string? requestedRole, string actorName)
+    {
+        var value = requestedRole?.Trim() ?? string.Empty;
+        if (value.Length == 0)
+        {
+            var oldCleared = user.RequestedRole;
+            user.RequestedRole = null;
+            await _audit.LogAsync("role.requested_clear", user.Id, null, actorName, oldCleared, null,
+                "حذف نقش درخواستی توسط مدیر");
+            return;
+        }
+        if (!RoleNames.IsKnown(value)) throw new InvalidOperationException("نقش درخواستی معتبر نیست.");
+        if (RoleNames.RequiresBranch.Contains(value) && !user.BranchId.HasValue)
+        {
+            throw new InvalidOperationException(
+                $"نقش «{RoleNames.Label(value)}» نیازمند شعبه است؛ پیش از ثبت، شعبۀ فرد را تعیین کنید.");
+        }
+
+        var old = user.RequestedRole;
+        user.RequestedRole = value;
+        // حساب در انتظار تأیید: نقش اصلی هنوز قطعیت ندارد، پس با نقش درخواستی جدید هم‌راستا می‌شود.
+        if (user.ApprovalStatus == RoleNames.Pending && user.Role != value)
+        {
+            var oldPrimary = user.Role;
+            user.Role = value;
+            DropRoleRow(user, value);
+            if (user.SecondRole == value) ClearSecondRole(user);
+            await _audit.LogAsync("role.change_primary", user.Id, null, actorName, oldPrimary, value,
+                "هم‌راستایی با نقش درخواستی جدید");
+        }
+        await _audit.LogAsync("role.requested_change", user.Id, null, actorName, old, value, "تغییر نقش درخواستی");
+    }
+
+    private async Task ApplySecondRoleAsync(MorabbiUser user, string? role, string? status, string actorName)
     {
         if (string.IsNullOrWhiteSpace(role) || role.Equals("none", StringComparison.OrdinalIgnoreCase))
         {
+            var old = user.SecondRole;
             ClearSecondRole(user);
+            await _audit.LogAsync("role.revoke", user.Id, null, actorName, old, null, "حذف نقش دوم");
             return;
         }
 
         var second = role.Trim();
-        if (!RoleNames.IsKnown(second))
-        {
-            throw new InvalidOperationException("نقش دوم انتخابی معتبر نیست.");
-        }
-        if (second == user.Role)
-        {
-            throw new InvalidOperationException("این نقش، همان نقش اصلی کاربر است.");
-        }
+        if (!RoleNames.IsKnown(second)) throw new InvalidOperationException("نقش دوم انتخابی معتبر نیست.");
+        if (second == user.Role) throw new InvalidOperationException("این نقش، همان نقش اصلی کاربر است.");
         if (RoleNames.RequiresBranch.Contains(second) && !user.BranchId.HasValue)
         {
             throw new InvalidOperationException("این نقش دوم نیازمند شعبه است؛ پیش از فعال‌سازی، شعبهٔ کاربر را تعیین کنید.");
         }
-
-        user.SecondRole = second;
-        user.SecondRoleStatus = string.IsNullOrWhiteSpace(status) ? RoleNames.Pending : status.Trim();
-        if (user.SecondRoleStatus is not (RoleNames.Pending or RoleNames.Approved or RoleNames.Rejected))
-        {
-            throw new InvalidOperationException("وضعیت نقش دوم معتبر نیست.");
-        }
-        user.SecondRoleRequestedAt ??= DateTime.UtcNow;
-        user.SecondRoleApprovedBy = user.SecondRoleStatus == RoleNames.Approved ? actorName : user.SecondRoleApprovedBy;
+        await SetRoleStatusAsync(user, second, string.IsNullOrWhiteSpace(status) ? RoleNames.Pending : status, actorName);
     }
 
-    private static void ClearSecondRole(MorabbiUser user)
+    /// <summary>
+    /// تک‌نقطهٔ نوشتن وضعیت یک نقش تکمیلی + ممیزی. نوشتن فیزیکی با <see cref="UserRoleWriter"/>.
+    /// </summary>
+    private async Task SetRoleStatusAsync(MorabbiUser user, string role, string status, string actorName)
     {
-        user.SecondRole = null;
-        user.SecondRoleStatus = null;
-        user.SecondRoleRequestedAt = null;
-        user.SecondRoleApprovedBy = null;
+        if (status is not (RoleNames.Pending or RoleNames.Approved or RoleNames.Rejected))
+        {
+            throw new InvalidOperationException("وضعیت نقش معتبر نیست.");
+        }
+        if (RoleNames.RequiresBranch.Contains(role) && !user.BranchId.HasValue)
+        {
+            throw new InvalidOperationException("این نقش نیازمند شعبه است؛ پیش از فعال‌سازی، شعبهٔ کاربر را تعیین کنید.");
+        }
+
+        var oldStatus = UserRoleWriter.Set(user, role, status, actorName);
+        await _audit.LogAsync(
+            status == RoleNames.Approved ? "role.grant" : status == RoleNames.Pending ? "role.request" : "role.reject",
+            user.Id, null, actorName, $"{role}:{oldStatus ?? "—"}", $"{role}:{status}", null);
     }
+
+    private void DropRoleRow(MorabbiUser user, string role) => UserRoleWriter.Drop(_db, user, role);
+
+    private static void ClearSecondRole(MorabbiUser user) => UserRoleWriter.Clear(user);
+
+    private static string MessageFor(string status) => status switch
+    {
+        RoleNames.Approved => "نقش فعال شد؛ کاربر می‌تواند بدون خروج به آن سوییچ کند.",
+        RoleNames.Pending => "درخواست نقش ثبت شد و در انتظار تأیید مدیر است.",
+        _ => "درخواست نقش رد شد."
+    };
 
     public async Task<DeleteUserResult> DeleteAsync(int id, string actorName)
     {
@@ -276,14 +407,18 @@ public class UserAdminService : IUserAdminService
         // RemoveRange به‌جای ExecuteDeleteAsync — تا InMemory (تست) هم پشتیبانی کند.
         _db.Notifications.RemoveRange(_db.Notifications.Where(n => n.UserId == id));
         _db.PushSubscriptions.RemoveRange(_db.PushSubscriptions.Where(p => p.UserId == id));
+        _db.UserRoles.RemoveRange(_db.UserRoles.Where(r => r.UserId == id));
 
         _db.Users.Remove(user);
+        await _audit.LogAsync("user.delete", id, null, actorName, user.Name, null, "حساب حذف شد");
         await _db.SaveChangesAsync();
         return new DeleteUserResult(true, false, 0, $"حساب «{user.Name}» حذف شد.");
     }
 
+    private static List<UserRoleItemDto> RoleItems(MorabbiUser u) => UserRoleWriter.Items(u);
+
     private static UserListItemDto ToItem(MorabbiUser u) => new(
         u.Id, u.Name, u.Phone, u.NationalId, u.Role, u.SecondRole, u.SecondRoleStatus,
         u.RequestedRole, u.BranchId, u.Branch?.Name, u.TrainingLoop, u.ApprovalStatus, u.Active,
-        u.CreatedAt, u.SecondRoleRequestedAt);
+        u.CreatedAt, u.SecondRoleRequestedAt, RoleItems(u), u.ActiveRoles());
 }

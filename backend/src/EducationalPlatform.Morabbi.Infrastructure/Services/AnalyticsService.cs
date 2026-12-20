@@ -123,11 +123,14 @@ public class AnalyticsService : IAnalyticsService
         {
             var query = _db.Users
                 .Include(u => u.Branch)
-                .Where(u => (u.Role == "coach" || u.SecondRole == "coach" && u.SecondRoleStatus == "approved") && u.Active && u.ApprovalStatus == "approved")
+                .Where(u => (u.Role == "coach" || u.SecondRole == "coach" && u.SecondRoleStatus == "approved" || u.Roles.Any(r => r.Role == "coach" && r.Status == "approved")) && u.Active && u.ApprovalStatus == "approved")
                 .AsQueryable();
-            if (role == "branch_manager" && branchId is not null)
+            if (role == "branch_manager")
             {
-                query = query.Where(u => u.BranchId == branchId);
+                // Empty-safe: مسئول شعبۀ بی‌شعبه هیچ داده‌ای نمی‌بیند (دادهٔ سراسری نه).
+                query = branchId is not null
+                    ? query.Where(u => u.BranchId == branchId)
+                    : query.Where(u => false);
             }
             else if (role is "brothers_skills_supervisor" or "quran_officer_brothers")
             {
@@ -165,7 +168,7 @@ public class AnalyticsService : IAnalyticsService
 
         var instructors = await _db.Users
             .Include(u => u.Branch)
-            .Where(u => (u.Role == "coach" || u.SecondRole == "coach" && u.SecondRoleStatus == "approved") && u.Active && u.ApprovalStatus == "approved"
+            .Where(u => (u.Role == "coach" || u.SecondRole == "coach" && u.SecondRoleStatus == "approved" || u.Roles.Any(r => r.Role == "coach" && r.Status == "approved")) && u.Active && u.ApprovalStatus == "approved"
                 && (branchIds.Count == 0 || (u.BranchId != null && branchIds.Contains(u.BranchId.Value))))
             .OrderBy(u => u.Name)
             .ToListAsync();
@@ -238,6 +241,12 @@ public class AnalyticsService : IAnalyticsService
         var isStaff = role is "admin" or "manager" or "branch_manager" or "evaluator"
             or "brothers_skills_supervisor" or "sisters_skills_supervisor"
             or "quran_officer" or "quran_officer_brothers" or "quran_officer_sisters";
+
+        // Empty-safe: مسئول شعبۀ بی‌شعبه هیچ دامنه‌ای ندارد (بازخورد #16) — نه دادهٔ سراسری.
+        if (role == "branch_manager" && branchId is null)
+        {
+            return (r => false, p => false, "بدون شعبه");
+        }
 
         Expression<Func<DailyReport, bool>> reportWhere = r => true;
         Expression<Func<LessonPlan, bool>> planWhere = p => true;

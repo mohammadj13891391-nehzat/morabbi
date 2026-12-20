@@ -29,10 +29,19 @@ public class DashboardService : IDashboardService
             reportQuery = reportQuery.Where(r => r.InstructorId == userId);
             planQuery = planQuery.Where(p => p.InstructorId == userId);
         }
-        else if (role == "branch_manager" && branchId.HasValue)
+        else if (role == "branch_manager")
         {
-            reportQuery = reportQuery.Where(r => r.BranchId == branchId);
-            planQuery = planQuery.Where(p => p.BranchId == branchId);
+            // Empty-safe: مسئول شعبۀ بی‌شعبه نباید دادهٔ سراسری ببیند (بازخورد #16).
+            if (branchId.HasValue)
+            {
+                reportQuery = reportQuery.Where(r => r.BranchId == branchId);
+                planQuery = planQuery.Where(p => p.BranchId == branchId);
+            }
+            else
+            {
+                reportQuery = reportQuery.Where(r => false);
+                planQuery = planQuery.Where(p => false);
+            }
         }
 
         var reports = await reportQuery
@@ -47,9 +56,15 @@ public class DashboardService : IDashboardService
 
         var user = await _db.Users.FindAsync(userId);
         var pendingApprovals = 0;
-        if (role is "admin" or "manager" or "branch_manager")
+        if (role is "admin" or "manager")
         {
             pendingApprovals = await _db.Users.CountAsync(u => u.ApprovalStatus == "pending");
+        }
+        else if (role == "branch_manager" && branchId.HasValue)
+        {
+            // دامنهٔ مسئول شعبه فقط شعبۀ خودش است.
+            pendingApprovals = await _db.Users.CountAsync(u =>
+                u.ApprovalStatus == "pending" && u.BranchId == branchId);
         }
 
         var recentNotifications = await _db.Notifications
@@ -169,7 +184,8 @@ public class DashboardService : IDashboardService
 
         var coachCount = await userQuery.CountAsync(u =>
             RoleNames.CoachLike.Contains(u.Role) || RoleNames.CoachLike.Contains(u.SecondRole!)
-            && u.SecondRoleStatus == "approved");
+            && u.SecondRoleStatus == "approved"
+            || u.Roles.Any(r => RoleNames.CoachLike.Contains(r.Role) && r.Status == "approved"));
 
         var reportsWeek = await reportQuery.CountAsync(r => r.Date >= weekStart);
         var reportsPrev = await reportQuery.CountAsync(r => r.Date >= prevStart && r.Date < weekStart);
@@ -314,7 +330,7 @@ public class DashboardService : IDashboardService
 
             var coachCount = await _db.Users
                 .CountAsync(u => u.BranchId == b.Id && u.Active &&
-                    (RoleNames.CoachLike.Contains(u.Role) || RoleNames.CoachLike.Contains(u.SecondRole!) && u.SecondRoleStatus == "approved"));
+                    (RoleNames.CoachLike.Contains(u.Role) || RoleNames.CoachLike.Contains(u.SecondRole!) && u.SecondRoleStatus == "approved" || u.Roles.Any(r => RoleNames.CoachLike.Contains(r.Role) && r.Status == "approved")));
 
             var reports30d = await _db.DailyReports
                 .CountAsync(r => r.BranchId == b.Id && r.Date >= since30);
@@ -363,7 +379,7 @@ public class DashboardService : IDashboardService
         var sinceReminder = now.AddDays(-3);
 
         var coachQuery = _db.Users
-            .Where(u => u.Active && (RoleNames.CoachLike.Contains(u.Role) || RoleNames.CoachLike.Contains(u.SecondRole!) && u.SecondRoleStatus == "approved"));
+            .Where(u => u.Active && (RoleNames.CoachLike.Contains(u.Role) || RoleNames.CoachLike.Contains(u.SecondRole!) && u.SecondRoleStatus == "approved" || u.Roles.Any(r => RoleNames.CoachLike.Contains(r.Role) && r.Status == "approved")));
         if (branchId.HasValue)
         {
             coachQuery = coachQuery.Where(u => u.BranchId == branchId);
@@ -473,7 +489,7 @@ public class DashboardService : IDashboardService
         var branchCount = await _db.Branches.CountAsync();
         var activeUsers = await _db.Users.CountAsync(u => u.Active);
         var coachCount = await _db.Users.CountAsync(u =>
-            u.Active && (RoleNames.CoachLike.Contains(u.Role) || RoleNames.CoachLike.Contains(u.SecondRole!) && u.SecondRoleStatus == "approved"));
+            u.Active && (RoleNames.CoachLike.Contains(u.Role) || RoleNames.CoachLike.Contains(u.SecondRole!) && u.SecondRoleStatus == "approved" || u.Roles.Any(r => RoleNames.CoachLike.Contains(r.Role) && r.Status == "approved")));
         var students = await _db.People.CountAsync();
         var totalSessions = await _db.Sessions.CountAsync();
         var pendingApprovals = await _db.Users.CountAsync(u => u.ApprovalStatus == "pending");
@@ -519,7 +535,7 @@ public class DashboardService : IDashboardService
             .ToListAsync();
         var coachesByBranch = await _db.Users
             .Where(u => u.Active && u.BranchId != null
-                && (RoleNames.CoachLike.Contains(u.Role) || RoleNames.CoachLike.Contains(u.SecondRole!) && u.SecondRoleStatus == "approved"))
+                && (RoleNames.CoachLike.Contains(u.Role) || RoleNames.CoachLike.Contains(u.SecondRole!) && u.SecondRoleStatus == "approved" || u.Roles.Any(r => RoleNames.CoachLike.Contains(r.Role) && r.Status == "approved")))
             .GroupBy(u => u.BranchId)
             .Select(g => new { BranchId = g.Key, Count = g.Count() })
             .ToDictionaryAsync(x => (int)x.BranchId!, x => x.Count);
@@ -537,7 +553,7 @@ public class DashboardService : IDashboardService
             .ToListAsync();
         var activeCoachesByBranch = await _db.Users
             .Where(u => u.Active && u.BranchId != null
-                && (RoleNames.CoachLike.Contains(u.Role) || RoleNames.CoachLike.Contains(u.SecondRole!) && u.SecondRoleStatus == "approved")
+                && (RoleNames.CoachLike.Contains(u.Role) || RoleNames.CoachLike.Contains(u.SecondRole!) && u.SecondRoleStatus == "approved" || u.Roles.Any(r => RoleNames.CoachLike.Contains(r.Role) && r.Status == "approved"))
                 && activeCoachIds.Contains(u.Id))
             .GroupBy(u => u.BranchId)
             .Select(g => new { BranchId = g.Key, Count = g.Count() })
@@ -575,10 +591,10 @@ public class DashboardService : IDashboardService
             .Distinct()
             .ToListAsync();
         var coachesNoReport7d = await _db.Users.CountAsync(u =>
-            u.Active && (RoleNames.CoachLike.Contains(u.Role) || RoleNames.CoachLike.Contains(u.SecondRole!) && u.SecondRoleStatus == "approved")
+            u.Active && (RoleNames.CoachLike.Contains(u.Role) || RoleNames.CoachLike.Contains(u.SecondRole!) && u.SecondRoleStatus == "approved" || u.Roles.Any(r => RoleNames.CoachLike.Contains(r.Role) && r.Status == "approved"))
             && !reportedRecently.Contains(u.Id));
         var coachesNoTracker3d = await _db.Users.CountAsync(u =>
-            u.Active && (RoleNames.CoachLike.Contains(u.Role) || RoleNames.CoachLike.Contains(u.SecondRole!) && u.SecondRoleStatus == "approved")
+            u.Active && (RoleNames.CoachLike.Contains(u.Role) || RoleNames.CoachLike.Contains(u.SecondRole!) && u.SecondRoleStatus == "approved" || u.Roles.Any(r => RoleNames.CoachLike.Contains(r.Role) && r.Status == "approved"))
             && !trackedRecently.Contains(u.Id));
 
         return new
