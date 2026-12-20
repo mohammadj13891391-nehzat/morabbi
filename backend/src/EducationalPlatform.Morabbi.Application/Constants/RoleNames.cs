@@ -37,6 +37,12 @@ public static class RoleNames
 
     public const string StaffRoles = "admin,manager,branch_manager,evaluator,brothers_skills_supervisor,sisters_skills_supervisor,quran_officer,quran_officer_brothers,quran_officer_sisters";
 
+    /// <summary>
+    /// کادر تربیتی: Staff + خانوادۀ مربی. برای عملیات روزمرۀ کار با متربیان
+    /// (افراد/حضورغیاب) که مربی و مربی‌یار هم باید بتوانند انجام دهند.
+    /// </summary>
+    public const string TarbiyatiRoles = StaffRoles + ",coach,instructor_assistant,coach_assistant";
+
     /// <summary>نقش‌هایی که دیدشان به یک جنسیت از شعب محدود می‌شود (برادران/خواهران).</summary>
     public static readonly string[] BoysScoped = { BrothersSkillsSupervisor, QuranOfficerBrothers };
     public static readonly string[] GirlsScoped = { SistersSkillsSupervisor, QuranOfficerSisters };

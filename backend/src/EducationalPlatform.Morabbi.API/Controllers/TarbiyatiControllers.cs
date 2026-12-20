@@ -18,7 +18,7 @@ public class PeopleController : MorabbiControllerBase
     public async Task<IActionResult> GetAll() => Ok(await _svc.GetPeopleAsync());
 
     [HttpPost]
-    [Authorize(Roles = RoleNames.StaffRoles)]
+    [Authorize(Roles = RoleNames.TarbiyatiRoles)]
     public async Task<IActionResult> Create([FromBody] CreatePersonRequest request)
     {
         try { return Ok(await _svc.CreatePersonAsync(request)); }
@@ -26,7 +26,7 @@ public class PeopleController : MorabbiControllerBase
     }
 
     [HttpPut("{id}")]
-    [Authorize(Roles = RoleNames.StaffRoles)]
+    [Authorize(Roles = RoleNames.TarbiyatiRoles)]
     public async Task<IActionResult> Update(int id, [FromBody] UpdatePersonRequest request)
     {
         try { return Ok(await _svc.UpdatePersonAsync(id, request)); }
@@ -35,7 +35,7 @@ public class PeopleController : MorabbiControllerBase
     }
 
     [HttpDelete("{id}")]
-    [Authorize(Roles = RoleNames.StaffRoles)]
+    [Authorize(Roles = RoleNames.TarbiyatiRoles)]
     public async Task<IActionResult> Delete(int id)
     {
         try { await _svc.DeletePersonAsync(id); return NoContent(); }
@@ -57,7 +57,7 @@ public class AttendanceController : MorabbiControllerBase
     public async Task<IActionResult> History([FromQuery] int? personId, [FromQuery] int days) => Ok(await _svc.GetAttendanceHistoryAsync(personId, days));
 
     [HttpPost]
-    [Authorize(Roles = RoleNames.StaffRoles)]
+    [Authorize(Roles = RoleNames.TarbiyatiRoles)]
     public async Task<IActionResult> Set([FromBody] SetAttendanceRequest request)
     {
         try { return Ok(await _svc.SetAttendanceAsync(request.PersonId, request.Date ?? "", request.Status)); }
