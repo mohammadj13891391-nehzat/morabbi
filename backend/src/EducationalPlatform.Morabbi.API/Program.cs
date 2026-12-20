@@ -162,6 +162,7 @@ builder.Services.AddScoped<IAiService, AiService>();
 builder.Services.AddScoped<IBookService, BookService>();
 builder.Services.AddScoped<IPolicyService, PolicyService>();
 builder.Services.AddScoped<IUserAdminService, UserAdminService>();
+builder.Services.AddScoped<IAuditService, AuditService>();
 builder.Services.AddScoped<IFeedbackService, FeedbackService>();
 // خلاصهٔ هفتگی بازخورد: بررسی دوره‌ای در پس‌زمینه (حداکثر یک ارسال در ۷ روز).
 builder.Services.AddHostedService<FeedbackDigestJob>();

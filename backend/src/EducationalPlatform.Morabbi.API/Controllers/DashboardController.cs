@@ -1,6 +1,7 @@
 ﻿using EducationalPlatform.Morabbi.Application.Constants;
-using EducationalPlatform.Morabbi.Application.Extensions;
 using EducationalPlatform.Morabbi.Application.Interfaces;
+using EducationalPlatform.Morabbi.Domain.Entities;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace EducationalPlatform.Morabbi.API.Controllers;
@@ -25,8 +26,9 @@ public class DashboardController : MorabbiControllerBase
         {
             return Unauthorized(GenericErrorMessages.Unauthorized);
         }
-        var branchId = CurrentRole == "branch_manager" ? (current.BranchId ?? CurrentBranchId) : CurrentBranchId;
-        return Ok(await _dashboardService.GetSummaryAsync(current.Id, current.EffectiveRole(), branchId));
+        var role = SessionRole(current);
+        var branchId = role == RoleNames.BranchManager ? (current.BranchId ?? CurrentBranchId) : CurrentBranchId;
+        return Ok(await _dashboardService.GetSummaryAsync(current.Id, role, branchId));
     }
 
     [HttpGet("branch-team")]
@@ -41,8 +43,9 @@ public class DashboardController : MorabbiControllerBase
         {
             return StatusCode(StatusCodes.Status403Forbidden, GenericErrorMessages.Forbidden);
         }
-        var resolved = branchId ?? (CurrentRole == RoleNames.BranchManager ? (current.BranchId ?? CurrentBranchId) : CurrentBranchId);
-        return Ok(await _dashboardService.GetBranchTeamAsync(resolved));
+        var scope = EffectiveBranch(current, branchId);
+        if (scope == NoBranch) return NoBranchScope();
+        return Ok(await _dashboardService.GetBranchTeamAsync(scope));
     }
 
     [HttpGet("weekly-kpis")]
@@ -57,12 +60,9 @@ public class DashboardController : MorabbiControllerBase
         {
             return StatusCode(StatusCodes.Status403Forbidden, GenericErrorMessages.Forbidden);
         }
-        int? resolved = branchId;
-        if (!resolved.HasValue && CurrentRole == RoleNames.BranchManager)
-        {
-            resolved = current.BranchId ?? CurrentBranchId;
-        }
-        return Ok(await _dashboardService.GetWeeklyKpisAsync(resolved));
+        var scope = EffectiveBranch(current, branchId);
+        if (scope == NoBranch) return NoBranchScope();
+        return Ok(await _dashboardService.GetWeeklyKpisAsync(scope));
     }
 
     [HttpGet("evaluation-metrics")]
@@ -77,27 +77,20 @@ public class DashboardController : MorabbiControllerBase
         {
             return StatusCode(StatusCodes.Status403Forbidden, GenericErrorMessages.Forbidden);
         }
-        int? resolved = branchId;
-        if (!resolved.HasValue && CurrentRole == RoleNames.BranchManager)
-        {
-            resolved = current.BranchId ?? CurrentBranchId;
-        }
-        // Use current user as evaluator (or their branch's evaluators)
-        var evaluatorId = current.Id;
-        return Ok(await _dashboardService.GetEvaluationMetricsAsync(evaluatorId, resolved));
+        var scope = EffectiveBranch(current, branchId);
+        if (scope == NoBranch) return NoBranchScope();
+        return Ok(await _dashboardService.GetEvaluationMetricsAsync(current.Id, scope));
     }
 
+    /// <summary>مقایسۀ شعب — دید ستادی؛ فقط مدیر/ادمین (بازخورد #17: ماتریس دسترسی‌ها).</summary>
     [HttpGet("branch-comparison")]
+    [Authorize(Roles = RoleNames.AdminManager)]
     public async Task<IActionResult> GetBranchComparison()
     {
         var current = await GetCurrentUserAsync();
         if (current is null)
         {
             return Unauthorized(GenericErrorMessages.Unauthorized);
-        }
-        if (!IsStaff)
-        {
-            return StatusCode(StatusCodes.Status403Forbidden, GenericErrorMessages.Forbidden);
         }
         return Ok(await _dashboardService.GetBranchComparisonAsync());
     }
@@ -114,15 +107,14 @@ public class DashboardController : MorabbiControllerBase
         {
             return StatusCode(StatusCodes.Status403Forbidden, GenericErrorMessages.Forbidden);
         }
-        int? resolved = branchId;
-        if (!resolved.HasValue && CurrentRole == RoleNames.BranchManager)
-        {
-            resolved = current.BranchId ?? CurrentBranchId;
-        }
-        return Ok(await _dashboardService.SendSmartRemindersAsync(resolved));
+        var scope = EffectiveBranch(current, branchId);
+        if (scope == NoBranch) return NoBranchScope();
+        return Ok(await _dashboardService.SendSmartRemindersAsync(scope));
     }
 
+    /// <summary>گزارش راهبرده — دید ستادی؛ فقط مدیر/ادمین.</summary>
     [HttpGet("strategic-overview")]
+    [Authorize(Roles = RoleNames.AdminManager)]
     public async Task<IActionResult> GetStrategicOverview()
     {
         var current = await GetCurrentUserAsync();
@@ -130,10 +122,20 @@ public class DashboardController : MorabbiControllerBase
         {
             return Unauthorized(GenericErrorMessages.Unauthorized);
         }
-        if (!IsStaff)
-        {
-            return StatusCode(StatusCodes.Status403Forbidden, GenericErrorMessages.Forbidden);
-        }
         return Ok(await _dashboardService.GetStrategicOverviewAsync());
+    }
+
+    /// <summary>
+    /// شعبۀ مؤثر خواندن گزارش. مدیر/ادمین: همان پارامتر درخواستی (سراسری).
+    /// مسئول شعبه: همیشه شعبۀ خودش — اگر شعبه نداشته باشد <see cref="NoBranch"/> («هیچ»، نه سراسری).
+    /// سایر نقش‌های ستادی (ارزیاب/ناظر): شعبۀ خودش اگر دارد، در غیر این صورت سراسری.
+    /// </summary>
+    private int? EffectiveBranch(MorabbiUser current, int? requested)
+    {
+        var role = SessionRole(current);
+        if (role is RoleNames.Admin or RoleNames.Manager) return requested;
+        var own = current.BranchId ?? CurrentBranchId;
+        if (role == RoleNames.BranchManager) return own ?? NoBranch;
+        return own;
     }
 }

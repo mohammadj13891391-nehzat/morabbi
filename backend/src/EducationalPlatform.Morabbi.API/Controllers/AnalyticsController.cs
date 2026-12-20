@@ -23,7 +23,7 @@ public class AnalyticsController : MorabbiControllerBase
     {
         var current = await GetCurrentUserAsync();
         if (current is null) return Unauthorized(GenericErrorMessages.Unauthorized);
-        return Ok(await _analyticsService.GetAnalysisAsync(current.Id, current.EffectiveRole(), CurrentBranchId, scope, maktabId));
+        return Ok(await _analyticsService.GetAnalysisAsync(current.Id, SessionRole(current), CurrentBranchId, scope, maktabId));
     }
 
     [HttpGet("charts")]
@@ -31,7 +31,7 @@ public class AnalyticsController : MorabbiControllerBase
     {
         var current = await GetCurrentUserAsync();
         if (current is null) return Unauthorized(GenericErrorMessages.Unauthorized);
-        return Ok(await _analyticsService.GetChartsAsync(current.Id, current.EffectiveRole(), CurrentBranchId));
+        return Ok(await _analyticsService.GetChartsAsync(current.Id, SessionRole(current), CurrentBranchId));
     }
 
     [HttpGet("instructors")]
@@ -40,9 +40,12 @@ public class AnalyticsController : MorabbiControllerBase
     {
         var current = await GetCurrentUserAsync();
         if (current is null) return Unauthorized(GenericErrorMessages.Unauthorized);
-        if (current.HasRole(RoleNames.BranchManager))
+        if (HasRole(RoleNames.BranchManager))
         {
-            return Ok(await _analyticsService.GetInstructorsAsync(CurrentBranchId, null));
+            var own = current.BranchId ?? CurrentBranchId;
+            // Empty-safe: مسئول شعبۀ بی‌شعبه فهرست سراسری نمی‌بیند.
+            if (own is null) return Ok(Array.Empty<object>());
+            return Ok(await _analyticsService.GetInstructorsAsync(own, null));
         }
         return Ok(await _analyticsService.GetInstructorsAsync(branchId, maktabId));
     }

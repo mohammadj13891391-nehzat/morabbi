@@ -38,14 +38,14 @@ public class UsersController : MorabbiControllerBase
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 25)
     {
-        // مسئول شعبه فقط افراد شعبهٔ خودش را می‌بیند.
+        // مسئول شعبه فقط افراد شعبهٔ خودش را می‌بیند؛ بی‌شعبه = هیچ (نه سراسری).
         if (!HasRole(RoleNames.Admin, RoleNames.Manager))
         {
             var current = await GetCurrentUserAsync();
             branchId = current?.BranchId ?? CurrentBranchId;
             if (branchId is null)
             {
-                return BadRequest(new { message = "شعبۀ شما در سامانه ثبت نشده است. برای دیدن فهرست افراد، مدیر باید شعبهٔ شما را تعیین کند." });
+                return NoBranchScope();
             }
         }
 
@@ -142,6 +142,97 @@ public class UsersController : MorabbiControllerBase
         return result.Deleted ? Ok(result) : StatusCode(StatusCodes.Status409Conflict, result);
     }
 
+    /// <summary>همۀ نقش‌های یک کاربر با وضعیت (نقش اصلی + تکمیلی‌ها).</summary>
+    [HttpGet("{id:int}/roles")]
+    [Authorize(Roles = ApproverRoles)]
+    public async Task<IActionResult> ListRoles(int id)
+    {
+        try
+        {
+            return Ok(await _users.ListRolesAsync(id));
+        }
+        catch (KeyNotFoundException)
+        {
+            return NotFound(GenericErrorMessages.NotFound);
+        }
+    }
+
+    /// <summary>
+    /// اعطای نقش تکمیلی (یا ثبت آن به‌عنوان درخواست در انتظار).
+    /// مسئول شعبه فقط برای افراد شعبۀ خودش.
+    /// </summary>
+    [HttpPost("{id:int}/roles")]
+    [Authorize(Roles = "admin,manager,branch_manager")]
+    public async Task<IActionResult> GrantRole(int id, [FromBody] ManageRoleRequest request)
+    {
+        var current = await GetCurrentUserAsync();
+        if (!await CanManage(id)) return Forbid();
+        try
+        {
+            return Ok(await _users.ManageRoleAsync(id, request, current?.Name ?? "system"));
+        }
+        catch (KeyNotFoundException)
+        {
+            return NotFound(GenericErrorMessages.NotFound);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
+
+    /// <summary>عزل یک نقش تکمیلی (نقش اصلی از این مسیر عزل نمی‌شود).</summary>
+    [HttpDelete("{id:int}/roles/{role}")]
+    [Authorize(Roles = "admin,manager,branch_manager")]
+    public async Task<IActionResult> RevokeRole(int id, string role)
+    {
+        var current = await GetCurrentUserAsync();
+        if (!await CanManage(id)) return Forbid();
+        try
+        {
+            return Ok(await _users.RevokeRoleAsync(id, role, current?.Name ?? "system"));
+        }
+        catch (KeyNotFoundException)
+        {
+            return NotFound(GenericErrorMessages.NotFound);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
+
+    /// <summary>تغییر یا حذف «نقش درخواستی» ثبت‌نام (role خالی = حذف).</summary>
+    [HttpPatch("{id:int}/requested-role")]
+    [Authorize(Roles = Managers)]
+    public async Task<IActionResult> SetRequestedRole(int id, [FromBody] RequestedRoleRequest request)
+    {
+        var current = await GetCurrentUserAsync();
+        try
+        {
+            return Ok(await _users.SetRequestedRoleAsync(id, request.Role, current?.Name ?? "system"));
+        }
+        catch (KeyNotFoundException)
+        {
+            return NotFound(GenericErrorMessages.NotFound);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
+
+    /// <summary>مسئول شعبه فقط روی افراد شعبۀ خودش می‌تواند نقش تغییر دهد.</summary>
+    private async Task<bool> CanManage(int id)
+    {
+        if (HasRole(RoleNames.Admin, RoleNames.Manager)) return true;
+        var branchId = CurrentBranchId ?? (await GetCurrentUserAsync())?.BranchId;
+        if (branchId is null) return false;
+        var target = await _users.FindRawAsync(id);
+        return target?.BranchId == branchId;
+    }
+
     public record ActiveRequest(bool Active);
     public record SecondRoleRequest(string? Role, string? Status);
+    public record RequestedRoleRequest(string? Role);
 }

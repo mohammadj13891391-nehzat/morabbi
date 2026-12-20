@@ -22,6 +22,6 @@ public class SearchController : MorabbiControllerBase
     {
         var current = await GetCurrentUserAsync();
         if (current is null) return Unauthorized(GenericErrorMessages.Unauthorized);
-        return Ok(await _searchService.SearchAsync(q, current.Id, current.EffectiveRole(), CurrentBranchId, perType ?? 10));
+        return Ok(await _searchService.SearchAsync(q, current.Id, SessionRole(current), CurrentBranchId, perType ?? 10));
     }
 }

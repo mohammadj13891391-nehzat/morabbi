@@ -35,7 +35,7 @@ public class AiController : MorabbiControllerBase
         }
         try
         {
-            return Ok(await _aiService.AssistantAsync(current.Id, current.Name, current.EffectiveRole(), request));
+            return Ok(await _aiService.AssistantAsync(current.Id, current.Name, SessionRole(current), request));
         }
         catch (InvalidOperationException ex)
         {

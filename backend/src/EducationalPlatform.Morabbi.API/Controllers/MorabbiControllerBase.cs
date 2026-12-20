@@ -1,5 +1,6 @@
 using EducationalPlatform.Morabbi.Application.Interfaces;
 using EducationalPlatform.Morabbi.Application.Constants;
+using EducationalPlatform.Morabbi.Application.Extensions;
 using EducationalPlatform.Morabbi.Domain.Entities;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -72,4 +73,25 @@ public abstract class MorabbiControllerBase : ControllerBase
             return null;
         }
     }
+
+    /// <summary>
+    /// نشست تک‌نقشی (سوییچ نقش). در این حالت توکن فقط یک claim «role» دارد، پس
+    /// گاردها و فیلترهای سرویس باید همان نقش را مبنا بگیرند — محدودیت واقعی، نه ظاهری.
+    /// </summary>
+    protected bool IsScopedSession => User.HasClaim("scoped", "1");
+
+    /// <summary>
+    /// نقشِ مبنا برای دامنهٔ دسترسی: در نشست سوییچ‌شده همان نقشِ انتخابی؛
+    /// در نشست کامل، بالاترین نقشِ دیتابیس (توکن ممکن است کهنه باشد).
+    /// </summary>
+    protected string SessionRole(MorabbiUser current) => IsScopedSession ? CurrentRole : current.EffectiveRole();
+
+    /// <summary>شعبۀ ناممکن — «هیچ ردیفی» (مسئول شعبۀ بی‌شعبه).</summary>
+    protected const int NoBranch = AccessScope.NoBranch;
+
+    /// <summary>پیام راهنما وقتی دامنهٔ کاربر «هیچ» است.</summary>
+    protected IActionResult NoBranchScope() => StatusCode(StatusCodes.Status403Forbidden, new
+    {
+        message = "شعبۀ شما در سامانه ثبت نشده است؛ تا تعیین شعبه از سوی مدیر، داده‌ای نمایش داده نمی‌شود."
+    });
 }
