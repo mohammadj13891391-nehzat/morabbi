@@ -5,7 +5,7 @@ import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/rou
 import { AuthService } from './core/services/api.service';
 import { OfflineQueueService } from './core/services/offline-queue.service';
 import { GlobalSearchResult, Notification, SearchHit } from './core/models/morabbi.models';
-import { roleLabel as roleLabelFn, ALL_ROLES } from './core/utils/labels';
+import { roleLabel as roleLabelFn } from './core/utils/labels';
 import { FeedbackWidgetComponent } from './features/feedback/feedback-widget.component';
 
 interface GsGroup {
@@ -92,6 +92,7 @@ interface GsGroup {
           <a routerLink="/books" routerLinkActive="active"> <span class="ico">📚</span> کتاب‌ها </a>
           <a routerLink="/feedback" routerLinkActive="active"> <span class="ico">📮</span> بازخورد </a>
           <a routerLink="/guide" routerLinkActive="active"> <span class="ico">🧭</span> راهنمای سامانه </a>
+          <a routerLink="/role-guide" routerLinkActive="active"> <span class="ico">🔐</span> راهنمای نقش‌ها </a>
           <a routerLink="/profile" routerLinkActive="active"> <span class="ico">🙂</span> پروفایل </a>
         </nav>
         <div class="notif-area">
@@ -121,22 +122,23 @@ interface GsGroup {
           <div class="user-chip" *ngIf="auth.user()">
             <div class="user-name">{{ auth.user()!.name }}</div>
             <div class="user-role">{{ roleLabel(auth.effectiveRole()) }}</div>
-            <div class="user-real-role" *ngIf="auth.viewAsRole()">نقش واقعی: {{ roleLabel(auth.realRole()) }}</div>
+            <div class="user-real-role" *ngIf="auth.isScopedSession()">نقش اصلی: {{ roleLabel(auth.realRole()) }}</div>
           </div>
-          <div class="viewas" *ngIf="auth.isRealAdmin()">
-            <label class="viewas-label">مشاهده به‌عنوان نقش</label>
-            <select class="viewas-select" [ngModel]="auth.viewAsRole() ?? ''" (ngModelChange)="onViewAsChange($event)">
-              <option value="">— نقش واقعی (حالت عادی) —</option>
-              <option *ngFor="let r of viewAsRoles" [value]="r">{{ roleLabel(r) }}</option>
+          <div class="viewas" *ngIf="switchableRoles().length > 1">
+            <label class="viewas-label">تغییر نقش (بدون خروج)</label>
+            <select class="viewas-select" [ngModel]="auth.scopedRole() ?? ''" (ngModelChange)="onRoleSwitch($event)" [disabled]="roleSwitching()">
+              <option value="">— نشست کامل (همه نقش‌ها) —</option>
+              <option *ngFor="let r of switchableRoles()" [value]="r">{{ roleLabel(r) }}</option>
             </select>
+            <div class="viewas-error" *ngIf="roleSwitchError()">{{ roleSwitchError() }}</div>
           </div>
           <button class="btn btn-secondary btn-sm" (click)="logout()">خروج از حساب</button>
         </div>
       </aside>
       <main class="main">
-        <div class="viewas-banner" *ngIf="auth.isRealAdmin() && auth.viewAsRole()">
-          <span>حالت مشاهده فعال است: شما دقیقاً مانند <strong>{{ roleLabel(auth.viewAsRole()) }}</strong> می‌بینید (نقش واقعی شما: {{ roleLabel(auth.realRole()) }})</span>
-          <button type="button" class="btn btn-secondary btn-sm" (click)="exitViewAs()">بازگشت به نقش واقعی</button>
+        <div class="viewas-banner" *ngIf="auth.isScopedSession()">
+          <span>در حال استفاده از نقش <strong>{{ roleLabel(auth.scopedRole()) }}</strong> هستید (نقش اصلی شما: {{ roleLabel(auth.realRole()) }}) — دسترسی‌ها در سمت سرور فقط روی همین نقش باز است.</span>
+          <button type="button" class="btn btn-secondary btn-sm" [disabled]="roleSwitching()" (click)="backToFullSession()">بازگشت به نشست کامل</button>
         </div>
         <!-- صف آفلاین: ثبتِ بی‌اینترنت گم نمی‌شود -->
         <div class="offline-banner" *ngIf="offline.pending() > 0 || offline.lastResult()">
@@ -329,6 +331,7 @@ interface GsGroup {
       font-size: 12px;
     }
     .viewas-select option { color: #111; }
+    .viewas-error { font-size: 11px; color: #ffd9d9; }
     .user-real-role { font-size: 11px; color: #ffd966; margin-top: 2px; }
     .notif-list {
       list-style: none;
@@ -461,19 +464,35 @@ export class AppComponent {
   /** صف آفلاین: همین‌جا ساخته می‌شود تا شنوندهٔ «online» از آغاز عمر برنامه فعال باشد. */
   readonly offline = inject(OfflineQueueService);
   readonly roleLabel = roleLabelFn;
+  readonly roleSwitching = signal(false);
+  readonly roleSwitchError = signal<string | null>(null);
 
-  readonly viewAsRoles = ALL_ROLES.filter((r) => r !== 'admin');
-
-  onViewAsChange(value: string): void {
-    this.auth.setViewAsRole(value || null);
-    // نقش نمایشی جدید باید guard ها را دوباره اجرا کند → بازگشت به داشبورد
-    this.router.navigate(['/']);
+  /** نقش‌های فعال (تأییدشده) کاربر — فقط اگر بیش از یک باشد، انتخابگر سوییچ نمایش داده می‌شود. */
+  switchableRoles(): string[] {
+    return this.auth.activeRoles();
   }
 
-  exitViewAs(): void {
-    this.auth.setViewAsRole(null);
-    this.router.navigate(['/']);
+  /** سوییچ واقعی نقش: توکن تازهٔ تک‌claimی از سرور می‌آید و گاردهای سرور اجرا می‌شوند. */
+  onRoleSwitch(value: string): void {
+    if (this.roleSwitching()) return;
+    this.roleSwitching.set(true);
+    this.roleSwitchError.set(null);
+    this.auth.switchRole(value || null).subscribe({
+      next: () => {
+        this.roleSwitching.set(false);
+        this.router.navigate(['/']);
+      },
+      error: (err) => {
+        this.roleSwitching.set(false);
+        this.roleSwitchError.set(err?.error?.message ?? 'خطا در تغییر نقش');
+      }
+    });
   }
+
+  backToFullSession(): void {
+    this.onRoleSwitch('');
+  }
+
   private readonly router = inject(Router);
 
   gq = '';

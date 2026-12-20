@@ -1,13 +1,14 @@
 import { CommonModule } from '@angular/common';
 import { Component, inject, OnInit, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/services/api.service';
 import { AuthUserDto } from '../../core/models/morabbi.models';
-import { BRANCH_REQUIRED_ROLES, roleLabel as roleLabelFn } from '../../core/utils/labels';
+import { BRANCH_REQUIRED_ROLES, REQUESTABLE_ROLES, roleLabel as roleLabelFn } from '../../core/utils/labels';
 
 @Component({
   selector: 'app-approvals',
-  imports: [CommonModule, RouterLink],
+  imports: [CommonModule, FormsModule, RouterLink],
   template: `
     <div class="page-header">
       <h1 class="page-title">تأیید کاربران</h1>
@@ -33,7 +34,15 @@ import { BRANCH_REQUIRED_ROLES, roleLabel as roleLabelFn } from '../../core/util
           <tr *ngFor="let u of list()">
             <td>{{ u.name }}</td>
             <td dir="ltr">{{ u.phone }}</td>
-            <td>{{ roleLabel(u.requestedRole || u.role) }}</td>
+            <td>
+              <span>{{ roleLabel(u.requestedRole || u.role) }}</span>
+              <div class="req-edit" *ngIf="canEditRequested()">
+                <select name="req" [ngModel]="u.requestedRole ?? ''" (ngModelChange)="saveRequested(u, $event)" [disabled]="busyId() === u.id">
+                  <option value="">— بدون نقش درخواستی —</option>
+                  <option *ngFor="let r of requestableRoles" [value]="r">{{ roleLabel(r) }}</option>
+                </select>
+              </div>
+            </td>
             <td>
               <span *ngIf="u.branchName || u.branchId">{{ u.branchName || '#' + u.branchId }}</span>
               <span class="warn" *ngIf="!u.branchId && needsBranch(u.requestedRole || u.role)">بدون شعبه</span>
@@ -96,6 +105,16 @@ import { BRANCH_REQUIRED_ROLES, roleLabel as roleLabelFn } from '../../core/util
       font-size: 12px;
       color: var(--lp-muted);
     }
+    .req-edit {
+      margin-top: 6px;
+    }
+    .req-edit select {
+      font-size: 12px;
+      padding: 4px 6px;
+      border-radius: 6px;
+      border: 1px solid #d7e0da;
+      background: #fff;
+    }
   `
 })
 export class ApprovalsComponent implements OnInit {
@@ -111,6 +130,33 @@ export class ApprovalsComponent implements OnInit {
   readonly busyId = signal<number | null>(null);
   readonly error = signal<string | null>(null);
   readonly info = signal<string | null>(null);
+
+  readonly requestableRoles = REQUESTABLE_ROLES;
+
+  /** فقط مدیر سامانه/مسئول مرکزی نقش درخواستیِ ثبت‌نام را تغییر/حذف می‌کند. */
+  canEditRequested(): boolean {
+    return this.auth.isAdminManager();
+  }
+
+  /** تغییر یا حذف نقش درخواستیِ ثبت‌نام (PATCH /api/users/{id}/requested-role). */
+  saveRequested(u: AuthUserDto, role: string): void {
+    const current = u.requestedRole ?? '';
+    if (role === current) return;
+    this.busyId.set(u.id);
+    this.error.set(null);
+    this.info.set(null);
+    this.auth.adminSetRequestedRole(u.id, role || null).subscribe({
+      next: () => {
+        this.busyId.set(null);
+        this.info.set(role ? `نقش درخواستی «${u.name}» به «${this.roleLabel(role)}» تغییر کرد.` : `نقش درخواستی «${u.name}» حذف شد.`);
+        this.load();
+      },
+      error: (err) => {
+        this.busyId.set(null);
+        this.error.set(err?.error?.message ?? 'خطا در تغییر نقش درخواستی');
+      }
+    });
+  }
 
   ngOnInit(): void {
     this.load();

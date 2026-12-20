@@ -1,3 +1,11 @@
+/** یک ردیف نقش در نمایش چندنقشی (UserRoleItemDto در بکند). */
+export interface UserRoleItem {
+  role: string;
+  status: string; // approved | pending | rejected
+  requestedAt?: string | null;
+  approvedAt?: string | null;
+}
+
 export interface AuthUserDto {
   id: number;
   name: string;
@@ -16,6 +24,12 @@ export interface AuthUserDto {
   /** نقشی که کاربر در زمان ثبت‌نام درخواست کرده و مدیر تأیید/رد کرده است */
   requestedRole?: string | null;
   branchName?: string | null;
+  /** همۀ نقش‌های فعال (تأییدشده) کاربر — از توکن/دیتابیس. */
+  allRoles?: string[];
+  /** نقش‌های کاربر با وضعیت (اصلی + تکمیلی) — منبع چип‌ها و انتخابگر سوییچ. */
+  roleItems?: UserRoleItem[];
+  /** نقش‌هایی که کاربر می‌تواند بدون خروج به آن‌ها سوییچ کند. */
+  switchableRoles?: string[];
 }
 
 export interface LoginResponse {
@@ -40,6 +54,41 @@ export interface UserListItem {
   active: boolean;
   createdAt: string;
   secondRoleRequestedAt: string | null;
+  /** همۀ نقش‌ها با وضعیت (نقش اصلی + تکمیلی‌ها) — منبع چип‌های UI. */
+  roleItems?: UserRoleItem[];
+  /** نقش‌های فعال (تأییدشده) — برای «سوییچ» و فیلتر. */
+  activeRoleList?: string[];
+}
+
+/** ستون نقش در ماتریس دسترسی (GET /api/roles/matrix). */
+export interface RoleMatrixColumn {
+  value: string;
+  label: string;
+  needsBranch: boolean;
+  scope: string;
+}
+
+/** یک توانایی در ماتریس دسترسی. */
+export interface RoleMatrixCapability {
+  key: string;
+  label: string;
+  description: string;
+  roles: string[];
+}
+
+/** پاسخ ماتریس رسمی نقش‌ها و دسترسی‌ها. */
+export interface RoleMatrixResult {
+  roles: RoleMatrixColumn[];
+  capabilities: RoleMatrixCapability[];
+  myRoles: string[];
+  mine: string[];
+}
+
+/** وضعیت نقش‌های یک کاربر پس از اعمال تغییر (UserRolesResult در بکند). */
+export interface UserRolesResult {
+  roles: UserRoleItem[];
+  activeRoles: string[];
+  message: string;
 }
 
 export interface UserListResult {

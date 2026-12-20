@@ -34,7 +34,9 @@ export const ALL_ROLES = [
 ];
 
 // این نقش‌ها حتماً به شعبه نیاز دارند (همان RoleNames.RequiresBranch در بکند).
-export const BRANCH_REQUIRED_ROLES = ['coach', 'coach_assistant', 'instructor_assistant', 'branch_manager'];
+// ⚠️ branch_manager در این فهرست نیست: مسئول شعبه‌ای که هنوز شعبه ندارد، «بدون دامنه»
+// می‌ماند (۴۰۳ + راهنما) و هرگز دادهٔ سراسری نمی‌بیند.
+export const BRANCH_REQUIRED_ROLES = ['coach', 'coach_assistant', 'instructor_assistant'];
 
 // خانوادۀ مربی: مربی، مربی یار، دستیار مربی (همان CoachLike در بکند).
 export const COACH_LIKE = ['coach', 'coach_assistant', 'instructor_assistant'];
