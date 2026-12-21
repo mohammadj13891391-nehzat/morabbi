@@ -20,13 +20,25 @@
 # بکند
 cd D:\morabbi\backend
 dotnet publish src/EducationalPlatform.Morabbi.API -c Release -o D:\morabbi\publish\api --nologo
-# فرانت
+# فرانت (نخست frontend را stop کن و logs\watchdog.paused بساز تا build با ng serve deadlock نکند)
 cd D:\morabbi\frontend
 npx ng build
 
-# همگام‌سازی افزایشی (appsettings* و web.config هرگز آپلود نمی‌شوند)
+# بکاپ کامل بکند فعلی سرور (rollback) — قبل از جایگزینی DLL
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\ftp-backup-api.ps1
+# خروجی: C:\Users\Ya Mahdi\AppData\Local\Temp\opencode\prod-api-backup-<date>
+# (لاگ‌ها را بکاپ نمی‌گیرد؛ همهٔ DLL + web.config + appsettings را دارد)
+
+# بکند: دیپلوی با rename-then-upload (§۳) + راستی‌آزمایی اندازه + لمس web.config
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\deploy-api-rename-upload.ps1
+# خروجی: ۱۲ rename + ۱۲ upload + verify + touch web.config؛ فایل‌های .old1 باقی می‌مانند
+
+# health + canary (فیلد جدید در پاسخ /api/users) را چک کن، بعد .old1ها را حذف کن:
+python scripts\ftp-rename.py --del "EducationalPlatform.Morabbi.API.dll.old1"
+# (یا هر ۱۲ مورد — فهرست دقیق در deploy-api-rename-upload.ps1)
+
+# فرانت: همگام‌سازی افزایشی (appsettings* و web.config هرگز آپلود نمی‌شوند)
 cd D:\morabbi
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts\ftp-sync.ps1 -LocalDir D:\morabbi\publish\api -RemoteDir httpdocs/api/morabi -DryRun
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\ftp-sync.ps1 -LocalDir frontend\dist\morabbi-frontend\browser -RemoteDir httpdocs/app/morabi
 ```
 
@@ -58,14 +70,20 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\ftp-prune.ps1 -Local
 
 ✅ **راه‌حل قطعی = تغییرنام_then_آپلود** (در ویندوز، rename فایل in-use مجاز است):
 
-```powershell
-$cred = '<ftp-user>:<ftp-pass>'
-$root = 'ftp://<host>/httpdocs/api/morabi'
-$n    = 'EducationalPlatform.Morabbi.Infrastructure.dll'
-curl.exe -s --ftp-pasv -Q "-RNFR /httpdocs/api/morabi/$n" -Q "-RNTO /httpdocs/api/morabi/$n.old1" $root -o NUL -u $cred
-curl.exe -s --ftp-pasv -T "D:\morabbi\publish\api\$n" "$root/$n" -u $cred
-curl.exe -s --ftp-pasv -Q "-DELE /httpdocs/api/morabi/$n.old1" $root -o NUL -u $cred   # بعد از بالا آمدن اپ
-```
+⚠️ **curl این rename را نمی‌توان اعتماد کرد** (تجربۀ ۲۱ دی ۱۴۰۵): `-Q "-RNFR ..."` روی این سرور
+خودش اجرا می‌شود اما curl در ادامه `SIZE` روی دایرکتوری می‌فرستد که 550 می‌گیرد و **exit 78**
+می‌دهد؛ در برخی موارد RNFR اصلاً اعمال نمی‌شود. همچنین `curl <root-url>` برای **لیست گرفتن** روی
+این سرور کار نمی‌کند (همان SIZE روی دایرکتوری). بنابراین:
+
+- **rename** با Python `ftplib` (دستور خام RNFR/RNTO — پاسخ RNFR باید 350 باشد):
+  ```bash
+  python scripts\ftp-rename.py --from EducationalPlatform.Morabbi.Infrastructure.dll --to EducationalPlatform.Morabbi.Infrastructure.dll.old1
+  python scripts\ftp-rename.py --list                       # راستی‌آزمایی
+  python scripts\ftp-rename.py --del "….dll.old1"           # حذف بعد از بالا آمدن اپ
+  ```
+- **لیست/اندازه** فقط با .NET `FtpWebRequest` (همان تابع Get-RemoteList در ftp-sync.ps1).
+- **آپلود** با `curl -T` بی‌مشکله (STOR/RETR سالم است؛ فقط RENAME و LIST روی دایرکتوری خراب‌اند).
+- کل فرایند در `scripts/deploy-api-rename-upload.ps1` (۱۲ rename + ۱۲ STOR + verify اندازه + لمس web.config).
 
 > اگر فقط یک فایل جا بیفتد، باینری مخلوط می‌شود و اپ بالا نمی‌آید. نشانهٔ تیپیکال در
 > `httpdocs/api/morabi/logs/stdout_*.log`:
