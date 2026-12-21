@@ -14,14 +14,27 @@ public class PeopleController : MorabbiControllerBase
     private readonly ITarbiyatiService _svc;
     public PeopleController(IMorabbiUserService userService, ITarbiyatiService svc) : base(userService) => _svc = svc;
 
+    /// <summary>
+    /// فهرست افراد بر اساس دامنهٔ کاربر: کادر مرکزی سراسری (با فیلتر اختیاری
+    /// <c>branchId</c>: 0 = «بدون تخصیص»)، کادر شعبه‌ای فقط شعبه‌های خودش.
+    /// </summary>
     [HttpGet]
-    public async Task<IActionResult> GetAll() => Ok(await _svc.GetPeopleAsync());
+    public async Task<IActionResult> GetAll([FromQuery] int? branchId)
+    {
+        var current = await GetCurrentUserAsync();
+        if (current is null) return Unauthorized(GenericErrorMessages.Unauthorized);
+        var scope = PeopleScope.From(await CurrentBranchScopeAsync(), branchId);
+        return Ok(await _svc.GetPeopleAsync(scope));
+    }
 
     [HttpPost]
     [Authorize(Roles = RoleNames.TarbiyatiRoles)]
     public async Task<IActionResult> Create([FromBody] CreatePersonRequest request)
     {
-        try { return Ok(await _svc.CreatePersonAsync(request)); }
+        var current = await GetCurrentUserAsync();
+        if (current is null) return Unauthorized(GenericErrorMessages.Unauthorized);
+        var scope = PeopleScope.From(await CurrentBranchScopeAsync());
+        try { return Ok(await _svc.CreatePersonAsync(request, scope)); }
         catch (InvalidOperationException ex) { return BadRequest(new { message = ex.Message }); }
     }
 
@@ -29,7 +42,10 @@ public class PeopleController : MorabbiControllerBase
     [Authorize(Roles = RoleNames.TarbiyatiRoles)]
     public async Task<IActionResult> Update(int id, [FromBody] UpdatePersonRequest request)
     {
-        try { return Ok(await _svc.UpdatePersonAsync(id, request)); }
+        var current = await GetCurrentUserAsync();
+        if (current is null) return Unauthorized(GenericErrorMessages.Unauthorized);
+        var scope = PeopleScope.From(await CurrentBranchScopeAsync());
+        try { return Ok(await _svc.UpdatePersonAsync(id, request, scope)); }
         catch (KeyNotFoundException) { return NotFound(GenericErrorMessages.NotFound); }
         catch (InvalidOperationException ex) { return BadRequest(new { message = ex.Message }); }
     }
@@ -38,7 +54,10 @@ public class PeopleController : MorabbiControllerBase
     [Authorize(Roles = RoleNames.TarbiyatiRoles)]
     public async Task<IActionResult> Delete(int id)
     {
-        try { await _svc.DeletePersonAsync(id); return NoContent(); }
+        var current = await GetCurrentUserAsync();
+        if (current is null) return Unauthorized(GenericErrorMessages.Unauthorized);
+        var scope = PeopleScope.From(await CurrentBranchScopeAsync());
+        try { await _svc.DeletePersonAsync(id, scope); return NoContent(); }
         catch (KeyNotFoundException) { return NotFound(GenericErrorMessages.NotFound); }
     }
 }
@@ -50,17 +69,36 @@ public class AttendanceController : MorabbiControllerBase
     private readonly ITarbiyatiService _svc;
     public AttendanceController(IMorabbiUserService userService, ITarbiyatiService svc) : base(userService) => _svc = svc;
 
+    /// <summary>حضور‌غیابِ یک روز — با همان قاعدهٔ دامنهٔ شعبه‌ایِ افراد.</summary>
     [HttpGet]
-    public async Task<IActionResult> GetAll([FromQuery] string? date) => Ok(await _svc.GetAttendanceAsync(date));
+    public async Task<IActionResult> GetAll([FromQuery] string? date, [FromQuery] int? branchId)
+    {
+        var current = await GetCurrentUserAsync();
+        if (current is null) return Unauthorized(GenericErrorMessages.Unauthorized);
+        var scope = PeopleScope.From(await CurrentBranchScopeAsync(), branchId);
+        return Ok(await _svc.GetAttendanceAsync(date, scope));
+    }
 
     [HttpGet("history")]
-    public async Task<IActionResult> History([FromQuery] int? personId, [FromQuery] int days) => Ok(await _svc.GetAttendanceHistoryAsync(personId, days));
+    public async Task<IActionResult> History([FromQuery] int? personId, [FromQuery] int days)
+    {
+        var current = await GetCurrentUserAsync();
+        if (current is null) return Unauthorized(GenericErrorMessages.Unauthorized);
+        var scope = PeopleScope.From(await CurrentBranchScopeAsync());
+        return Ok(await _svc.GetAttendanceHistoryAsync(personId, days, scope));
+    }
 
     [HttpPost]
     [Authorize(Roles = RoleNames.TarbiyatiRoles)]
     public async Task<IActionResult> Set([FromBody] SetAttendanceRequest request)
     {
-        try { return Ok(await _svc.SetAttendanceAsync(request.PersonId, request.Date ?? "", request.Status)); }
+        var current = await GetCurrentUserAsync();
+        if (current is null) return Unauthorized(GenericErrorMessages.Unauthorized);
+        var scope = PeopleScope.From(await CurrentBranchScopeAsync());
+        try
+        {
+            return Ok(await _svc.SetAttendanceAsync(request.PersonId, request.Date ?? "", request.Status, request.Note, scope));
+        }
         catch (KeyNotFoundException) { return NotFound(GenericErrorMessages.NotFound); }
     }
 }
@@ -305,4 +343,4 @@ public class HadithsController : MorabbiControllerBase
     }
 }
 
-public record SetAttendanceRequest(int PersonId, string? Date, string Status);
+public record SetAttendanceRequest(int PersonId, string? Date, string Status, string? Note = null);

@@ -38,6 +38,9 @@ namespace EducationalPlatform.Morabbi.Infrastructure.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(20)");
 
+                    b.Property<string>("Note")
+                        .HasColumnType("nvarchar(300)");
+
                     b.Property<int>("PersonId")
                         .HasColumnType("int");
 
@@ -876,6 +879,9 @@ namespace EducationalPlatform.Morabbi.Infrastructure.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<string>("Gender")
+                        .HasColumnType("nvarchar(10)");
+
                     b.Property<int?>("MaktabId")
                         .HasColumnType("int");
 
@@ -996,6 +1002,9 @@ namespace EducationalPlatform.Morabbi.Infrastructure.Migrations
                     b.Property<int?>("Age")
                         .HasColumnType("int");
 
+                    b.Property<int?>("BranchId")
+                        .HasColumnType("int");
+
                     b.Property<string>("Code")
                         .HasColumnType("nvarchar(20)");
 
@@ -1023,6 +1032,8 @@ namespace EducationalPlatform.Morabbi.Infrastructure.Migrations
                         .HasColumnType("nvarchar(30)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("BranchId");
 
                     b.HasIndex("Name");
 
@@ -1681,6 +1692,24 @@ namespace EducationalPlatform.Morabbi.Infrastructure.Migrations
                     b.ToTable("Morabbi_training_submissions", "morabbi");
                 });
 
+            modelBuilder.Entity("EducationalPlatform.Morabbi.Domain.Entities.UserBranch", b =>
+                {
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("BranchId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("UserId", "BranchId");
+
+                    b.HasIndex("BranchId");
+
+                    b.ToTable("Morabbi_user_branches", "morabbi");
+                });
+
             modelBuilder.Entity("EducationalPlatform.Morabbi.Domain.Entities.UserFeedback", b =>
                 {
                     b.Property<int>("Id")
@@ -1988,6 +2017,16 @@ namespace EducationalPlatform.Morabbi.Infrastructure.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("EducationalPlatform.Morabbi.Domain.Entities.Person", b =>
+                {
+                    b.HasOne("EducationalPlatform.Morabbi.Domain.Entities.Branch", "Branch")
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Branch");
+                });
+
             modelBuilder.Entity("EducationalPlatform.Morabbi.Domain.Entities.PointTransaction", b =>
                 {
                     b.HasOne("EducationalPlatform.Morabbi.Domain.Entities.Branch", "Branch")
@@ -2184,6 +2223,25 @@ namespace EducationalPlatform.Morabbi.Infrastructure.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("EducationalPlatform.Morabbi.Domain.Entities.UserBranch", b =>
+                {
+                    b.HasOne("EducationalPlatform.Morabbi.Domain.Entities.Branch", "Branch")
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("EducationalPlatform.Morabbi.Domain.Entities.MorabbiUser", "User")
+                        .WithMany("UserBranches")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Branch");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("EducationalPlatform.Morabbi.Domain.Entities.UserFeedback", b =>
                 {
                     b.HasOne("EducationalPlatform.Morabbi.Domain.Entities.MorabbiUser", "User")
@@ -2208,6 +2266,8 @@ namespace EducationalPlatform.Morabbi.Infrastructure.Migrations
             modelBuilder.Entity("EducationalPlatform.Morabbi.Domain.Entities.MorabbiUser", b =>
                 {
                     b.Navigation("Roles");
+
+                    b.Navigation("UserBranches");
                 });
 
             modelBuilder.Entity("EducationalPlatform.Morabbi.Domain.Entities.Policy", b =>

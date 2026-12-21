@@ -1,3 +1,4 @@
+using EducationalPlatform.Morabbi.Application.Constants;
 using EducationalPlatform.Morabbi.Application.DTOs;
 using EducationalPlatform.Morabbi.Application.Interfaces;
 using EducationalPlatform.Morabbi.Domain.Entities;
@@ -35,6 +36,14 @@ public class TarbiyatiServiceTests : IDisposable
         _db.Users.Add(user);
         await _db.SaveChangesAsync();
         return await _db.Users.FirstAsync(u => u.Phone == "09120000001");
+    }
+
+    private Branch SeedBranch(string name)
+    {
+        var branch = new Branch { Name = name };
+        _db.Branches.Add(branch);
+        _db.SaveChanges();
+        return branch;
     }
 
     // ===== Points =====
@@ -104,50 +113,162 @@ public class TarbiyatiServiceTests : IDisposable
     [Fact]
     public async Task Person_Create_Update_Delete_Works()
     {
-        var created = await _service.CreatePersonAsync(new CreatePersonRequest("علی احمدی", "A-1", 12, "09120000000", "ششم", "حلقه الف", null, null));
+        var branch = SeedBranch("شعبه تست");
+        var scope = PeopleScope.From(BranchScope.Of(branch.Id));
+        var created = await _service.CreatePersonAsync(
+            new CreatePersonRequest("علی احمدی", "A-1", 12, "09120000000", "ششم", "حلقه الف", null, null), scope);
         Assert.Equal("علی احمدی", created.Name);
+        Assert.Equal(branch.Id, created.BranchId);
 
-        var updated = await _service.UpdatePersonAsync(created.Id, new UpdatePersonRequest(null, null, 13, null, null, null, null, "یادداشت"));
+        var updated = await _service.UpdatePersonAsync(created.Id,
+            new UpdatePersonRequest(null, null, 13, null, null, null, null, "یادداشت"), scope);
         Assert.Equal(13, updated.Age);
         Assert.Equal("یادداشت", updated.Note);
         Assert.Equal("علی احمدی", updated.Name);
 
-        await _service.DeletePersonAsync(created.Id);
+        await _service.DeletePersonAsync(created.Id, scope);
         Assert.Empty(await _db.People.ToListAsync());
     }
 
     [Fact]
     public async Task Person_UpdateNotFound_ThrowsKeyNotFound()
     {
-        await Assert.ThrowsAsync<KeyNotFoundException>(() => _service.UpdatePersonAsync(999, new UpdatePersonRequest("x", null, null, null, null, null, null, null)));
+        await Assert.ThrowsAsync<KeyNotFoundException>(() => _service.UpdatePersonAsync(999,
+            new UpdatePersonRequest("x", null, null, null, null, null, null, null), PeopleScope.From(BranchScope.Global)));
     }
 
     [Fact]
     public async Task Person_GetPeopleAsync_OrdersByName()
     {
-        await _service.CreatePersonAsync(new CreatePersonRequest("ب", null, null, null, null, "", null, null));
-        await _service.CreatePersonAsync(new CreatePersonRequest("الف", null, null, null, null, "", null, null));
-        var names = (await _service.GetPeopleAsync()).Select(p => p.Name).ToList();
+        var scope = PeopleScope.From(BranchScope.Global);
+        await _service.CreatePersonAsync(new CreatePersonRequest("ب", null, null, null, null, "", null, null), scope);
+        await _service.CreatePersonAsync(new CreatePersonRequest("الف", null, null, null, null, "", null, null), scope);
+        var names = (await _service.GetPeopleAsync(scope)).Select(p => p.Name).ToList();
         Assert.Equal("الف", names[0]);
+    }
+
+    // ===== Person/Attendance scoping (P4: #41) =====
+
+    [Fact]
+    public async Task People_ScopedToBranchs()
+    {
+        var b1 = SeedBranch("شعبه یک");
+        var b2 = SeedBranch("شعبه دو");
+        var global = PeopleScope.From(BranchScope.Global);
+        await _service.CreatePersonAsync(new CreatePersonRequest("متربی یک", null, null, null, null, "", null, null, b1.Id), global);
+        await _service.CreatePersonAsync(new CreatePersonRequest("متربی دو", null, null, null, null, "", null, null, b2.Id), global);
+        await _service.CreatePersonAsync(new CreatePersonRequest("بدون شعبه", null, null, null, null, "", null, null), global);
+
+        // کادر یک شعبه فقط همان شعبه را می‌بیند.
+        var s1 = (await _service.GetPeopleAsync(PeopleScope.From(BranchScope.Of(b1.Id)))).Select(p => p.Name).ToList();
+        Assert.Equal(new[] { "متربی یک" }, s1);
+
+        // مدیر شعبهٔ چندشعبه هر دو شعبه را می‌بیند (اما «بدون تخصیص» را نه).
+        var sBoth = await _service.GetPeopleAsync(PeopleScope.From(BranchScope.Of(b1.Id, b2.Id)));
+        Assert.Equal(2, sBoth.Count);
+
+        // بی‌شعبه = هیچ.
+        Assert.Empty(await _service.GetPeopleAsync(PeopleScope.None));
+
+        // کادر مرکزی: همه + فیلتر (0 = «بدون تخصیص»).
+        Assert.Equal(3, (await _service.GetPeopleAsync(global)).Count);
+        Assert.Equal("بدون شعبه", (await _service.GetPeopleAsync(PeopleScope.From(BranchScope.Global, 0))).Single().Name);
+        Assert.Equal("متربی دو", (await _service.GetPeopleAsync(PeopleScope.From(BranchScope.Global, b2.Id))).Single().Name);
+    }
+
+    [Fact]
+    public async Task People_BranchStaff_CannotTouchOtherBranchPerson()
+    {
+        var b1 = SeedBranch("شعبه یک");
+        var b2 = SeedBranch("شعبه دو");
+        var other = await _service.CreatePersonAsync(
+            new CreatePersonRequest("متربی دیگر", null, null, null, null, "", null, null, b2.Id),
+            PeopleScope.From(BranchScope.Global));
+
+        var s1 = PeopleScope.From(BranchScope.Of(b1.Id));
+        await Assert.ThrowsAsync<KeyNotFoundException>(() => _service.UpdatePersonAsync(other.Id,
+            new UpdatePersonRequest("دزدیده شد", null, null, null, null, null, null, null), s1));
+        await Assert.ThrowsAsync<KeyNotFoundException>(() => _service.DeletePersonAsync(other.Id, s1));
+        // فرد دست‌نخورده مانده.
+        var intact = await _db.People.AsNoTracking().FirstAsync(p => p.Id == other.Id);
+        Assert.Equal("متربی دیگر", intact.Name);
+    }
+
+    [Fact]
+    public async Task People_Create_WithoutBranch_ThrowsForBranchStaff()
+    {
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => _service.CreatePersonAsync(
+                new CreatePersonRequest("متربی", null, null, null, null, "", null, null), PeopleScope.None));
+    }
+
+    [Fact]
+    public async Task People_BranchStaff_Create_GoesToOwnBranch()
+    {
+        var b1 = SeedBranch("شعبه یک");
+        var scope = PeopleScope.From(BranchScope.Of(b1.Id));
+        var p = await _service.CreatePersonAsync(
+            new CreatePersonRequest("متربی", null, null, null, null, "", null, null), scope);
+        Assert.Equal(b1.Id, p.BranchId);
     }
 
     // ===== Attendance =====
 
     [Fact]
-    public async Task SetAttendanceAsync_SameDate_UpsertsStatus()
+    public async Task SetAttendanceAsync_SameDate_UpsertsStatusAndNote()
     {
-        var person = await _service.CreatePersonAsync(new CreatePersonRequest("فرد", null, null, null, null, "", null, null));
+        var branch = SeedBranch("شعبه تست");
+        var scope = PeopleScope.From(BranchScope.Of(branch.Id));
+        var person = await _service.CreatePersonAsync(
+            new CreatePersonRequest("فرد", null, null, null, null, "", null, null), scope);
         var date = "2026-02-01";
-        await _service.SetAttendanceAsync(person.Id, date, "حاضر");
-        await _service.SetAttendanceAsync(person.Id, date, "غایب");
+        await _service.SetAttendanceAsync(person.Id, date, "حاضر", null, scope);
+        await _service.SetAttendanceAsync(person.Id, date, "غایب", "موجه: بیماری", scope);
 
         var rows = await _db.Attendances.ToListAsync();
         Assert.Single(rows);
         Assert.Equal("غایب", rows[0].Status);
+        Assert.Equal("موجه: بیماری", rows[0].Note);
 
-        var list = await _service.GetAttendanceAsync(date);
+        var list = await _service.GetAttendanceAsync(date, scope);
         Assert.Single(list);
         Assert.Equal("غایب", list[0].Status);
+        Assert.Equal("موجه: بیماری", list[0].Note);
+    }
+
+    [Fact]
+    public async Task SetAttendanceAsync_OtherBranchPerson_ThrowsKeyNotFound()
+    {
+        var b1 = SeedBranch("شعبه یک");
+        var b2 = SeedBranch("شعبه دو");
+        var other = await _service.CreatePersonAsync(
+            new CreatePersonRequest("متربی دیگر", null, null, null, null, "", null, null, b2.Id),
+            PeopleScope.From(BranchScope.Global));
+        await Assert.ThrowsAsync<KeyNotFoundException>(() =>
+            _service.SetAttendanceAsync(other.Id, "2026-02-01", "حاضر", null, PeopleScope.From(BranchScope.Of(b1.Id))));
+    }
+
+    [Fact]
+    public async Task Attendance_ScopedToBranchs()
+    {
+        var b1 = SeedBranch("شعبه یک");
+        var b2 = SeedBranch("شعبه دو");
+        var global = PeopleScope.From(BranchScope.Global);
+        var p1 = await _service.CreatePersonAsync(
+            new CreatePersonRequest("متربی یک", null, null, null, null, "", null, null, b1.Id), global);
+        var p2 = await _service.CreatePersonAsync(
+            new CreatePersonRequest("متربی دو", null, null, null, null, "", null, null, b2.Id), global);
+        await _service.SetAttendanceAsync(p1.Id, "2026-02-01", "حاضر", null, global);
+        await _service.SetAttendanceAsync(p2.Id, "2026-02-01", "حاضر", null, global);
+
+        var s1 = await _service.GetAttendanceAsync("2026-02-01", PeopleScope.From(BranchScope.Of(b1.Id)));
+        Assert.Single(s1);
+        Assert.Equal(p1.Id, s1[0].PersonId);
+
+        // تاریخچه هم دامنه‌بندی می‌شود.
+        var hist = await _service.GetAttendanceHistoryAsync(null, 7, PeopleScope.From(BranchScope.Of(b1.Id)));
+        Assert.Single(hist);
+        Assert.Equal(p1.Id, hist[0].PersonId);
     }
 
     // ===== Catalogs =====

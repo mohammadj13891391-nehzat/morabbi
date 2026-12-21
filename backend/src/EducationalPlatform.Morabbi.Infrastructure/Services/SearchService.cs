@@ -17,7 +17,7 @@ public class SearchService : ISearchService
         _fastSearch = fastSearch;
     }
 
-    public async Task<GlobalSearchResult> SearchAsync(string q, int userId, string role, int? branchId, int perType = 10)
+    public async Task<GlobalSearchResult> SearchAsync(string q, int userId, string role, int[]? branchIds, int perType = 10)
     {
         var query = q.Trim();
         if (query.Length == 0)
@@ -34,16 +34,18 @@ public class SearchService : ISearchService
             fast = await _fastSearch.FastSearchAsync(query, perType);
         }
 
-        var isStaff = role is "admin" or "manager" or "branch_manager" or "evaluator"
-            or "brothers_skills_supervisor" or "sisters_skills_supervisor"
-            or "quran_officer" or "quran_officer_brothers" or "quran_officer_sisters";
+        var isStaff = RoleNames.Staff.Contains(role);
+        // Empty-safe برای مدیران شعبه: بی‌شعبه = نتیجهٔ خالی (نه سراسری).
+        var adminIds = branchIds ?? Array.Empty<int>();
+        var adminHasBranch = adminIds.Length > 0;
 
         // ===== reports =====
         var reportsQuery = _db.DailyReports
             .Include(r => r.Instructor).Include(r => r.Branch)
             .Where(r => r.Subject.Contains(query) || (r.Summary != null && r.Summary.Contains(query)) || r.Content.Contains(query));
         if (!isStaff) reportsQuery = reportsQuery.Where(r => r.InstructorId == userId);
-        else if (role == "branch_manager") reportsQuery = reportsQuery.Where(r => r.BranchId == (branchId ?? AccessScope.NoBranch));
+        else if (RoleNames.BranchAdmins.Contains(role))
+            reportsQuery = reportsQuery.Where(r => adminHasBranch && adminIds.Contains(r.BranchId));
         var reportRows = await reportsQuery.OrderByDescending(r => r.CreatedAt).Take(perType).ToListAsync();
         var reports = reportRows.Select(r => new SearchHit("report", r.Id, r.Subject,
             $"{r.Instructor?.Name ?? ""} • {r.Branch?.Name ?? ""}", r.Date.ToString("yyyy-MM-dd"), r.Status)).ToList();
@@ -53,7 +55,8 @@ public class SearchService : ISearchService
             .Include(p => p.Instructor).Include(p => p.Branch)
             .Where(p => p.Title.Contains(query) || p.Subject.Contains(query) || (p.GeneralObjective != null && p.GeneralObjective.Contains(query)));
         if (!isStaff) plansQuery = plansQuery.Where(p => p.InstructorId == userId);
-        else if (role == "branch_manager") plansQuery = plansQuery.Where(p => p.BranchId == (branchId ?? AccessScope.NoBranch));
+        else if (RoleNames.BranchAdmins.Contains(role))
+            plansQuery = plansQuery.Where(p => adminHasBranch && adminIds.Contains(p.BranchId));
         var planRows = await plansQuery.OrderByDescending(p => p.CreatedAt).Take(perType).ToListAsync();
         var plans = planRows.Select(p => new SearchHit("lesson_plan", p.Id, p.Title,
             $"{p.Instructor?.Name ?? ""} • {p.Branch?.Name ?? ""}", p.CreatedAt.ToString("yyyy-MM-dd"), p.Status)).ToList();

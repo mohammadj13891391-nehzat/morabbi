@@ -1,4 +1,5 @@
 using EducationalPlatform.Morabbi.Application.Constants;
+using EducationalPlatform.Morabbi.Application.Extensions;
 using EducationalPlatform.Morabbi.Application.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -20,16 +21,22 @@ public class TrainingReportController : MorabbiControllerBase
 
     /// <summary>گزارش آماری تربیتی (هفتگی/دو هفتگی/ماهانه).</summary>
     [HttpGet]
-    [Authorize(Roles = "admin,manager,branch_manager")]
+    [Authorize(Roles = "admin,manager,branch_manager,branch_exec_manager")]
     public async Task<IActionResult> Get([FromQuery] string period = "week", [FromQuery] int? branchId = null)
     {
-        var role = CurrentRole;
-        var actorBranch = CurrentBranchId;
-        // مسئول شعبه فقط شعبهٔ خودش
-        if (role == RoleNames.BranchManager)
-            branchId = actorBranch ?? branchId;
+        var current = await GetCurrentUserAsync();
+        if (current is null) return Unauthorized(GenericErrorMessages.Unauthorized);
+        var role = SessionRole(current);
+        // مدیران شعبه فقط شعبه‌های خودشان (چندشعبگی)
+        var actorBranchIds = RoleNames.BranchAdmins.Contains(role)
+            ? UserBranchScope.Resolve(current, role).Ids
+            : CurrentBranchId is { } bid ? new[] { bid } : null;
 
-        var digest = await _reports.GetDigestAsync(period, branchId, role, actorBranch);
+        var digest = await _reports.GetDigestAsync(
+            period,
+            branchId is { } b ? new[] { b } : null,
+            role,
+            actorBranchIds);
         return Ok(digest);
     }
 

@@ -31,7 +31,12 @@ public class ExportController : MorabbiControllerBase
     {
         var current = await GetCurrentUserAsync();
         if (current is null) return Unauthorized(GenericErrorMessages.Unauthorized);
-        var file = await _exportService.GetCsvAsync(type, current.Id, SessionRole(current), CurrentBranchId);
+        var role = SessionRole(current);
+        // مدیران شعبه: شعبه‌های خودشان (چندشعبگی). بقیه: همان رفتار پیشین.
+        var branchIds = RoleNames.BranchAdmins.Contains(role)
+            ? UserBranchScope.Resolve(current, role).Ids
+            : (current.BranchId ?? CurrentBranchId) is { } bid ? new[] { bid } : null;
+        var file = await _exportService.GetCsvAsync(type, current.Id, role, branchIds);
         return File(file.Content, file.ContentType, file.FileName);
     }
 
@@ -76,17 +81,18 @@ public class ExportController : MorabbiControllerBase
     }
 
     [HttpGet("reports/monthly-pdf")]
-    [Authorize(Roles = "admin,manager,branch_manager,brothers_skills_supervisor,sisters_skills_supervisor,quran_officer,quran_officer_brothers,quran_officer_sisters")]
+    [Authorize(Roles = "admin,manager,branch_manager,branch_exec_manager,brothers_skills_supervisor,sisters_skills_supervisor,quran_officer,quran_officer_brothers,quran_officer_sisters")]
     public async Task<IActionResult> MonthlyPdf([FromQuery] int year, [FromQuery] int month)
     {
         var current = await GetCurrentUserAsync();
         if (current is null) return Unauthorized(GenericErrorMessages.Unauthorized);
-        // Empty-safe: مسئول شعبۀ بی‌شعبه نباید گزارش سراسری بگیرد.
-        var branchId = HasRole(RoleNames.BranchManager) && !HasRole(RoleNames.Admin, RoleNames.Manager)
-            ? (current.BranchId ?? CurrentBranchId ?? NoBranch)
-            : CurrentBranchId;
-        if (branchId == NoBranch) return NoBranchScope();
-        var file = await _exportService.GetMonthlyPdfAsync(year, month, branchId, IsStaff);
+        // Empty-safe: مدیران شعبهٔ بی‌شعبه نباید گزارش سراسری بگیرند.
+        var role = SessionRole(current);
+        var branchIds = RoleNames.BranchAdmins.Contains(role)
+            ? UserBranchScope.Resolve(current, role).Ids
+            : (current.BranchId ?? CurrentBranchId) is { } bid ? new[] { bid } : null;
+        if (branchIds is { Length: 0 }) return NoBranchScope();
+        var file = await _exportService.GetMonthlyPdfAsync(year, month, branchIds, IsStaff);
         return File(file.Content, file.ContentType, file.FileName);
     }
 }

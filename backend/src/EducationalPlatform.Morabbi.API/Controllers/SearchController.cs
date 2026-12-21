@@ -22,6 +22,11 @@ public class SearchController : MorabbiControllerBase
     {
         var current = await GetCurrentUserAsync();
         if (current is null) return Unauthorized(GenericErrorMessages.Unauthorized);
-        return Ok(await _searchService.SearchAsync(q, current.Id, SessionRole(current), CurrentBranchId, perType ?? 10));
+        var role = SessionRole(current);
+        // مدیران شعبه: شعبه‌های خودشان (چندشعبگی). بقیه: همان رفتار پیشین.
+        var branchIds = RoleNames.BranchAdmins.Contains(role)
+            ? UserBranchScope.Resolve(current, role).Ids
+            : (current.BranchId ?? CurrentBranchId) is { } bid ? new[] { bid } : null;
+        return Ok(await _searchService.SearchAsync(q, current.Id, role, branchIds, perType ?? 10));
     }
 }

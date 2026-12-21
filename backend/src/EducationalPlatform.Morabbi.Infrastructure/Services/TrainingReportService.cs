@@ -1,5 +1,6 @@
 using EducationalPlatform.Morabbi.Application.Constants;
 using EducationalPlatform.Morabbi.Application.DTOs;
+using EducationalPlatform.Morabbi.Application.Filters;
 using EducationalPlatform.Morabbi.Application.Interfaces;
 using EducationalPlatform.Morabbi.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
@@ -25,29 +26,43 @@ public class TrainingReportService : ITrainingReportService
         _notifications = notifications;
     }
 
-    public async Task<TrainingReportDigestDto> GetDigestAsync(string period, int? branchId, string actorRole, int? actorBranchId)
+    public async Task<TrainingReportDigestDto> GetDigestAsync(string period, int[]? branchIds, string actorRole, int[]? actorBranchIds)
     {
         var p = NormalizePeriod(period);
         var (from, to, label) = ResolvePeriod(p);
 
-        // مسئول شعبه فقط شعبهٔ خودش
-        int? scopeBranchId = branchId;
+        // مدیران شعبه فقط شعبه‌های خودشان (یک یا چند)
+        int[]? scopeBranchIds = branchIds;
         string scopeLabel = "همهٔ شعب";
-        if (actorRole == RoleNames.BranchManager)
+        if (RoleNames.BranchAdmins.Contains(actorRole))
         {
-            scopeBranchId = actorBranchId ?? branchId;
+            scopeBranchIds = actorBranchIds ?? branchIds;
+            if (scopeBranchIds is { Length: 0 })
+            {
+                // Empty-safe: مدیر شعبهٔ بی‌شعبه دادهٔ سراسری نمی‌بیند.
+                scopeBranchIds = new[] { AccessScope.NoBranch };
+            }
         }
 
+        int? primaryBranchId = null;
         string? branchName = null;
-        if (scopeBranchId is not null)
+        if (scopeBranchIds is { Length: > 0 })
         {
-            var branch = await _db.Branches.AsNoTracking().FirstOrDefaultAsync(b => b.Id == scopeBranchId.Value);
-            branchName = branch?.Name;
-            scopeLabel = branchName is null ? $"شعبه {scopeBranchId}" : $"شعبه {branchName}";
-            if (branch is null && actorRole == RoleNames.BranchManager)
+            primaryBranchId = scopeBranchIds[0];
+            var names = await _db.Branches.AsNoTracking()
+                .Where(b => scopeBranchIds.Contains(b.Id))
+                .OrderBy(b => b.Id)
+                .Select(b => b.Name)
+                .ToListAsync();
+            branchName = names.Count == 0 ? null
+                : names.Count == 1 ? names[0]
+                : string.Join(" + ", names);
+            scopeLabel = branchName is null ? $"شعبه {primaryBranchId}" : $"شعبه {branchName}";
+            if (names.Count == 0 && RoleNames.BranchAdmins.Contains(actorRole))
             {
                 // شعبهٔ نامعتبر/نامشخص => محدودهٔ خالی
-                scopeBranchId = actorBranchId ?? -1;
+                scopeBranchIds = new[] { AccessScope.NoBranch };
+                primaryBranchId = AccessScope.NoBranch;
             }
         }
 
@@ -63,20 +78,20 @@ public class TrainingReportService : ITrainingReportService
                 || (u.SecondRoleStatus == RoleNames.Approved && u.SecondRole != null && RoleNames.CoachLike.Contains(u.SecondRole))
                 || u.Roles.Any(r => r.Status == RoleNames.Approved && RoleNames.CoachLike.Contains(r.Role))));
 
-        if (scopeBranchId is not null)
+        if (scopeBranchIds is { Length: > 0 })
         {
-            reportQuery = reportQuery.Where(r => r.BranchId == scopeBranchId.Value);
-            planQuery = planQuery.Where(pn => pn.BranchId == scopeBranchId.Value);
-            coachQuery = coachQuery.Where(u => u.BranchId == scopeBranchId.Value);
-            recognitionQuery = recognitionQuery.Where(r => r.BranchId == scopeBranchId.Value);
+            reportQuery = reportQuery.Where(r => scopeBranchIds.Contains(r.BranchId));
+            planQuery = planQuery.Where(pn => scopeBranchIds.Contains(pn.BranchId));
+            coachQuery = coachQuery.Where(UserFilters.InBranches(scopeBranchIds));
+            recognitionQuery = recognitionQuery.Where(r => r.BranchId != null && scopeBranchIds.Contains(r.BranchId.Value));
 
             var instructorIds = _db.Users.AsNoTracking()
-                .Where(u => u.BranchId == scopeBranchId.Value)
+                .Where(UserFilters.InBranches(scopeBranchIds))
                 .Select(u => u.Id);
             sessionQuery = sessionQuery.Where(s => instructorIds.Contains(s.InstructorId));
 
             var branchReportIds = _db.DailyReports.AsNoTracking()
-                .Where(r => r.BranchId == scopeBranchId.Value)
+                .Where(r => scopeBranchIds.Contains(r.BranchId))
                 .Select(r => r.Id);
             evalQuery = evalQuery.Where(e => instructorIds.Contains(e.EvaluatorId)
                 || (e.TargetType == "report" && branchReportIds.Contains(e.TargetId)));
@@ -93,7 +108,7 @@ public class TrainingReportService : ITrainingReportService
         // حضور و غیاب (رکورد حضور بدون شعبهٔ مستقیم؛ برای محدودهٔ شعبه فقط در گزارش کل محاسبه می‌شود)
         var attendanceTotal = 0;
         var attendancePresent = 0;
-        if (scopeBranchId is null)
+        if (scopeBranchIds is null)
         {
             attendanceTotal = await attendanceQuery.CountAsync();
             attendancePresent = await attendanceQuery.CountAsync(a => a.Status == "PRESENT");
@@ -118,19 +133,20 @@ public class TrainingReportService : ITrainingReportService
 
         var notifType = NotificationType(p);
         var lastSentQuery = _db.Notifications.Where(n => n.Type == notifType);
-        lastSentQuery = scopeBranchId is null
+        lastSentQuery = scopeBranchIds is null
             ? lastSentQuery.Where(n => n.Body == null || !n.Body.Contains("[branch:"))
-            : lastSentQuery.Where(n => n.Body != null && n.Body.Contains($"[branch:{scopeBranchId}]"));
+            : lastSentQuery.Where(n => n.Body != null && n.Body.Contains($"[branch:{primaryBranchId}]"));
         var lastSentAt = await lastSentQuery.MaxAsync(n => (DateTime?)n.CreatedAt);
 
         return new TrainingReportDigestDto(
-            p, label, from, to, scopeLabel, scopeBranchId, branchName,
+            p, label, from, to, scopeLabel, primaryBranchId, branchName,
             reportsCount, reportsSubmitted, activeCoaches,
             lessonPlansCount, lessonPlansApproved,
             sessionsHeld, attendancePresent, attendanceTotal, attendanceRate,
             evaluationsCount, avgEvaluationScore,
             recognitionsCount,
-            DateTime.UtcNow, lastSentAt);
+            DateTime.UtcNow, lastSentAt,
+            scopeBranchIds);
     }
 
     public async Task<TrainingReportSendResult> SendDigestAsync(string period)
@@ -159,18 +175,32 @@ public class TrainingReportService : ITrainingReportService
             }
         }
 
-        // مسئولین شعبه: گزارش شعبهٔ خودشان
-        var branchManagers = await _db.Users.AsNoTracking()
-            .Where(u => u.Active && u.BranchId != null
-                && (u.Role == RoleNames.BranchManager
-                    || (u.SecondRoleStatus == RoleNames.Approved && u.SecondRole == RoleNames.BranchManager)
-                    || u.Roles.Any(r => r.Status == RoleNames.Approved && r.Role == RoleNames.BranchManager)))
+        // مدیران شعبه (مسئول شعبه + مدیر اجرایی): گزارش شعبه‌های خودشان (چندشعبگی)
+        var branchAdmins = await _db.Users.AsNoTracking()
+            .Where(u => u.Active
+                && (u.Role == RoleNames.BranchManager || u.Role == RoleNames.BranchExecManager
+                    || (u.SecondRoleStatus == RoleNames.Approved
+                        && (u.SecondRole == RoleNames.BranchManager || u.SecondRole == RoleNames.BranchExecManager))
+                    || u.Roles.Any(r => r.Status == RoleNames.Approved
+                        && (r.Role == RoleNames.BranchManager || r.Role == RoleNames.BranchExecManager))))
             .Select(u => new { u.Id, u.BranchId })
             .ToListAsync();
+        var branchAdminIds = branchAdmins.Select(b => b.Id).ToList();
+        var extraBranches = await _db.UserBranches
+            .Where(ub => branchAdminIds.Contains(ub.UserId))
+            .Select(ub => new { ub.UserId, ub.BranchId })
+            .ToListAsync();
 
-        foreach (var bm in branchManagers)
+        foreach (var bm in branchAdmins)
         {
-            var digest = await GetDigestAsync(p, bm.BranchId, RoleNames.BranchManager, bm.BranchId);
+            var ids = new List<int>();
+            if (bm.BranchId is { } b) ids.Add(b);
+            foreach (var eb in extraBranches.Where(e => e.UserId == bm.Id).Select(e => e.BranchId).Distinct())
+            {
+                ids.Add(eb);
+            }
+            if (ids.Count == 0) continue; // بی‌شعبه: گزارش نمی‌گیرد
+            var digest = await GetDigestAsync(p, ids.ToArray(), RoleNames.BranchManager, ids.ToArray());
             var body = BuildBody(digest);
             await _notifications.CreateAsync(bm.Id, NotificationType(p), Title(p), body, DataJson(digest));
             recipients++;
@@ -238,7 +268,10 @@ public class TrainingReportService : ITrainingReportService
     }
 
     private static string DataJson(TrainingReportDigestDto d)
-        => $"{{\"period\":\"{d.Period}\",\"branchId\":{(d.BranchId?.ToString() ?? "null")}}}";
+    {
+        var ids = d.BranchIds is null ? "null" : "[" + string.Join(",", d.BranchIds) + "]";
+        return $"{{\"period\":\"{d.Period}\",\"branchId\":{(d.BranchId?.ToString() ?? "null")},\"branchIds\":{ids}}}";
+    }
 
     private static bool TryExtractAverageScore(string? raw, out double value)
     {

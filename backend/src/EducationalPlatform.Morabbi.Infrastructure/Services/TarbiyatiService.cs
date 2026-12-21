@@ -78,13 +78,82 @@ public class TarbiyatiService : ITarbiyatiService
     }
 
     // ===== Person =====
-    public async Task<List<Person>> GetPeopleAsync()
+
+    /// <summary>
+    /// پرس‌و‌جوی افراد بر اساس دامنهٔ کاربر: کادر مرکزی همهٔ شعب (با فیلتر اختیاری)،
+    /// کادر شعبه‌ای فقط شعبه‌های خودش (چندشعبگی)؛ بی‌شعبه = هیچ ردیفی.
+    /// </summary>
+    private IQueryable<Person> PeopleQuery(PeopleScope scope)
     {
-        return await _db.People.OrderBy(p => p.Name).ToListAsync();
+        var query = _db.People.AsQueryable();
+        if (scope.AllBranches)
+        {
+            if (scope.BranchFilter is null) return query;
+            if (scope.BranchFilter == 0) return query.Where(p => p.BranchId == null); // «بدون تخصیص»
+            return query.Where(p => p.BranchId == scope.BranchFilter);
+        }
+        if (scope.BranchIds.Count == 0) return query.Where(p => false);
+        return query.Where(p => p.BranchId != null && scope.BranchIds.Contains(p.BranchId.Value));
     }
 
-    public async Task<Person> CreatePersonAsync(CreatePersonRequest request)
+    private IQueryable<Attendance> AttendanceQuery(PeopleScope scope)
     {
+        var query = _db.Attendances.AsQueryable();
+        if (scope.AllBranches)
+        {
+            if (scope.BranchFilter is null) return query;
+            if (scope.BranchFilter == 0) return query.Where(a => a.Person != null && a.Person.BranchId == null);
+            return query.Where(a => a.Person != null && a.Person.BranchId == scope.BranchFilter);
+        }
+        if (scope.BranchIds.Count == 0) return query.Where(a => false);
+        return query.Where(a => a.Person != null && a.Person.BranchId != null && scope.BranchIds.Contains(a.Person.BranchId.Value));
+    }
+
+    /// <summary>
+    /// فرد را (tracked) می‌آورد اگر داخل دامنهٔ کاربر باشد؛ وگرنه «یافت نشد»
+    /// (وجودش فاش نمی‌شود). tracked است تا ویرایش/حذف روی همان instance ذخیره شود.
+    /// </summary>
+    private async Task<Person> GetVisiblePersonAsync(int id, PeopleScope scope)
+    {
+        IQueryable<Person> query = _db.People.Where(p => p.Id == id);
+        if (!scope.AllBranches)
+        {
+            if (scope.BranchIds.Count == 0) throw new KeyNotFoundException("Person not found");
+            query = query.Where(p => p.BranchId != null && scope.BranchIds.Contains(p.BranchId.Value));
+        }
+        return await query.FirstOrDefaultAsync() ?? throw new KeyNotFoundException("Person not found");
+    }
+
+    public async Task<List<Person>> GetPeopleAsync(PeopleScope scope)
+    {
+        var list = await PeopleQuery(scope)
+            .Include(p => p.Branch)
+            .OrderBy(p => p.Name)
+            .ToListAsync();
+        foreach (var p in list)
+        {
+            p.BranchName = p.Branch?.Name;
+            p.Branch = null; // خروجی JSON را باریک نگه می‌داریم
+        }
+        return list;
+    }
+
+    public async Task<Person> CreatePersonAsync(CreatePersonRequest request, PeopleScope scope)
+    {
+        // کادر شعبه‌ای: فرد همیشه به شعبهٔ کاربر تعلق می‌گیرد (چندشعبه: همان اولی).
+        // کادر مرکزی: باید شعبه را انتخاب کند (null = «بدون تخصیص»).
+        int? branchId = scope.AllBranches
+            ? request.BranchId
+            : (scope.BranchIds.Count > 0 ? scope.BranchIds[0] : null);
+        if (!scope.AllBranches && branchId is null)
+        {
+            throw new InvalidOperationException(
+                "شعبهٔ شما در سامانه ثبت نشده است؛ تا تعیین شعبه از سوی مدیر نمی‌توانید فردی ثبت کنید.");
+        }
+        if (branchId is not null && await _db.Branches.AnyAsync(b => b.Id == branchId) is false)
+        {
+            throw new InvalidOperationException("شعبهٔ انتخاب‌شده یافت نشد.");
+        }
         var person = new Person
         {
             Name = request.Name,
@@ -94,16 +163,18 @@ public class TarbiyatiService : ITarbiyatiService
             Grade = request.Grade,
             Group = request.Group ?? string.Empty,
             JoinDate = request.JoinDate,
-            Note = request.Note
+            Note = request.Note,
+            BranchId = branchId
         };
         _db.People.Add(person);
         await _db.SaveChangesAsync();
+        person.BranchName = await _db.Branches.Where(b => b.Id == branchId).Select(b => b.Name).FirstOrDefaultAsync();
         return person;
     }
 
-    public async Task<Person> UpdatePersonAsync(int id, UpdatePersonRequest request)
+    public async Task<Person> UpdatePersonAsync(int id, UpdatePersonRequest request, PeopleScope scope)
     {
-        var person = await _db.People.FindAsync(id) ?? throw new KeyNotFoundException("Person not found");
+        var person = await GetVisiblePersonAsync(id, scope);
         if (request.Name is not null) person.Name = request.Name;
         if (request.Code is not null) person.Code = request.Code;
         if (request.Age.HasValue) person.Age = request.Age;
@@ -112,47 +183,61 @@ public class TarbiyatiService : ITarbiyatiService
         if (request.Group is not null) person.Group = request.Group;
         if (request.JoinDate is not null) person.JoinDate = request.JoinDate;
         if (request.Note is not null) person.Note = request.Note;
+        // تغییر/انتقال شعبه فقط برای کادر مرکزی؛ کادر شعبه‌ای شعبهٔ فرد را دست نمی‌خورد.
+        if (scope.AllBranches && request.BranchId is not null)
+        {
+            if (await _db.Branches.AnyAsync(b => b.Id == request.BranchId) is false)
+                throw new InvalidOperationException("شعبهٔ انتخاب‌شده یافت نشد.");
+            person.BranchId = request.BranchId;
+        }
         await _db.SaveChangesAsync();
+        person.BranchName = person.BranchId is null
+            ? null
+            : await _db.Branches.Where(b => b.Id == person.BranchId).Select(b => b.Name).FirstOrDefaultAsync();
         return person;
     }
 
-    public async Task DeletePersonAsync(int id)
+    public async Task DeletePersonAsync(int id, PeopleScope scope)
     {
-        var person = await _db.People.FindAsync(id) ?? throw new KeyNotFoundException("Person not found");
+        var person = await GetVisiblePersonAsync(id, scope);
         _db.People.Remove(person);
         await _db.SaveChangesAsync();
     }
 
     // ===== Attendance =====
-    public async Task<List<Attendance>> GetAttendanceAsync(string? date)
+    public async Task<List<Attendance>> GetAttendanceAsync(string? date, PeopleScope scope)
     {
         var d = date ?? PersianToday();
-        return await _db.Attendances
+        return await AttendanceQuery(scope)
             .Include(a => a.Person)
             .Where(a => a.Date == d)
             .ToListAsync();
     }
 
-    public async Task<Attendance> SetAttendanceAsync(int personId, string date, string status)
+    public async Task<Attendance> SetAttendanceAsync(int personId, string date, string status, string? note, PeopleScope scope)
     {
         var d = date ?? PersianToday();
+        await GetVisiblePersonAsync(personId, scope); // نگهبانی دامنه: خارج از شعبه = «یافت نشد»
         var att = await _db.Attendances.FirstOrDefaultAsync(a => a.PersonId == personId && a.Date == d);
+        var cleanNote = note?.Trim();
         if (att is null)
         {
-            att = new Attendance { PersonId = personId, Date = d, Status = status };
+            att = new Attendance { PersonId = personId, Date = d, Status = status, Note = string.IsNullOrEmpty(cleanNote) ? null : cleanNote };
             _db.Attendances.Add(att);
         }
         else
         {
             att.Status = status;
+            // فرانت همیشه مقدار فعلی را می‌فرستد؛ خالی = پاک‌شدن علت قبلی.
+            att.Note = string.IsNullOrEmpty(cleanNote) ? null : cleanNote;
         }
         await _db.SaveChangesAsync();
         return att;
     }
 
-    public async Task<List<Attendance>> GetAttendanceHistoryAsync(int? personId, int days)
+    public async Task<List<Attendance>> GetAttendanceHistoryAsync(int? personId, int days, PeopleScope scope)
     {
-        var query = _db.Attendances.AsQueryable();
+        var query = AttendanceQuery(scope);
         if (personId is not null) query = query.Where(a => a.PersonId == personId.Value);
         return await query
             .Include(a => a.Person)

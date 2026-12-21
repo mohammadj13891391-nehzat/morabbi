@@ -61,6 +61,16 @@ public class MorabbiUser
     [ForeignKey(nameof(BranchId))]
     public Branch? Branch { get; set; }
 
+    /// <summary>
+    /// شعبه‌های اضافی (غیر از <see cref="BranchId"/>). برای مسئول شعبه / مدیر اجرایی شعبه
+    /// که همزمان مسئول بیش از یک شعبه است.
+    /// </summary>
+    public List<UserBranch> UserBranches { get; set; } = new();
+
+    /// <summary>جنسیت: male | female — برای نمایش «آقای/خانم + نام خانوادگی».</summary>
+    [Column(TypeName = "nvarchar(10)")]
+    public string? Gender { get; set; }
+
     public int? MaktabId { get; set; }
 
     [ForeignKey(nameof(MaktabId))]

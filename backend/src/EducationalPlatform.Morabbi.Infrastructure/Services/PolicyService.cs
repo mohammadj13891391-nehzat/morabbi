@@ -29,7 +29,7 @@ public class PolicyService : IPolicyService
 
     public async Task<object> GetListAsync(string? status, string role, int? userBranchId)
     {
-        var isStaff = role is "admin" or "manager" or "branch_manager" or "evaluator"
+        var isStaff = role is "admin" or "manager" or "branch_manager" or "branch_exec_manager" or "evaluator"
             or "brothers_skills_supervisor" or "sisters_skills_supervisor"
             or "quran_officer" or "quran_officer_brothers" or "quran_officer_sisters";
 
@@ -160,9 +160,12 @@ public class PolicyService : IPolicyService
         _db.Policies.Add(policy);
         await _db.SaveChangesAsync();
 
-        // ابلاغ: به مدیر شعبه و مربیان شعب هدف اعلان می‌رود (همۀ نقش‌های فعال — اصلی/دوم/تکمیلی)
+        // ابلاغ: به مدیر شعبه و مربیان شعب هدف اعلان می‌رود (همۀ نقش‌های فعال — اصلی/دوم/تکمیلی).
+        // چندشعبگی: کاربری که در شعبۀ اصلی یا یکی از شعبه‌های اضافی‌اش هدف باشد، اعلان می‌گیرد.
         var notifyUsers = await _db.Users
-            .Where(u => u.Active && branchIds.Contains(u.BranchId ?? -1)
+            .Where(u => u.Active
+                && ((u.BranchId != null && branchIds.Contains(u.BranchId ?? -1))
+                    || u.UserBranches.Any(ub => branchIds.Contains(ub.BranchId)))
                 && (RoleNames.BranchStaff.Contains(u.Role)
                     || RoleNames.BranchStaff.Contains(u.SecondRole!)
                     || u.Roles.Any(r => r.Status == RoleNames.Approved
@@ -187,9 +190,11 @@ public class PolicyService : IPolicyService
         }
         // کانال یکپارچه‌سازی: مدیران شعبه در هَب نهضت-پلاس هم مطلع می‌شوند
         foreach (var u in notifyUsers.Where(u =>
-                     u.Role == RoleNames.BranchManager
-                     || u.SecondRole == RoleNames.BranchManager && u.SecondRoleStatus == RoleNames.Approved
-                     || u.ExtraRoles.Contains(RoleNames.BranchManager)))
+                     u.Role == RoleNames.BranchManager || u.Role == RoleNames.BranchExecManager
+                       || (u.SecondRoleStatus == RoleNames.Approved
+                           && RoleNames.BranchAdmins.Contains(u.SecondRole!))
+                       || u.ExtraRoles.Contains(RoleNames.BranchManager)
+                       || u.ExtraRoles.Contains(RoleNames.BranchExecManager)))
         {
             await _nehzatHub.NotifyAsync(u.Phone, "info", "ابلاغ سیاست ستادی",
                 $"سیاست «{policy.Title}» برای شعبه شما ابلاغ شد.", "/policies");

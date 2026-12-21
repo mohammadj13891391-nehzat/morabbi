@@ -633,8 +633,8 @@ public class UserRolesAdminTests : IDisposable
         Assert.Equal(0, TotalOf(await dash.GetSummaryAsync(bm.Id, RoleNames.BranchManager, null), "lessonPlans"));
 
         // کنترل مثبت: همان منطق با شعبه، فقط دادهٔ همان شعبه را می‌بیند.
-        Assert.Equal(1, TotalOf(await dash.GetSummaryAsync(bm.Id, RoleNames.BranchManager, branch.Id), "reports"));
-        Assert.Equal(1, TotalOf(await dash.GetSummaryAsync(bm.Id, RoleNames.BranchManager, branch.Id), "lessonPlans"));
+        Assert.Equal(1, TotalOf(await dash.GetSummaryAsync(bm.Id, RoleNames.BranchManager, new[] { branch.Id }), "reports"));
+        Assert.Equal(1, TotalOf(await dash.GetSummaryAsync(bm.Id, RoleNames.BranchManager, new[] { branch.Id }), "lessonPlans"));
     }
 
     /// <summary>خواندن total از شیء ناشناس داشبورد (نوع آن anonymous است).</summary>

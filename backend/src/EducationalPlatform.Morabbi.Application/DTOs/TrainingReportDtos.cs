@@ -23,7 +23,9 @@ public record TrainingReportDigestDto(
     double? AverageEvaluationScore,
     int RecognitionsCount,
     DateTime GeneratedAt,
-    DateTime? LastSentAt
+    DateTime? LastSentAt,
+    /// <summary>شعبه‌های محدوده (چندشعبگی مدیران شعبه). null = سراسری.</summary>
+    int[]? BranchIds = null
 );
 
 public record TrainingReportSendResult(bool Sent, int Recipients, string Message, DateTime? SentAt);

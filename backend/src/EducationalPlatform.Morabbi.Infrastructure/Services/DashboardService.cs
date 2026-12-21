@@ -1,4 +1,5 @@
 using EducationalPlatform.Morabbi.Application.Constants;
+using EducationalPlatform.Morabbi.Application.Filters;
 using EducationalPlatform.Morabbi.Application.Interfaces;
 using EducationalPlatform.Morabbi.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
@@ -16,9 +17,9 @@ public class DashboardService : IDashboardService
         _notifications = notifications;
     }
 
-    public async Task<object> GetSummaryAsync(int userId, string role, int? branchId)
+    public async Task<object> GetSummaryAsync(int userId, string role, int[]? branchIds)
     {
-        var isStaff = role is "admin" or "manager" or "branch_manager" or "evaluator"
+        var isStaff = role is "admin" or "manager" or "branch_manager" or "branch_exec_manager" or "evaluator"
             or "brothers_skills_supervisor" or "sisters_skills_supervisor"
             or "quran_officer" or "quran_officer_brothers" or "quran_officer_sisters";
 
@@ -29,13 +30,13 @@ public class DashboardService : IDashboardService
             reportQuery = reportQuery.Where(r => r.InstructorId == userId);
             planQuery = planQuery.Where(p => p.InstructorId == userId);
         }
-        else if (role == "branch_manager")
+        else if (RoleNames.BranchAdmins.Contains(role))
         {
-            // Empty-safe: مسئول شعبۀ بی‌شعبه نباید دادهٔ سراسری ببیند (بازخورد #16).
-            if (branchId.HasValue)
+            // Empty-safe: مدیران شعبهٔ بی‌شعبه نباید دادهٔ سراسری ببیند (بازخورد #16).
+            if (branchIds is { Length: > 0 })
             {
-                reportQuery = reportQuery.Where(r => r.BranchId == branchId);
-                planQuery = planQuery.Where(p => p.BranchId == branchId);
+                reportQuery = reportQuery.Where(r => branchIds.Contains(r.BranchId));
+                planQuery = planQuery.Where(p => branchIds.Contains(p.BranchId));
             }
             else
             {
@@ -60,11 +61,13 @@ public class DashboardService : IDashboardService
         {
             pendingApprovals = await _db.Users.CountAsync(u => u.ApprovalStatus == "pending");
         }
-        else if (role == "branch_manager" && branchId.HasValue)
+        else if (RoleNames.BranchAdmins.Contains(role) && branchIds is { Length: > 0 })
         {
-            // دامنهٔ مسئول شعبه فقط شعبۀ خودش است.
-            pendingApprovals = await _db.Users.CountAsync(u =>
-                u.ApprovalStatus == "pending" && u.BranchId == branchId);
+            // دامنهٔ مدیران شعبه فقط شعبه‌های خودشان است (یک یا چند) — اصلی یا اضافی.
+            pendingApprovals = await _db.Users
+                .Where(u => u.ApprovalStatus == "pending")
+                .Where(UserFilters.InBranches(branchIds))
+                .CountAsync();
         }
 
         var recentNotifications = await _db.Notifications
@@ -95,16 +98,17 @@ public class DashboardService : IDashboardService
         };
     }
 
-    public async Task<object> GetBranchTeamAsync(int? branchId)
+    public async Task<object> GetBranchTeamAsync(int[]? branchIds, int viewerId = 0, bool canSeeFullNames = false)
     {
         var coachQuery = _db.Users.Where(u => u.Active);
-        if (branchId.HasValue)
+        if (branchIds is { Length: > 0 })
         {
-            coachQuery = coachQuery.Where(u => u.BranchId == branchId);
+            // چندشعبگی: کاربر در شعبۀ اصلی یا یکی از شعبه‌های اضافی‌اش عضو شمرده می‌شود.
+            coachQuery = coachQuery.Where(UserFilters.InBranches(branchIds));
         }
         var coaches = await coachQuery
             .OrderBy(u => u.Name)
-            .Select(u => new { u.Id, u.Name, u.Role, u.TotalPoints })
+            .Select(u => new { u.Id, u.Name, u.Gender, u.Role, u.TotalPoints })
             .ToListAsync();
 
         var coachIds = coaches.Select(c => c.Id).ToList();
@@ -139,7 +143,8 @@ public class DashboardService : IDashboardService
             return new
             {
                 coachId = c.Id,
-                name = c.Name,
+                // حریم خصوصی: غیر از مدیران (و خودِ شخص) نام کامل دیده نمی‌شود.
+                name = NamePresenter.Present(c.Name, c.Gender, canSeeFullNames || viewerId == c.Id),
                 role = c.Role,
                 totalPoints = c.TotalPoints,
                 reports30d,
@@ -151,7 +156,8 @@ public class DashboardService : IDashboardService
 
         return new
         {
-            branchId,
+            branchId = branchIds is { Length: > 0 } ? (int?)branchIds[0] : null,
+            branchIds,
             totalCoaches = rows.Count,
             activeCoaches = rows.Count(r => !r.inactive),
             inactiveCoaches = rows.Count(r => r.inactive),
@@ -160,7 +166,7 @@ public class DashboardService : IDashboardService
         };
     }
 
-    public async Task<object> GetWeeklyKpisAsync(int? branchId)
+    public async Task<object> GetWeeklyKpisAsync(int[]? branchIds)
     {
         var now = DateTime.UtcNow;
         var weekStart = now.AddDays(-7);
@@ -172,11 +178,11 @@ public class DashboardService : IDashboardService
         var trackerQuery = _db.DailyTrackers.AsQueryable();
         var sessionQuery = _db.Sessions.AsQueryable();
 
-        if (branchId.HasValue)
+        if (branchIds is { Length: > 0 })
         {
-            userQuery = userQuery.Where(u => u.BranchId == branchId);
-            reportQuery = reportQuery.Where(r => r.BranchId == branchId);
-            planQuery = planQuery.Where(p => p.BranchId == branchId);
+            userQuery = userQuery.Where(UserFilters.InBranches(branchIds));
+            reportQuery = reportQuery.Where(r => branchIds.Contains(r.BranchId));
+            planQuery = planQuery.Where(p => branchIds.Contains(p.BranchId));
             var ids = await userQuery.Select(u => u.Id).ToListAsync();
             trackerQuery = trackerQuery.Where(t => ids.Contains(t.InstructorId));
             sessionQuery = sessionQuery.Where(s => ids.Contains(s.InstructorId));
@@ -221,7 +227,7 @@ public class DashboardService : IDashboardService
         };
     }
 
-    public async Task<object> GetEvaluationMetricsAsync(int evaluatorId, int? branchId)
+    public async Task<object> GetEvaluationMetricsAsync(int evaluatorId, int[]? branchIds)
     {
         var now = DateTime.UtcNow;
         var monthStart = now.AddMonths(-1);
@@ -230,9 +236,9 @@ public class DashboardService : IDashboardService
         var sessionQuery = _db.Sessions.AsQueryable();
         var attendanceQuery = _db.Attendances.AsQueryable();
 
-        if (branchId.HasValue)
+        if (branchIds is { Length: > 0 })
         {
-            var userIds = await _db.Users.Where(u => u.BranchId == branchId && u.Active)
+            var userIds = await _db.Users.Where(UserFilters.InBranches(branchIds)).Where(u => u.Active)
                 .Select(u => u.Id).ToListAsync();
             evalQuery = evalQuery.Where(e => userIds.Contains(e.TargetId) || userIds.Contains(e.EvaluatorId));
             sessionQuery = sessionQuery.Where(s => userIds.Contains(s.InstructorId));
@@ -324,12 +330,13 @@ public class DashboardService : IDashboardService
         foreach (var b in branches)
         {
             var userIds = await _db.Users
-                .Where(u => u.BranchId == b.Id && u.Active)
+                .Where(UserFilters.InBranch(b.Id)).Where(u => u.Active)
                 .Select(u => u.Id)
                 .ToListAsync();
 
             var coachCount = await _db.Users
-                .CountAsync(u => u.BranchId == b.Id && u.Active &&
+                .Where(UserFilters.InBranch(b.Id))
+                .CountAsync(u => u.Active &&
                     (RoleNames.CoachLike.Contains(u.Role) || RoleNames.CoachLike.Contains(u.SecondRole!) && u.SecondRoleStatus == "approved" || u.Roles.Any(r => RoleNames.CoachLike.Contains(r.Role) && r.Status == "approved")));
 
             var reports30d = await _db.DailyReports
@@ -371,7 +378,7 @@ public class DashboardService : IDashboardService
         };
     }
 
-    public async Task<object> SendSmartRemindersAsync(int? branchId)
+    public async Task<object> SendSmartRemindersAsync(int[]? branchIds, int viewerId = 0, bool canSeeFullNames = false)
     {
         var now = DateTime.UtcNow;
         var sinceReport = now.AddDays(-7);
@@ -380,14 +387,14 @@ public class DashboardService : IDashboardService
 
         var coachQuery = _db.Users
             .Where(u => u.Active && (RoleNames.CoachLike.Contains(u.Role) || RoleNames.CoachLike.Contains(u.SecondRole!) && u.SecondRoleStatus == "approved" || u.Roles.Any(r => RoleNames.CoachLike.Contains(r.Role) && r.Status == "approved")));
-        if (branchId.HasValue)
+        if (branchIds is { Length: > 0 })
         {
-            coachQuery = coachQuery.Where(u => u.BranchId == branchId);
+            coachQuery = coachQuery.Where(UserFilters.InBranches(branchIds));
         }
 
         var coaches = await coachQuery
             .OrderBy(u => u.Name)
-            .Select(u => new { u.Id, u.Name })
+            .Select(u => new { u.Id, u.Name, u.Gender })
             .ToListAsync();
 
         var result = new List<object>();
@@ -458,7 +465,7 @@ public class DashboardService : IDashboardService
                 result.Add(new
                 {
                     coachId = c.Id,
-                    coachName = c.Name,
+                    coachName = NamePresenter.Present(c.Name, c.Gender, canSeeFullNames || viewerId == c.Id),
                     kind = reportStale ? "report" : "tracker",
                     lastReport = lastReport == default ? null : (DateTime?)lastReport,
                     lastTracker = lastTracker == default ? null : (DateTime?)lastTracker
@@ -470,7 +477,8 @@ public class DashboardService : IDashboardService
         {
             sent,
             skipped,
-            branchId,
+            branchId = branchIds is { Length: > 0 } ? (int?)branchIds[0] : null,
+            branchIds,
             reminded = result
         };
     }
@@ -533,12 +541,16 @@ public class DashboardService : IDashboardService
             .OrderBy(b => b.Name)
             .Select(b => new { b.Id, b.Name })
             .ToListAsync();
-        var coachesByBranch = await _db.Users
-            .Where(u => u.Active && u.BranchId != null
-                && (RoleNames.CoachLike.Contains(u.Role) || RoleNames.CoachLike.Contains(u.SecondRole!) && u.SecondRoleStatus == "approved" || u.Roles.Any(r => RoleNames.CoachLike.Contains(r.Role) && r.Status == "approved")))
-            .GroupBy(u => u.BranchId)
-            .Select(g => new { BranchId = g.Key, Count = g.Count() })
-            .ToDictionaryAsync(x => (int)x.BranchId!, x => x.Count);
+        // مربیان فعال (شعبۀ اصلی + شعبه‌های اضافی برای چندشعبگی).
+        var activeCoachesAll = await _db.Users
+            .Where(u => u.Active && (RoleNames.CoachLike.Contains(u.Role) || RoleNames.CoachLike.Contains(u.SecondRole!) && u.SecondRoleStatus == "approved" || u.Roles.Any(r => RoleNames.CoachLike.Contains(r.Role) && r.Status == "approved")))
+            .Select(u => new { u.Id, u.BranchId })
+            .ToListAsync();
+        var allCoachIds = activeCoachesAll.Select(c => c.Id).ToList();
+        var extraCoachBranches = await _db.UserBranches
+            .Where(ub => allCoachIds.Contains(ub.UserId))
+            .Select(ub => new { ub.UserId, ub.BranchId })
+            .ToListAsync();
         var reportsByBranch = await _db.DailyReports
             .Where(r => r.Date >= since30)
             .GroupBy(r => r.BranchId)
@@ -551,13 +563,27 @@ public class DashboardService : IDashboardService
             .Select(r => r.InstructorId)
             .Distinct()
             .ToListAsync();
-        var activeCoachesByBranch = await _db.Users
-            .Where(u => u.Active && u.BranchId != null
-                && (RoleNames.CoachLike.Contains(u.Role) || RoleNames.CoachLike.Contains(u.SecondRole!) && u.SecondRoleStatus == "approved" || u.Roles.Any(r => RoleNames.CoachLike.Contains(r.Role) && r.Status == "approved"))
-                && activeCoachIds.Contains(u.Id))
-            .GroupBy(u => u.BranchId)
-            .Select(g => new { BranchId = g.Key, Count = g.Count() })
-            .ToDictionaryAsync(x => (int)x.BranchId!, x => x.Count);
+        // شمارش هر مربی در شعبۀ اصلی + شعبه‌های اضافی‌اش (چندشعبگی) — در حافظه.
+        var activeCoachIdSet = activeCoachIds.ToHashSet();
+        var extraByUser = extraCoachBranches
+            .GroupBy(e => e.UserId)
+            .ToDictionary(g => g.Key, g => g.Select(x => x.BranchId).ToList());
+        var coachesByBranch = new Dictionary<int, int>();
+        var activeCoachesByBranch = new Dictionary<int, int>();
+        foreach (var c in activeCoachesAll)
+        {
+            var isActive = activeCoachIdSet.Contains(c.Id);
+            void Add(int bid)
+            {
+                coachesByBranch[bid] = coachesByBranch.GetValueOrDefault(bid) + 1;
+                if (isActive) activeCoachesByBranch[bid] = activeCoachesByBranch.GetValueOrDefault(bid) + 1;
+            }
+            if (c.BranchId is { } b) Add(b);
+            if (extraByUser.TryGetValue(c.Id, out var extras))
+            {
+                foreach (var eb in extras.Where(eb => eb != c.BranchId)) Add(eb);
+            }
+        }
 
         var branchRanking = branches.Select(b =>
         {

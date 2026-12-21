@@ -1,3 +1,4 @@
+using EducationalPlatform.Morabbi.Application.Constants;
 using EducationalPlatform.Morabbi.Application.DTOs;
 using EducationalPlatform.Morabbi.Domain.Entities;
 
@@ -6,15 +7,15 @@ namespace EducationalPlatform.Morabbi.Application.Interfaces;
 public interface ITarbiyatiService
 {
     // ---- Person ----
-    Task<List<Person>> GetPeopleAsync();
-    Task<Person> CreatePersonAsync(CreatePersonRequest request);
-    Task<Person> UpdatePersonAsync(int id, UpdatePersonRequest request);
-    Task DeletePersonAsync(int id);
+    Task<List<Person>> GetPeopleAsync(PeopleScope scope);
+    Task<Person> CreatePersonAsync(CreatePersonRequest request, PeopleScope scope);
+    Task<Person> UpdatePersonAsync(int id, UpdatePersonRequest request, PeopleScope scope);
+    Task DeletePersonAsync(int id, PeopleScope scope);
 
     // ---- Attendance ----
-    Task<List<Attendance>> GetAttendanceAsync(string? date);
-    Task<Attendance> SetAttendanceAsync(int personId, string date, string status);
-    Task<List<Attendance>> GetAttendanceHistoryAsync(int? personId, int days);
+    Task<List<Attendance>> GetAttendanceAsync(string? date, PeopleScope scope);
+    Task<Attendance> SetAttendanceAsync(int personId, string date, string status, string? note, PeopleScope scope);
+    Task<List<Attendance>> GetAttendanceHistoryAsync(int? personId, int days, PeopleScope scope);
 
     // ---- Session ----
     Task<List<Session>> GetSessionsAsync(int? instructorId, bool all);

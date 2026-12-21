@@ -23,9 +23,9 @@ public class MorabbiUserService : IMorabbiUserService
         _audit = audit;
     }
 
-    /// <summary>کاربر + شعبه + نقش‌های تکمیلی (برای ActiveRoles/توکن درست).</summary>
+    /// <summary>کاربر + شعبه + شعبه‌های اضافی + نقش‌های تکمیلی (برای ActiveRoles/توکن/scope درست).</summary>
     private IQueryable<MorabbiUser> UsersWithRoles() =>
-        _db.Users.Include(u => u.Branch).Include(u => u.Roles);
+        _db.Users.Include(u => u.Branch).Include(u => u.Roles).Include(u => u.UserBranches);
 
     public async Task<LocalLoginResponse?> LocalLoginAsync(string phone, string password)
     {

@@ -20,7 +20,13 @@ public record UserListItemDto(
     /// <summary>همۀ نقش‌ها با وضعیت (نقش اصلی + تکمیلی‌ها) — منبع چип‌های UI.</summary>
     List<UserRoleItemDto>? RoleItems = null,
     /// <summary>نقش‌های فعال (تأییدشده) — برای «سوییچ» و فیلتر.</summary>
-    string[]? ActiveRoleList = null
+    string[]? ActiveRoleList = null,
+    /// <summary>جنسیت: male | female | null.</summary>
+    string? Gender = null,
+    /// <summary>شعبه‌های مؤثر کاربر (اصلی + اضافی). برای نقش‌های سراسری خالی است.</summary>
+    int[]? BranchIds = null,
+    /// <summary>نام قابل نمایش با لحاظ حریم خصوصی (غیر از مدیران: «آقای/خانم + نام خانوادگی»).</summary>
+    string? DisplayName = null
 )
 {
     /// <summary>نام نقش اصلی به فارسی (برای نمایش).</summary>
@@ -36,7 +42,9 @@ public record UserListQuery(
     bool OnlyMissingBranch = false,
     bool IncludeInactive = true,
     int Page = 1,
-    int PageSize = 25
+    int PageSize = 25,
+    /// <summary>بیننده مدیر کل/مدیر است؟ (برای پنهان‌سازی نام کوچک در ردیف‌ها).</summary>
+    bool ViewerSeesFullNames = false
 );
 
 public record UserListResult(
@@ -63,7 +71,14 @@ public record UpdateUserRequest(
     /// نقش درخواستی هنگام ثبت‌نام. مقدار = تغییر؛ رشتهٔ خالی = حذف؛ null = دست‌نخورده.
     /// (بازخورد: کاربر نقش اشتباهی انتخاب کرده و مدیر باید بتواند اصلاح کند.)
     /// </summary>
-    string? RequestedRole = null
+    string? RequestedRole = null,
+    /// <summary>جنسیت: male | female | رشتهٔ خالی = حذف.</summary>
+    string? Gender = null,
+    /// <summary>
+    /// مجموعهٔ کاملِ شعبه‌های کاربر (شعبهٔ اصلی = اولین مورد). null = دست‌نخورده.
+    /// برای نقش‌های سراسری نادیده گرفته می‌شود (بی‌شعبه).
+    /// </summary>
+    int[]? BranchIds = null
 );
 
 /// <summary>اعزا/عزل نقش تکمیلی توسط مدیر.</summary>

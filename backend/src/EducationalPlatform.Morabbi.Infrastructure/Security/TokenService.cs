@@ -61,6 +61,20 @@ public class TokenService : ITokenService
         claims.Add(new Claim("exp", (now.ToUnixTimeSeconds() + _lifetimeMinutes * 60L).ToString(), ClaimValueTypes.Integer64));
         claims.Add(new Claim("iat", now.ToUnixTimeSeconds().ToString(), ClaimValueTypes.Integer64));
         if (user.BranchId.HasValue) claims.Add(new Claim("branchId", user.BranchId.Value.ToString()));
+        // شعبه‌های مؤثر (اصلی + اضافی) — مسئول شعبه/مدیر اجرایی می‌توانند چند شعبه داشته باشند.
+        var branchIds = new List<int>();
+        if (user.BranchId.HasValue) branchIds.Add(user.BranchId.Value);
+        if (user.UserBranches is not null)
+        {
+            foreach (var ub in user.UserBranches)
+            {
+                if (ub is not null && ub.BranchId > 0 && !branchIds.Contains(ub.BranchId))
+                {
+                    branchIds.Add(ub.BranchId);
+                }
+            }
+        }
+        if (branchIds.Count > 0) claims.Add(new Claim("branchIds", string.Join(",", branchIds)));
         // علامت «نشست تک‌نقشی» — برای نمایش بنر سوییچ در فرانت (دسترسی واقعی به claimها بستگی دارد).
         if (scoped) claims.Add(new Claim("scoped", "1"));
 

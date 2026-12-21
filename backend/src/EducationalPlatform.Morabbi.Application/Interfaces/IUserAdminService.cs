@@ -7,9 +7,12 @@ namespace EducationalPlatform.Morabbi.Application.Interfaces;
 public interface IUserAdminService
 {
     Task<UserListResult> ListAsync(UserListQuery query);
-    Task<UserListItemDto?> GetAsync(int id);
-    Task<UserListItemDto> UpdateAsync(int id, UpdateUserRequest request, string actorName);
-    Task<UserListItemDto> SetActiveAsync(int id, bool active, string actorName);
+
+    /// <param name="viewerSeesFullNames">بیننده مدیر کل/مدیر است؟ (پنهان‌سازی نام کوچک).</param>
+    /// <param name="viewerId">شناسۀ بیننده — نامِ خودش را کامل می‌بیند.</param>
+    Task<UserListItemDto?> GetAsync(int id, bool viewerSeesFullNames = false, int viewerId = 0);
+    Task<UserListItemDto> UpdateAsync(int id, UpdateUserRequest request, string actorName, bool viewerSeesFullNames = false, int viewerId = 0);
+    Task<UserListItemDto> SetActiveAsync(int id, bool active, string actorName, bool viewerSeesFullNames = false, int viewerId = 0);
     Task<UserListItemDto> SetSecondRoleAsync(int id, string? role, string? status, string actorName);
 
     /// <summary>اعطای نقش تکمیلی (وضعیت پیش‌فرض approved) — چندنقشی واقعی.</summary>
