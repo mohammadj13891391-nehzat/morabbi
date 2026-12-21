@@ -36,6 +36,19 @@ public static class UserFilters
             || u.Roles.Any(r => r.Status == RoleNames.Approved
                 && RoleNames.RequiresBranch.Contains(r.Role)));
 
+    /// <summary>
+    /// کاربر در شعبهٔ مشخص عضو است (شعبهٔ اصلی یا یکی از شعبه‌های اضافی).
+    /// برای فیلترهای «افراد شعبهٔ X» که بعد از چندشعبگی فقط BranchId کافی نیست.
+    /// </summary>
+    public static Expression<Func<MorabbiUser, bool>> InBranch(int branchId) => u =>
+        (u.BranchId != null && u.BranchId == branchId)
+        || u.UserBranches.Any(ub => ub.BranchId == branchId);
+
+    /// <summary>کاربر در یکی از این شعبه‌ها عضو است (اصلی یا اضافی).</summary>
+    public static Expression<Func<MorabbiUser, bool>> InBranches(int[] branchIds) => u =>
+        (u.BranchId != null && branchIds.Contains(u.BranchId.Value))
+        || u.UserBranches.Any(ub => branchIds.Contains(ub.BranchId));
+
     /// <summary>خانوادۀ مربی: مربی، دستیار مربی، مربی یار.</summary>
     public static Expression<Func<MorabbiUser, bool>> CoachLike =>
         HasAnyRole(RoleNames.CoachLike);

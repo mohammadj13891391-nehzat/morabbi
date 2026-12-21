@@ -23,12 +23,13 @@ public static class RolePermissions
     /// <summary>مدیران ستادی.</summary>
     private static readonly string[] HQ = { RoleNames.Admin, RoleNames.Manager };
 
-    /// <summary>مدیران شعبه به بالا.</summary>
-    private static readonly string[] BranchUp = { RoleNames.Admin, RoleNames.Manager, RoleNames.BranchManager };
+    /// <summary>مدیران شعبه به بالا (مسئول شعبه + مدیر اجرایی شعبه + مدیران ستادی).</summary>
+    private static readonly string[] BranchUp =
+        { RoleNames.Admin, RoleNames.Manager, RoleNames.BranchManager, RoleNames.BranchExecManager };
 
     /// <summary>ارزیاب و بالاتر (مسیرهای بررسی/تأیید).</summary>
     private static readonly string[] Reviewers =
-        { RoleNames.Admin, RoleNames.Manager, RoleNames.BranchManager, RoleNames.Evaluator };
+        { RoleNames.Admin, RoleNames.Manager, RoleNames.BranchManager, RoleNames.BranchExecManager, RoleNames.Evaluator };
 
     public static readonly IReadOnlyList<RoleCapability> Capabilities = new List<RoleCapability>
     {
@@ -163,9 +164,10 @@ public static class RolePermissions
     /// <summary>ستون‌های ماتریس با برچسب فارسی و توضیح دامنه.</summary>
     public static readonly IReadOnlyList<RoleColumn> Columns = new List<RoleColumn>
     {
-        new(RoleNames.Admin, RoleNames.Label(RoleNames.Admin), false, "سراسر سامانه"),
-        new(RoleNames.Manager, RoleNames.Label(RoleNames.Manager), false, "سراسر سامانه"),
-        new(RoleNames.BranchManager, RoleNames.Label(RoleNames.BranchManager), false, "فقط شعبهٔ خودش"),
+        new(RoleNames.Admin, RoleNames.Label(RoleNames.Admin), false, "سراسر سامانه (بدون شعبه)"),
+        new(RoleNames.Manager, RoleNames.Label(RoleNames.Manager), false, "سراسر سامانه (بدون شعبه)"),
+        new(RoleNames.BranchManager, RoleNames.Label(RoleNames.BranchManager), false, "شعبه‌های خودش (حداکثر ۲)"),
+        new(RoleNames.BranchExecManager, RoleNames.Label(RoleNames.BranchExecManager), false, "شعبه‌های خودش (حداکثر ۲)"),
         new(RoleNames.Evaluator, RoleNames.Label(RoleNames.Evaluator), false, "شعبه/مربیان تحت ارزیابی"),
         new(RoleNames.BrothersSkillsSupervisor, RoleNames.Label(RoleNames.BrothersSkillsSupervisor), false, "شعبه‌های پسرانه"),
         new(RoleNames.SistersSkillsSupervisor, RoleNames.Label(RoleNames.SistersSkillsSupervisor), false, "شعبه‌های دخترانه"),

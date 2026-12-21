@@ -27,7 +27,7 @@ public class UserAdminService : IUserAdminService
     }
 
     private IQueryable<MorabbiUser> UsersWithRoles() =>
-        _db.Users.Include(u => u.Branch).Include(u => u.Roles);
+        _db.Users.Include(u => u.Branch).Include(u => u.Roles).Include(u => u.UserBranches);
 
     public async Task<UserListResult> ListAsync(UserListQuery query)
     {
@@ -58,7 +58,7 @@ public class UserAdminService : IUserAdminService
         }
         if (query.BranchId.HasValue)
         {
-            q = q.Where(u => u.BranchId == query.BranchId);
+            q = q.Where(UserFilters.InBranch(query.BranchId.Value));
         }
         if (!string.IsNullOrWhiteSpace(query.ApprovalStatus))
         {
@@ -81,20 +81,20 @@ public class UserAdminService : IUserAdminService
             .Take(size)
             .ToListAsync();
 
-        return new UserListResult(rows.Select(ToItem).ToList(), total, pendingCount,
+        return new UserListResult(rows.Select(u => ToItem(u, query.ViewerSeesFullNames)).ToList(), total, pendingCount,
             missingBranchCount, inactiveCount, pendingSecondRoleCount);
     }
 
-    public async Task<UserListItemDto?> GetAsync(int id)
+    public async Task<UserListItemDto?> GetAsync(int id, bool viewerSeesFullNames = false, int viewerId = 0)
     {
         var user = await UsersWithRoles().FirstOrDefaultAsync(u => u.Id == id);
-        return user is null ? null : ToItem(user);
+        return user is null ? null : ToItem(user, viewerSeesFullNames, viewerId);
     }
 
     public async Task<MorabbiUser?> FindRawAsync(int id) =>
         await _db.Users.Include(u => u.Roles).FirstOrDefaultAsync(u => u.Id == id);
 
-    public async Task<UserListItemDto> UpdateAsync(int id, UpdateUserRequest request, string actorName)
+    public async Task<UserListItemDto> UpdateAsync(int id, UpdateUserRequest request, string actorName, bool viewerSeesFullNames = false, int viewerId = 0)
     {
         var user = await UsersWithRoles().FirstOrDefaultAsync(u => u.Id == id)
             ?? throw new KeyNotFoundException("کاربر پیدا نشد.");
@@ -104,13 +104,13 @@ public class UserAdminService : IUserAdminService
             user.Name = request.Name.Trim();
         }
 
-        if (request.BranchId.HasValue && request.BranchId.Value != user.BranchId)
+        await ApplyBranchesAsync(user, request);
+
+        // جنسیت — برای نمایش «آقای/خانم + نام خانوادگی». رشتهٔ خالی = حذف.
+        if (request.Gender is not null)
         {
-            if (!await _db.Branches.AnyAsync(b => b.Id == request.BranchId.Value))
-            {
-                throw new InvalidOperationException("شعبۀ انتخابی در سامانه وجود ندارد.");
-            }
-            user.BranchId = request.BranchId;
+            var g = request.Gender.Trim().ToLowerInvariant();
+            user.Gender = g is "male" or "female" ? g : null;
         }
         if (request.MaktabId.HasValue)
         {
@@ -184,12 +184,71 @@ public class UserAdminService : IUserAdminService
             }
         }
 
+        // نقش‌های سراسری (مدیر کل/مدیر/مسئول قرآن) بی‌شعبه‌اند — هر شعبه‌ای پاک می‌شود.
+        EnforceBranchlessIfGlobal(user);
+
         user.UpdatedAt = DateTime.UtcNow;
         await _db.SaveChangesAsync();
-        return ToItem(user);
+        return ToItem(user, viewerSeesFullNames, viewerId);
     }
 
-    public async Task<UserListItemDto> SetActiveAsync(int id, bool active, string actorName)
+    /// <summary>
+    /// هم‌راستایی شعبه‌ها با درخواست مدیر: مجموعهٔ کاملِ <c>BranchIds</c> (یا ستون قدیمی
+    /// تک‌شعبه) نوشته می‌شود؛ اولین مورد = شعبهٔ اصلی، بقیه در جدول user_branches.
+    /// </summary>
+    private async Task ApplyBranchesAsync(MorabbiUser user, UpdateUserRequest request)
+    {
+        // رشتهٔ خالی/آرایهٔ خالی = حذف همهٔ شعبه؛ null = دست‌نخورده؛ وگرنه فهرست کامل.
+        var requested = request.BranchIds is not null
+            ? request.BranchIds.Where(b => b > 0).Distinct().ToList()
+            : request.BranchId.HasValue ? new List<int> { request.BranchId.Value } : null;
+        if (requested is null) return;
+
+        // خانوادۀ مربی فقط یک شعبه (داده‌های تربیتی‌شان به یک شعبه تعلق می‌گیرد).
+        if (requested.Count > 1 && user.ActiveRoles().Any(RoleNames.RequiresBranch.Contains))
+        {
+            throw new InvalidOperationException("خانوادۀ مربی فقط می‌تواند به یک شعبه متصل باشد.");
+        }
+
+        if (requested.Count > 0)
+        {
+            var exists = await _db.Branches.Where(b => requested.Contains(b.Id)).CountAsync();
+            if (exists != requested.Count)
+            {
+                throw new InvalidOperationException("شعبۀ انتخابی در سامانه وجود ندارد.");
+            }
+        }
+
+        var oldSummary = string.Join(",", (new List<int> { user.BranchId ?? -1 })
+            .Concat(user.UserBranches.Select(ub => ub.BranchId)).OrderBy(x => x));
+        var newSummary = string.Join(",", requested);
+        if (oldSummary == newSummary) return;
+
+        user.BranchId = requested.Count > 0 ? requested[0] : null;
+        user.UserBranches.RemoveAll(ub => !requested.Contains(ub.BranchId));
+        foreach (var bid in requested.Skip(1))
+        {
+            if (!user.UserBranches.Any(ub => ub.BranchId == bid))
+            {
+                user.UserBranches.Add(new UserBranch { UserId = user.Id, BranchId = bid });
+            }
+        }
+
+        await _audit.LogAsync("user.branches", user.Id, null, user.Name, oldSummary, newSummary, "تغییر شعبه‌های کاربر");
+    }
+
+    /// <summary>اگر نقش مؤثرِ کاربر سراسری است، باید بی‌شعبه باشد (شعبهٔ اصلی + اضافی).</summary>
+    private static void EnforceBranchlessIfGlobal(MorabbiUser user)
+    {
+        if (!RoleNames.IsGlobalScope(user.EffectiveRole())) return;
+        if (user.BranchId is not null) user.BranchId = null;
+        if (user.UserBranches.Count > 0)
+        {
+            user.UserBranches.Clear();
+        }
+    }
+
+    public async Task<UserListItemDto> SetActiveAsync(int id, bool active, string actorName, bool viewerSeesFullNames = false, int viewerId = 0)
     {
         var user = await UsersWithRoles().FirstOrDefaultAsync(u => u.Id == id)
             ?? throw new KeyNotFoundException("کاربر پیدا نشد.");
@@ -199,7 +258,7 @@ public class UserAdminService : IUserAdminService
         await _audit.LogAsync(active ? "user.activate" : "user.deactivate", user.Id, null, actorName,
             old.ToString(), active.ToString(), null);
         await _db.SaveChangesAsync();
-        return ToItem(user);
+        return ToItem(user, viewerSeesFullNames, viewerId);
     }
 
     public async Task<UserListItemDto> SetSecondRoleAsync(int id, string? role, string? status, string actorName)
@@ -230,6 +289,7 @@ public class UserAdminService : IUserAdminService
             throw new InvalidOperationException("این نقش اصلی کاربر است و نیازی به اعطا ندارد.");
         }
         await SetRoleStatusAsync(user, role, status, actorName);
+        EnforceBranchlessIfGlobal(user);
         user.UpdatedAt = DateTime.UtcNow;
         await _db.SaveChangesAsync();
         return new UserRolesResult(RoleItems(user), user.ActiveRoles(), MessageFor(status));
@@ -408,6 +468,7 @@ public class UserAdminService : IUserAdminService
         _db.Notifications.RemoveRange(_db.Notifications.Where(n => n.UserId == id));
         _db.PushSubscriptions.RemoveRange(_db.PushSubscriptions.Where(p => p.UserId == id));
         _db.UserRoles.RemoveRange(_db.UserRoles.Where(r => r.UserId == id));
+        _db.UserBranches.RemoveRange(_db.UserBranches.Where(b => b.UserId == id));
 
         _db.Users.Remove(user);
         await _audit.LogAsync("user.delete", id, null, actorName, user.Name, null, "حساب حذف شد");
@@ -417,8 +478,35 @@ public class UserAdminService : IUserAdminService
 
     private static List<UserRoleItemDto> RoleItems(MorabbiUser u) => UserRoleWriter.Items(u);
 
-    private static UserListItemDto ToItem(MorabbiUser u) => new(
-        u.Id, u.Name, u.Phone, u.NationalId, u.Role, u.SecondRole, u.SecondRoleStatus,
-        u.RequestedRole, u.BranchId, u.Branch?.Name, u.TrainingLoop, u.ApprovalStatus, u.Active,
-        u.CreatedAt, u.SecondRoleRequestedAt, RoleItems(u), u.ActiveRoles());
+    private static int[] BranchIdsOf(MorabbiUser u)
+    {
+        var ids = new List<int>();
+        if (u.BranchId.HasValue) ids.Add(u.BranchId.Value);
+        if (u.UserBranches is not null)
+        {
+            foreach (var ub in u.UserBranches)
+            {
+                if (ub is not null && ub.BranchId > 0 && !ids.Contains(ub.BranchId))
+                {
+                    ids.Add(ub.BranchId);
+                }
+            }
+        }
+        return ids.ToArray();
+    }
+
+    /// <summary>
+    /// DTO ردیف کاربر. نام نمایشی (<c>DisplayName</c>) با قانون حریم خصوصی ساخته می‌شود:
+    /// مدیر کل/مدیر و خودِ کاربر نام کامل می‌بینند؛ بقیه «آقای/خانم + نام خانوادگی».
+    /// </summary>
+    private static UserListItemDto ToItem(MorabbiUser u, bool viewerSeesFullNames = false, int viewerId = 0)
+    {
+        var canSeeFull = viewerSeesFullNames || (viewerId > 0 && viewerId == u.Id);
+        return new UserListItemDto(
+            u.Id, u.Name, u.Phone, u.NationalId, u.Role, u.SecondRole, u.SecondRoleStatus,
+            u.RequestedRole, u.BranchId, u.Branch?.Name, u.TrainingLoop, u.ApprovalStatus, u.Active,
+            u.CreatedAt, u.SecondRoleRequestedAt, RoleItems(u), u.ActiveRoles(),
+            u.Gender, BranchIdsOf(u),
+            NamePresenter.Present(u.Name, u.Gender, canSeeFull));
+    }
 }

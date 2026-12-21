@@ -19,7 +19,11 @@ public record AuthUserDto(
     string? SecondRoleStatus = null,
     string? BranchName = null,
     /// <summary>همۀ نقش‌های کاربر (اصلی + تکمیلی) با وضعیت — منبع نمایش UI.</summary>
-    List<UserRoleItemDto>? RoleItems = null
+    List<UserRoleItemDto>? RoleItems = null,
+    /// <summary>جنسیت: male | female | null — برای عنوان «آقای/خانم».</summary>
+    string? Gender = null,
+    /// <summary>شعبه‌های مؤثر کاربر (اصلی + اضافی) — برای نقش‌های سراسری خالی.</summary>
+    int[]? BranchIds = null
 )
 {
     /// <summary>نقش‌های واقعی کاربر (نقش اصلی + نقش دوم تأییدشده + تکمیلی تأییدشده).</summary>

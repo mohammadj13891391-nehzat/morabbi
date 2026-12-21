@@ -13,6 +13,15 @@ public class Person
     [Column(TypeName = "nvarchar(200)")]
     public string Name { get; set; } = string.Empty;
 
+    /// <summary>شعبهٔ متعلق به این متربی (null = هنوز تخصیص داده نشده — فقط کادر مرکزی می‌بیند).</summary>
+    public int? BranchId { get; set; }
+
+    [ForeignKey(nameof(BranchId))]
+    public Branch? Branch { get; set; }
+
+    [NotMapped]
+    public string? BranchName { get; set; }
+
     [Column(TypeName = "nvarchar(20)")]
     public string? Code { get; set; }
 

@@ -1,4 +1,5 @@
 ﻿using EducationalPlatform.Morabbi.Application.Constants;
+using EducationalPlatform.Morabbi.Application.Extensions;
 using EducationalPlatform.Morabbi.Application.Interfaces;
 using EducationalPlatform.Morabbi.Domain.Entities;
 using Microsoft.AspNetCore.Authorization;
@@ -27,8 +28,11 @@ public class DashboardController : MorabbiControllerBase
             return Unauthorized(GenericErrorMessages.Unauthorized);
         }
         var role = SessionRole(current);
-        var branchId = role == RoleNames.BranchManager ? (current.BranchId ?? CurrentBranchId) : CurrentBranchId;
-        return Ok(await _dashboardService.GetSummaryAsync(current.Id, role, branchId));
+        // مدیران شعبه: شعبه‌های خودشان (یک یا چند). بقیه: همان رفتار پیشین (claim/دیتابیس).
+        var branchIds = RoleNames.BranchAdmins.Contains(role)
+            ? UserBranchScope.Resolve(current, role).BranchIds.ToArray()
+            : (current.BranchId ?? CurrentBranchId) is { } bid ? new[] { bid } : null;
+        return Ok(await _dashboardService.GetSummaryAsync(current.Id, role, branchIds));
     }
 
     [HttpGet("branch-team")]
@@ -43,9 +47,10 @@ public class DashboardController : MorabbiControllerBase
         {
             return StatusCode(StatusCodes.Status403Forbidden, GenericErrorMessages.Forbidden);
         }
-        var scope = EffectiveBranch(current, branchId);
-        if (scope == NoBranch) return NoBranchScope();
-        return Ok(await _dashboardService.GetBranchTeamAsync(scope));
+        var scope = EffectiveBranchIds(current, branchId);
+        if (IsNoBranch(scope)) return NoBranchScope();
+        var canSeeFull = HasRole(RoleNames.Admin, RoleNames.Manager);
+        return Ok(await _dashboardService.GetBranchTeamAsync(scope, current.Id, canSeeFull));
     }
 
     [HttpGet("weekly-kpis")]
@@ -60,8 +65,8 @@ public class DashboardController : MorabbiControllerBase
         {
             return StatusCode(StatusCodes.Status403Forbidden, GenericErrorMessages.Forbidden);
         }
-        var scope = EffectiveBranch(current, branchId);
-        if (scope == NoBranch) return NoBranchScope();
+        var scope = EffectiveBranchIds(current, branchId);
+        if (IsNoBranch(scope)) return NoBranchScope();
         return Ok(await _dashboardService.GetWeeklyKpisAsync(scope));
     }
 
@@ -77,8 +82,8 @@ public class DashboardController : MorabbiControllerBase
         {
             return StatusCode(StatusCodes.Status403Forbidden, GenericErrorMessages.Forbidden);
         }
-        var scope = EffectiveBranch(current, branchId);
-        if (scope == NoBranch) return NoBranchScope();
+        var scope = EffectiveBranchIds(current, branchId);
+        if (IsNoBranch(scope)) return NoBranchScope();
         return Ok(await _dashboardService.GetEvaluationMetricsAsync(current.Id, scope));
     }
 
@@ -107,9 +112,11 @@ public class DashboardController : MorabbiControllerBase
         {
             return StatusCode(StatusCodes.Status403Forbidden, GenericErrorMessages.Forbidden);
         }
-        var scope = EffectiveBranch(current, branchId);
-        if (scope == NoBranch) return NoBranchScope();
-        return Ok(await _dashboardService.SendSmartRemindersAsync(scope));
+        var scope = EffectiveBranchIds(current, branchId);
+        if (IsNoBranch(scope)) return NoBranchScope();
+        var remindedViewer = current.Id;
+        return Ok(await _dashboardService.SendSmartRemindersAsync(scope, remindedViewer,
+            HasRole(RoleNames.Admin, RoleNames.Manager)));
     }
 
     /// <summary>گزارش راهبرده — دید ستادی؛ فقط مدیر/ادمین.</summary>
@@ -126,16 +133,18 @@ public class DashboardController : MorabbiControllerBase
     }
 
     /// <summary>
-    /// شعبۀ مؤثر خواندن گزارش. مدیر/ادمین: همان پارامتر درخواستی (سراسری).
-    /// مسئول شعبه: همیشه شعبۀ خودش — اگر شعبه نداشته باشد <see cref="NoBranch"/> («هیچ»، نه سراسری).
-    /// سایر نقش‌های ستادی (ارزیاب/ناظر): شعبۀ خودش اگر دارد، در غیر این صورت سراسری.
+    /// دامنۀ مؤثرِ خواندن دادهٔ شعبه‌ای.
+    /// مدیر/ادمین: همان پارامتر درخواستی (سراسری یا یک شعبهٔ مشخص).
+    /// مدیران شعبه (مسئول شعبه + مدیر اجرایی): همیشه شعبه‌های خودش — بی‌شعبه = «هیچ».
+    /// سایر نقش‌های ستادی (ارزیاب/ناظر): شعبهٔ خودش اگر دارد، در غیر این صورت سراسری.
     /// </summary>
-    private int? EffectiveBranch(MorabbiUser current, int? requested)
+    private int[]? EffectiveBranchIds(MorabbiUser current, int? requested)
     {
         var role = SessionRole(current);
-        if (role is RoleNames.Admin or RoleNames.Manager) return requested;
-        var own = current.BranchId ?? CurrentBranchId;
-        if (role == RoleNames.BranchManager) return own ?? NoBranch;
-        return own;
+        if (role is RoleNames.Admin or RoleNames.Manager)
+            return requested.HasValue ? new[] { requested.Value } : null;
+        return UserBranchScope.Resolve(current, role).Ids;
     }
+
+    private static bool IsNoBranch(int[]? ids) => ids is { Length: 0 };
 }

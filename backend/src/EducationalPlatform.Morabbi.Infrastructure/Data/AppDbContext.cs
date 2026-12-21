@@ -33,6 +33,7 @@ public class AppDbContext : DbContext
     public DbSet<PolicyBranch> PolicyBranches => Set<PolicyBranch>();
     public DbSet<UserFeedback> UserFeedbacks => Set<UserFeedback>();
     public DbSet<UserRole> UserRoles => Set<UserRole>();
+    public DbSet<UserBranch> UserBranches => Set<UserBranch>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     public DbSet<FeedbackVote> FeedbackVotes => Set<FeedbackVote>();
     public DbSet<RefBook> RefBooks => Set<RefBook>();
@@ -92,6 +93,22 @@ public class AppDbContext : DbContext
                 .WithMany(u => u.Roles)
                 .HasForeignKey(e => e.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // چند-شعبگی: شعبه‌های اضافی (غیر از BranchId اصلی). حذف کاربر → حذف ردیف‌ها؛
+        // حذف شعبه درحالی‌که کاربری آن را مسئولیتی دارد، مسدود می‌شود (Restrict).
+        modelBuilder.Entity<UserBranch>(entity =>
+        {
+            entity.HasKey(e => new { e.UserId, e.BranchId });
+            entity.HasIndex(e => e.BranchId);
+            entity.HasOne(e => e.User)
+                .WithMany(u => u.UserBranches)
+                .HasForeignKey(e => e.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(e => e.Branch)
+                .WithMany()
+                .HasForeignKey(e => e.BranchId)
+                .OnDelete(DeleteBehavior.Restrict);
         });
 
         // دفتر ممیزی: رد‌گیری «چه کسی، کی، چه کرد».
@@ -190,6 +207,12 @@ public class AppDbContext : DbContext
         modelBuilder.Entity<Person>(entity =>
         {
             entity.HasIndex(e => e.Name);
+            entity.HasIndex(e => e.BranchId);
+            // فرد به شعبه تعلق دارد؛ حذف شعبه، افراد را یتیم نمی‌کند (بدون تخصیص می‌شوند).
+            entity.HasOne(e => e.Branch)
+                .WithMany()
+                .HasForeignKey(e => e.BranchId)
+                .OnDelete(DeleteBehavior.SetNull);
         });
 
         modelBuilder.Entity<Attendance>(entity =>

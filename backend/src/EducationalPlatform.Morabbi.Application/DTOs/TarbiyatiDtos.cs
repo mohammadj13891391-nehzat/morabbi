@@ -11,7 +11,8 @@ public record CreatePersonRequest(
     string? Grade,
     string Group,
     string? JoinDate,
-    string? Note
+    string? Note,
+    int? BranchId = null
 );
 
 public record UpdatePersonRequest(
@@ -22,7 +23,8 @@ public record UpdatePersonRequest(
     string? Grade,
     string? Group,
     string? JoinDate,
-    string? Note
+    string? Note,
+    int? BranchId = null
 );
 
 // ===== Session =====

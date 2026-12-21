@@ -8,6 +8,8 @@ public static class RoleNames
     public const string Admin = "admin";
     public const string Manager = "manager";
     public const string BranchManager = "branch_manager";
+    /// <summary>مدیر اجرایی شعبه — دسترسی‌های همان «مسئول شعبه»، با مسئولیت همزمان چند شعبه.</summary>
+    public const string BranchExecManager = "branch_exec_manager";
     public const string Coach = "coach";
     public const string InstructorAssistant = "instructor_assistant";
     /// <summary>مربی یار — یارِ مربی در حلقه، سطح دسترسی هم‌خانوادهٔ مربی.</summary>
@@ -24,18 +26,18 @@ public static class RoleNames
 
     public static readonly string[] All =
     {
-        Admin, Manager, BranchManager, Coach, InstructorAssistant, CoachAssistant,
+        Admin, Manager, BranchManager, BranchExecManager, Coach, InstructorAssistant, CoachAssistant,
         Evaluator, BrothersSkillsSupervisor, SistersSkillsSupervisor,
         QuranOfficer, QuranOfficerBrothers, QuranOfficerSisters
     };
 
     public static readonly string[] Staff =
     {
-        Admin, Manager, BranchManager, Evaluator, BrothersSkillsSupervisor, SistersSkillsSupervisor,
+        Admin, Manager, BranchManager, BranchExecManager, Evaluator, BrothersSkillsSupervisor, SistersSkillsSupervisor,
         QuranOfficer, QuranOfficerBrothers, QuranOfficerSisters
     };
 
-    public const string StaffRoles = "admin,manager,branch_manager,evaluator,brothers_skills_supervisor,sisters_skills_supervisor,quran_officer,quran_officer_brothers,quran_officer_sisters";
+    public const string StaffRoles = "admin,manager,branch_manager,branch_exec_manager,evaluator,brothers_skills_supervisor,sisters_skills_supervisor,quran_officer,quran_officer_brothers,quran_officer_sisters";
 
     /// <summary>
     /// کادر تربیتی: Staff + خانوادۀ مربی. برای عملیات روزمرۀ کار با متربیان
@@ -52,6 +54,13 @@ public static class RoleNames
     public static readonly string[] CoachLike = { Coach, InstructorAssistant, CoachAssistant };
 
     /// <summary>
+    /// مدیران شعبه: «مسئول شعبه» + «مدیر اجرایی شعبه» — دسترسی‌ها یکسان‌اند و هر دو
+    /// می‌توانند همزمان مسئول چند شعبه باشند.
+    /// </summary>
+    public static readonly string[] BranchAdmins = { BranchManager, BranchExecManager };
+    public const string BranchAdminRoles = "branch_manager,branch_exec_manager";
+
+    /// <summary>
     /// نقش‌های شعبه‌ای که ابلاغ سیاست به آن‌ها می‌رود: مسئول شعبه + خانوادۀ مربی.
     /// (جدا از <see cref="RequiresBranch"/>، چون «مسئول شعبه» دیگر شعبه‌الزامی نیست
     /// ولی همچنان مخاطب ابلاغ است.)
@@ -60,10 +69,24 @@ public static class RoleNames
 
     /// <summary>
     /// این نقش‌ها حتماً باید به یک شعبه متصل باشند (در ثبت‌نام و ویرایش).
-    /// نکته: «مسئول شعبه» عمداً خارج است — با تصمیم محصول، مدیران از الزام انتخاب شعبه آزادند؛
-    /// دامنهٔ دید مسئول شعبۀ بی‌شعبه «هیچ» است (نه سراسری) — به همان دلیل در سرویس‌ها empty-safe شده.
+    /// نکته: «مسئول شعبه» و «مدیر اجرایی» عمداً خارج‌اند — با تصمیم محصول، مدیران از
+    /// الزام انتخاب شعبه آزادند؛ دامنهٔ دید آن‌ها وقتی بی‌شعبه‌اند «هیچ» است (نه سراسری)
+    /// — به همان دلیل در سرویس‌ها empty-safe شده.
     /// </summary>
     public static readonly string[] RequiresBranch = { Coach, InstructorAssistant, CoachAssistant };
+
+    /// <summary>
+    /// نقش‌های «سراسری»: قلمروی آن‌ها کل سامانه است و به شعبه متصل نمی‌شوند
+    /// (مدیر کل، مدیر، و سه نقش مسئول قرآن). در فرم کاربر، فیلد شعبه برای این‌ها پنهان است.
+    /// </summary>
+    public static readonly string[] GlobalScope =
+    {
+        Admin, Manager, QuranOfficer, QuranOfficerBrothers, QuranOfficerSisters
+    };
+
+    /// <summary>آیا این نقش قلمرو سراسری دارد (بدون شعبه)؟</summary>
+    public static bool IsGlobalScope(string? role) =>
+        !string.IsNullOrWhiteSpace(role) && GlobalScope.Contains(role);
 
     /// <summary>
     /// ترتیب اولویت نقش‌ها؛ هرچه جلوتر، دسترسی فراگیرتر.
@@ -71,7 +94,7 @@ public static class RoleNames
     /// </summary>
     private static readonly string[] PrivilegeOrder =
     {
-        Admin, Manager, BranchManager, Evaluator,
+        Admin, Manager, BranchManager, BranchExecManager, Evaluator,
         BrothersSkillsSupervisor, SistersSkillsSupervisor,
         QuranOfficer, QuranOfficerBrothers, QuranOfficerSisters,
         Coach, InstructorAssistant, CoachAssistant
@@ -88,6 +111,7 @@ public static class RoleNames
         [Admin] = "مدیر کل",
         [Manager] = "مدیر",
         [BranchManager] = "مسئول شعبه",
+        [BranchExecManager] = "مدیر اجرایی شعبه",
         [Coach] = "مربی",
         [InstructorAssistant] = "دستیار مربی",
         [CoachAssistant] = "مربی یار",

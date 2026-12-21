@@ -75,6 +75,18 @@ public abstract class MorabbiControllerBase : ControllerBase
     }
 
     /// <summary>
+    /// دامنۀ شعبه‌ای مؤثرِ کاربر جاری — ورودیِ واحدِ همهٔ فیلترهای شعبه‌ای.
+    /// نقش‌های سراسری (مدیر کل/مدیر/مسئول قرآن) = سراسری (null)؛
+    /// مدیران شعبه = یک یا چند شعبهٔ خودشان؛ بی‌شعبه = خالی («هیچ»).
+    /// </summary>
+    protected async Task<BranchScope> CurrentBranchScopeAsync()
+    {
+        var current = await GetCurrentUserAsync();
+        if (current is null) return BranchScope.None;
+        return UserBranchScope.Resolve(current, SessionRole(current));
+    }
+
+    /// <summary>
     /// نشست تک‌نقشی (سوییچ نقش). در این حالت توکن فقط یک claim «role» دارد، پس
     /// گاردها و فیلترهای سرویس باید همان نقش را مبنا بگیرند — محدودیت واقعی، نه ظاهری.
     /// </summary>

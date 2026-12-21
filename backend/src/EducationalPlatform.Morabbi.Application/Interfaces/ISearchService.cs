@@ -8,7 +8,8 @@ public record GlobalSearchResult(List<SearchHit> Reports, List<SearchHit> Lesson
 
 public interface ISearchService
 {
-    Task<GlobalSearchResult> SearchAsync(string q, int userId, string role, int? branchId, int perType = 10);
+    /// <param name="branchIds">null=سراسری؛ خالی=هیچ (مدیران شعبهٔ بی‌شعبه)؛ وگرنه فهرست شعبه‌ها.</param>
+    Task<GlobalSearchResult> SearchAsync(string q, int userId, string role, int[]? branchIds, int perType = 10);
 }
 
 /// <summary>
