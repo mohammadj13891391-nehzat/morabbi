@@ -53,6 +53,14 @@ describe('prefillFromText — طرح درس', () => {
 });
 
 describe('prefillFromText — گزارش', () => {
+  it('تیتر شماره‌دار با نقطه («۱. موضوع») را هم می‌شناسد (بازخورد #۴۵)', () => {
+    const f: Record<string, string> = {};
+    const doc = ['۱. موضوع', 'جلسهٔ آموزش صبر', '۲. نتیجه', 'بچه‌ها صبر را در بازی تمرین کردند'].join('\n');
+    prefillFromText(doc, REPORT_RULES, (k) => f[k] ?? '', (k, v) => (f[k] = v));
+    expect(f.subject).toBe('جلسهٔ آموزش صبر');
+    expect(f.content).toBe('بچه‌ها صبر را در بازی تمرین کردند');
+  });
+
   it('چالش/راهکار/پیشنهاد را تفکیک می‌کند', () => {
     const f: Record<string, string> = {};
     const doc = ['موضوع: جلسهٔ معارفه', 'شرح', 'جلسه ساعت ۱۷ برگزار شد', 'چالش‌ها', 'بی‌حوصلی دو نفر', 'راهکارها', 'بازی معرفی'].join('\n');

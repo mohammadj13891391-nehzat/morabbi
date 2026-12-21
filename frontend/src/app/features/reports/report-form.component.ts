@@ -745,12 +745,25 @@ export class ReportFormComponent implements OnInit, OnDestroy {
         fields[k] = v;
       }
     );
-    if (res.leftover && !fields.content.trim()) {
-      fields.content = res.leftover;
-      res.filled.push('متن گزارش (بدون تیتر)');
+    // متنِ بدون تیتر: در اولین کادر خالیِ مفید بریز (بازخورد #۴۵ — «پیش‌پر کردن عمل نمی‌کند»)
+    const leftover = res.leftover.trim();
+    if (leftover.length >= 10) {
+      const fallback: Array<[keyof ReportForm, string]> = [
+        ['content', 'شرح فعالیت‌ها (متن بدون تیتر)'],
+        ['summary', 'خلاصه (متن بدون تیتر)'],
+        ['recommendations', 'پیشنهادها (متن بدون تیتر)'],
+        ['challenges', 'چالش‌ها (متن بدون تیتر)'],
+        ['solutions', 'راهکارها (متن بدون تیتر)'],
+        ['pedagogicalNotes', 'نکات تربیتی (متن بدون تیتر)']
+      ];
+      const hit = fallback.find(([k]) => !(fields[k as string] ?? '').trim());
+      if (hit) {
+        fields[hit[0]] = leftover;
+        res.filled.push(hit[1]);
+      }
     }
     if (res.filled.length === 0) {
-      this.info.set(`${source}: فیلد خالیِ قابل‌پرکردنی یافت نشد (تیترهای آشنا در متن نبود).`);
+      this.info.set(`${source}: کادر خالیِ مناسبی برای متن پیدا نشد — همهٔ کادرهای اصلی از قبل پر بودند.`);
       return;
     }
     const extra = res.skipped.length ? ` — ${res.skipped.length} کادر پر بود و دست‌نخورده ماند.` : '';
@@ -799,6 +812,8 @@ export class ReportFormComponent implements OnInit, OnDestroy {
       this.ready.set(true);
     }
     this.showBranch.set(this.auth.isStaff());
+    // خط مبنا برای خودکارذخیره: بدون تغییر واقعی، «پیش‌نویس ذخیره شد» نمایش داده نشود (بازخورد #۲۴)
+    this.lastDraftJson = JSON.stringify(this.form);
     this.autoTimer = setInterval(() => this.autoTick(), 10_000);
   }
 

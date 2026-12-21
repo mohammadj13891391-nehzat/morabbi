@@ -732,8 +732,10 @@ export class LessonPlanFormComponent implements OnInit, OnDestroy {
         fields[k] = v;
       }
     );
-    if (res.leftover && !fields.contentOutline.trim()) {
-      fields.contentOutline = res.leftover;
+    // متنِ بدون تیتر: اگر «طرح محتوا» خالی بود، همان‌جا بریز (بازخورد #۴۵)
+    const leftover = res.leftover.trim();
+    if (leftover.length >= 10 && !fields.contentOutline.trim()) {
+      fields.contentOutline = leftover;
       res.filled.push('طرح محتوا (متن بدون تیتر)');
     }
     if (res.filled.length === 0) {
@@ -790,6 +792,8 @@ export class LessonPlanFormComponent implements OnInit, OnDestroy {
       this.ready.set(true);
     }
     this.showBranch.set(this.auth.isStaff());
+    // خط مبنا برای خودکارذخیره: بدون تغییر واقعی، «پیش‌نویس ذخیره شد» نمایش داده نشود (بازخورد #۲۴)
+    this.lastDraftJson = JSON.stringify(this.form);
     this.autoTimer = setInterval(() => this.autoTick(), 10_000);
   }
 

@@ -158,5 +158,5 @@ export const REPORT_RULES: PrefillRule[] = [
   { key: 'evaluationSelf', label: 'ارزیابی خود', keywords: ['خودارزیابی', 'ارزیابی خود'] },
   { key: 'quranRefs', label: 'ارجاعات قرآنی', keywords: ['آيات', 'قران'] },
   { key: 'hadithRefs', label: 'ارجاعات حدیثی', keywords: ['احاديث', 'روايات', 'حديث'] },
-  { key: 'content', label: 'شرح فعالیت‌ها', keywords: ['شرح', 'روند', 'فعالیتها', 'گزارش جلسه', 'گزارش روز'] }
+  { key: 'content', label: 'شرح فعالیت‌ها', keywords: ['شرح', 'روند', 'فعالیتها', 'گزارش جلسه', 'گزارش روز', 'نتیجه', 'نتایج'] }
 ];
