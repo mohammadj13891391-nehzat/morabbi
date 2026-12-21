@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { AuthService } from '../../core/services/api.service';
 import { Branch, Maktab, UpdateUserPayload, UserListItem, UserListResult, UserRoleItem } from '../../core/models/morabbi.models';
-import { ALL_ROLES, BRANCH_REQUIRED_ROLES, roleLabel as roleLabelFn } from '../../core/utils/labels';
+import { ALL_ROLES, BRANCH_ADMIN_ROLES, BRANCH_REQUIRED_ROLES, roleLabel as roleLabelFn } from '../../core/utils/labels';
 
 const LOOPS = ['مبانی', 'تأسیس', 'تعالی'];
 const SECOND_ROLE_STATUS = [
@@ -19,6 +19,10 @@ interface EditForm {
   secondRole: string;
   secondRoleStatus: string;
   branchId: number | null;
+  /** شعبه‌های اضافی (فقط مدیران شعبه — شعبهٔ اصلی جداگانه انتخاب می‌شود). */
+  extraBranchIds: number[];
+  /** جنسیت: male | female | '' = بدون ثبت. */
+  gender: string;
   maktabId: number | null;
   trainingLoop: string;
   approvalStatus: string;
@@ -129,6 +133,7 @@ interface EditForm {
             </td>
             <td>
               <span *ngIf="u.branchName || u.branchId">{{ u.branchName || '#' + u.branchId }}</span>
+              <span class="note" *ngIf="extraBranchNames(u).length">+ {{ extraBranchNames(u).join('، ') }}</span>
               <span class="warn" *ngIf="!u.branchId && needsBranch(u.role)">بدون شعبه</span>
             </td>
             <td>{{ u.trainingLoop || '—' }}</td>
@@ -176,15 +181,23 @@ interface EditForm {
         </div>
         <div class="field">
           <label>نقش اصلی</label>
-          <select name="eRole" [(ngModel)]="form.role" (ngModelChange)="onFormRoleChange()">
+          <select name="eRole" [(ngModel)]="form.role" (ngModelChange)="onFormRoleChange(); onFormRoleChangeClearExtras()">
             <option *ngFor="let r of allRoles" [value]="r">{{ roleLabel(r) }}</option>
           </select>
         </div>
         <div class="field">
           <label>شعبه <span class="req" *ngIf="formNeedsBranch()"> (ضروری)</span></label>
-          <select name="eBranch" [(ngModel)]="form.branchId">
+          <select name="eBranch" [(ngModel)]="form.branchId" (ngModelChange)="onFormBranchChange()">
             <option [ngValue]="null">— بدون شعبه —</option>
             <option *ngFor="let b of branches()" [ngValue]="b.id">{{ b.name }}</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>جنسیت</label>
+          <select name="eGender" [(ngModel)]="form.gender">
+            <option value="">— انتخاب نشده —</option>
+            <option value="male">مرد</option>
+            <option value="female">زن</option>
           </select>
         </div>
         <div class="field">
@@ -221,6 +234,18 @@ interface EditForm {
           <select name="eSecondStatus" [(ngModel)]="form.secondRoleStatus">
             <option *ngFor="let s of secondRoleStatuses" [value]="s.value">{{ s.label }}</option>
           </select>
+        </div>
+      </div>
+
+      <!-- شعبه‌های اضافی (فقط مدیران شعبه) -->
+      <div class="extra-branches" *ngIf="branchAdminRoles.includes(form.role)">
+        <span class="extra-title">شعبه‌های اضافی (مدیران شعبه می‌توانند همزمان مسئول چند شعبه باشند)</span>
+        <div class="branch-checks">
+          <label class="check" *ngFor="let b of extraBranchOptions()">
+            <input type="checkbox" [checked]="form.extraBranchIds.includes(b.id)" (change)="toggleExtraBranch(b.id)" />
+            {{ b.name }}
+          </label>
+          <span class="note" *ngIf="extraBranchOptions().length === 0">شعبهٔ دیگری در سامانه نیست.</span>
         </div>
       </div>
 
@@ -449,6 +474,23 @@ interface EditForm {
       color: #c53030;
       font-size: 12px;
     }
+    .extra-branches {
+      margin-top: 12px;
+      padding: 10px 12px;
+      border: 1px dashed var(--lp-muted, #a0aec0);
+      border-radius: 8px;
+    }
+    .extra-title {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+    .branch-checks {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 16px;
+    }
     .edit-actions {
       display: flex;
       gap: 8px;
@@ -462,6 +504,7 @@ export class UsersAdminComponent implements OnInit {
   readonly canManage = this.auth.isAdminManager();
 
   readonly allRoles = ALL_ROLES;
+  readonly branchAdminRoles = BRANCH_ADMIN_ROLES;
   readonly loops = LOOPS;
   readonly secondRoleStatuses = SECOND_ROLE_STATUS;
   readonly roleLabel = roleLabelFn;
@@ -705,6 +748,9 @@ export class UsersAdminComponent implements OnInit {
       secondRole: user.secondRole ?? '',
       secondRoleStatus: user.secondRoleStatus ?? 'approved',
       branchId: user.branchId,
+      // شعبه‌های اضافی = همهٔ شعبه‌های مؤثر به‌جز شعبهٔ اصلی.
+      extraBranchIds: (user.branchIds ?? []).filter((id) => id !== user.branchId),
+      gender: user.gender ?? '',
       maktabId: null,
       trainingLoop: user.trainingLoop ?? '',
       approvalStatus: user.approvalStatus,
@@ -725,11 +771,51 @@ export class UsersAdminComponent implements OnInit {
       secondRole: '',
       secondRoleStatus: 'approved',
       branchId: null,
+      extraBranchIds: [],
+      gender: '',
       maktabId: null,
       trainingLoop: '',
       approvalStatus: 'approved',
       active: true
     };
+  }
+
+  /** با تغییر نقش: غیر از مدیران شعبه، شعبهٔ اضافی معنا ندارد. */
+  onFormRoleChangeClearExtras(): void {
+    if (!BRANCH_ADMIN_ROLES.includes(this.form.role)) {
+      this.form.extraBranchIds = [];
+    }
+  }
+
+  /** اگر شعبهٔ اصلی روی یکی از شعبه‌های اضافی بیفتد، آن را از فهرست اضافی حذف کن. */
+  onFormBranchChange(): void {
+    const main = this.form.branchId;
+    if (main !== null) {
+      const i = this.form.extraBranchIds.indexOf(main);
+      if (i >= 0) this.form.extraBranchIds.splice(i, 1);
+    }
+  }
+
+  toggleExtraBranch(id: number): void {
+    const list = this.form.extraBranchIds;
+    const i = list.indexOf(id);
+    if (i >= 0) list.splice(i, 1);
+    else list.push(id);
+  }
+
+  /** گزینه‌های چک‌باکس: همهٔ شعبه‌ها به‌جز شعبهٔ اصلیِ فعلی فرم. */
+  extraBranchOptions(): Branch[] {
+    return this.branches().filter((b) => b.id !== this.form.branchId);
+  }
+
+  /** نام شعبه‌های اضافی یک ردیف (برای ستون «شعبه» جدول). */
+  extraBranchNames(u: UserListItem): string[] {
+    return (u.branchIds ?? [])
+      .filter((id) => id !== u.branchId)
+      .map((id) => {
+        const b = this.branches().find((x) => x.id === id);
+        return b ? b.name : `#${id}`;
+      });
   }
 
   saveEdit(): void {
@@ -747,6 +833,8 @@ export class UsersAdminComponent implements OnInit {
       name: this.form.name.trim(),
       role: this.form.role,
       branchId: this.form.branchId,
+      // رشتهٔ خالی = حذف جنسیت در بکند (null = دست‌نخورده).
+      gender: this.form.gender,
       trainingLoop: this.form.trainingLoop || null,
       approvalStatus: this.form.approvalStatus,
       active: this.form.active,
@@ -754,6 +842,16 @@ export class UsersAdminComponent implements OnInit {
       secondRoleStatus: this.form.secondRole ? this.form.secondRoleStatus : null
     };
     if (this.form.maktabId) payload.maktabId = this.form.maktabId;
+    // چندشعبگی: فقط مدیران شعبه — مجموعهٔ کامل (اصلی + اضافی) هم‌راستا می‌شود.
+    // نقش‌های دیگر بر اساس field قدیمیِ branchId عمل می‌کنند تا شعبه‌ها دست‌نخورده بمانند.
+    if (BRANCH_ADMIN_ROLES.includes(this.form.role)) {
+      const ids = new Set<number>();
+      if (this.form.branchId !== null) ids.add(this.form.branchId);
+      for (const id of this.form.extraBranchIds) {
+        if (id !== null && id !== this.form.branchId) ids.add(id);
+      }
+      payload.branchIds = [...ids];
+    }
 
     this.saving.set(true);
     this.auth.adminUpdateUser(user.id, payload).subscribe({
