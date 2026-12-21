@@ -58,6 +58,12 @@ export interface UserListItem {
   roleItems?: UserRoleItem[];
   /** نقش‌های فعال (تأییدشده) — برای «سوییچ» و فیلتر. */
   activeRoleList?: string[];
+  /** جنسیت: male | female | null. */
+  gender?: string | null;
+  /** شعبه‌های مؤثر کاربر (اصلی + اضافی). برای نقش‌های سراسری خالی است. */
+  branchIds?: number[];
+  /** نام قابل نمایش با لحاظ حریم خصوصی. */
+  displayName?: string | null;
 }
 
 /** ستون نقش در ماتریس دسترسی (GET /api/roles/matrix). */
@@ -110,6 +116,13 @@ export interface UpdateUserPayload {
   trainingLoop?: string | null;
   active?: boolean;
   approvalStatus?: string;
+  /** جنسیت: male | female | '' = حذف. */
+  gender?: string | null;
+  /**
+   * مجموعۀ کاملِ شعبه‌های کاربر (شعبهٔ اصلی = اولین مورد).
+   * null/غیاب = دست‌نخورده. برای نقش‌های سراسری نادیده گرفته می‌شود.
+   */
+  branchIds?: number[] | null;
 }
 
 export interface DeleteUserResult {

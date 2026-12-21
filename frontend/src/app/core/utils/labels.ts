@@ -10,6 +10,7 @@ export const ROLE_LABELS: Record<string, string> = {
   admin: 'مدیر سامانه',
   manager: 'مسئول مرکزی',
   branch_manager: 'مسئول شعبه',
+  branch_exec_manager: 'مدیر اجرایی شعبه',
   coach: 'مربی',
   instructor_assistant: 'دستیار مربی',
   coach_assistant: 'مربی یار',
@@ -28,10 +29,13 @@ export const REQUESTABLE_ROLES = [
 
 // همۀ نقش‌ها — برای فیلتر و ویرایش توسط مدیر.
 export const ALL_ROLES = [
-  'admin', 'manager', 'branch_manager', 'coach', 'coach_assistant', 'instructor_assistant',
-  'evaluator', 'brothers_skills_supervisor', 'sisters_skills_supervisor',
+  'admin', 'manager', 'branch_manager', 'branch_exec_manager', 'coach', 'coach_assistant',
+  'instructor_assistant', 'evaluator', 'brothers_skills_supervisor', 'sisters_skills_supervisor',
   'quran_officer', 'quran_officer_brothers', 'quran_officer_sisters'
 ];
+
+// مدیران شعبه: «مسئول شعبه» + «مدیر اجرایی شعبه» — هر دو می‌توانند همزمان چند شعبه داشته باشند.
+export const BRANCH_ADMIN_ROLES = ['branch_manager', 'branch_exec_manager'];
 
 // این نقش‌ها حتماً به شعبه نیاز دارند (همان RoleNames.RequiresBranch در بکند).
 // ⚠️ branch_manager در این فهرست نیست: مسئول شعبه‌ای که هنوز شعبه ندارد، «بدون دامنه»
