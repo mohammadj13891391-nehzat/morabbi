@@ -41,6 +41,14 @@ export interface LoginResponse {
   user: AuthUserDto;
 }
 
+/** مسئول/مدیر اجرایی یک شعبه — پاسخ /api/users/me/branch-managers (بازخورد #۲۰). */
+export interface BranchManagerInfo {
+  id: number;
+  name: string;
+  phone: string;
+  role: string;
+}
+
 /** رکورد فهرست «مدیریت کاربران» (UserListItemDto در بکند). */
 export interface UserListItem {
   id: number;

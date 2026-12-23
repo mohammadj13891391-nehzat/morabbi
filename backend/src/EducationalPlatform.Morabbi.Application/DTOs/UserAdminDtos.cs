@@ -85,6 +85,9 @@ public record UpdateUserRequest(
     int[]? BranchIds = null
 );
 
+/// <summary>مسئول/مدیر اجرایی یک شعبه — برای «ارتباط با مسؤول شعبه» (بازخورد #۲۰).</summary>
+public record BranchManagerDto(int Id, string Name, string Phone, string Role);
+
 /// <summary>اعزا/عزل نقش تکمیلی توسط مدیر.</summary>
 public record ManageRoleRequest(
     string? Role,

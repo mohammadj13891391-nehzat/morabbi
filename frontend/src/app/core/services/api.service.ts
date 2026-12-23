@@ -15,6 +15,7 @@ import {
   AwardRecognitionPayload,
   BoardEntry,
   Branch,
+  BranchManagerInfo,
   ChangePasswordPayload,
   UpdateBookPayload,
   CreateBranchPayload,
@@ -298,6 +299,11 @@ export class AuthService {
   /** فهرست کوتاه شعب برای فرم‌ها (نیاز به لاگین ندارد). */
   publicBranches(): Observable<{ id: number; name: string }[]> {
     return this.http.get<{ id: number; name: string }[]>(`${this.base}/api/branches/public`);
+  }
+
+  /** مسئولین شعبۀ کاربر جاری — برای کارت «ارتباط با مسؤول شعبه» (بازخورد #۲۰). */
+  myBranchManagers(): Observable<BranchManagerInfo[]> {
+    return this.http.get<BranchManagerInfo[]>(`${this.base}/api/users/me/branch-managers`);
   }
 
   approveUser(payload: ApproveUserPayload): Observable<AuthUserDto> {
