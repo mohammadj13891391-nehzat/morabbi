@@ -37,6 +37,17 @@ public static class PhoneNormalizer
     }
 
     /// <summary>
+    /// شمارهٔ تلفن با ارقام لاتین (فارسی/عربی→لاتین، بدون فاصله/جداکننده)؛ بدون رقم = null.
+    /// (بازخورد #34: فاصلهٔ انتهایی و ارقام فارسی در تلفن‌های ثبت‌شده.)
+    /// </summary>
+    public static string? CleanPhone(string? input)
+    {
+        if (string.IsNullOrWhiteSpace(input)) return null;
+        var digits = DigitsOnly(input);
+        return digits.Length == 0 ? null : digits;
+    }
+
+    /// <summary>
     /// جستجوی کاربر با هر دو شکل ممکن: مقدار نرمال‌شده و مقدار خام (کاربران قدیمیِ نرمال‌نشده).
     /// </summary>
     public static string[] PhoneLookupCandidates(string? raw)

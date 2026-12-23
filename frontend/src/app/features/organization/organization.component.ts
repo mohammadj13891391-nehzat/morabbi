@@ -10,6 +10,7 @@ import {
   Maktab
 } from '../../core/models/morabbi.models';
 import { roleLabel as roleLabelFn } from '../../core/utils/labels';
+import { normalizePhone } from '../../core/utils/phone';
 
 interface MaktabForm {
   name: string;
@@ -114,7 +115,7 @@ interface BranchForm {
             </div>
             <div class="field">
               <label>تلفن</label>
-              <input name="bPhone" [(ngModel)]="branchForm.phone" dir="ltr" />
+              <input name="bPhone" [(ngModel)]="branchForm.phone" dir="ltr" (blur)="normalizeBranchPhone()" />
             </div>
           </div>
           <div class="grid-2">
@@ -322,12 +323,17 @@ export class OrganizationComponent implements OnInit {
     this.branchEditing.set(false);
   }
 
+  /** یکدست‌سازی تلفن شعبه هنگام ترک فیلد (بازخورد #34). */
+  normalizeBranchPhone(): void {
+    this.branchForm.phone = normalizePhone(this.branchForm.phone);
+  }
+
   saveBranch(): void {
     const payload: CreateBranchPayload = {
       name: this.branchForm.name.trim(),
       code: this.branchForm.code.trim(),
       address: this.branchForm.address || null,
-      phone: this.branchForm.phone || null,
+      phone: normalizePhone(this.branchForm.phone) || null,
       maktabId: this.branchForm.maktabId,
       isBoys: this.branchForm.isBoys
     };
