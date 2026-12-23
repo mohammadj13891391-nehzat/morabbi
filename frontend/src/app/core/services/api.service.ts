@@ -406,6 +406,11 @@ export class AuthService {
     return this.http.post<FeedbackVoteResult>(`${this.base}/api/feedback/${id}/vote`, null);
   }
 
+  /** ویرایش متن بازخورد توسط صاحب آن (تا زمانی که بسته نشده باشد). */
+  editMyFeedback(id: number, message: string): Observable<FeedbackItem> {
+    return this.http.patch<FeedbackItem>(`${this.base}/api/feedback/${id}/edit`, { message });
+  }
+
   adminListFeedback(params: {
     status?: string;
     category?: string;

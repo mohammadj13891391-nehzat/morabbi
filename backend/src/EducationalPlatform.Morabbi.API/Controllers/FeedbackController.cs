@@ -96,6 +96,26 @@ public class FeedbackController : MorabbiControllerBase
         return Ok(new { marked = await _feedback.MarkSeenAsync(current.Id) });
     }
 
+    /// <summary>ویرایش متن توسط صاحب بازخورد (تا زمانی که بسته نشده باشد).</summary>
+    [HttpPatch("{id:int}/edit")]
+    public async Task<IActionResult> EditMy(int id, [FromBody] EditFeedbackRequest request)
+    {
+        var current = await GetCurrentUserAsync();
+        if (current is null) return Unauthorized(GenericErrorMessages.Unauthorized);
+        try
+        {
+            return Ok(await _feedback.EditMyAsync(id, current.Id, request.Message ?? string.Empty));
+        }
+        catch (KeyNotFoundException)
+        {
+            return NotFound(GenericErrorMessages.NotFound);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
+
     /// <summary>پیوست تصویر (png/jpg/webp، حداکثر ۲ مگابایت) به بازخورد خودم.</summary>
     [HttpPost("{id:int}/screenshot")]
     [RequestSizeLimit(3 * 1024 * 1024)]

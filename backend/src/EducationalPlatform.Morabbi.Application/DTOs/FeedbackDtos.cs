@@ -51,6 +51,9 @@ public record FeedbackListResult(
 /// <summary>ویرایش توسط مدیر (فیلدهای null دست نمی‌خورند).</summary>
 public record UpdateFeedbackRequest(string? Status, string? Priority, string? AdminNote, bool? IsHelpful);
 
+/// <summary>ویرایش متن توسط صاحب بازخورد.</summary>
+public record EditFeedbackRequest(string? Message);
+
 public record FeedbackCategoryStat(string Category, int Total, int Open);
 
 public record FeedbackMonthStat(string Month, int Received, int Resolved);

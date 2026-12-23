@@ -262,8 +262,30 @@ import {
             <span class="chip status" [class]="'status-' + f.status">{{ statusLabel(f.status) }}</span>
             <span class="muted date">{{ formatDate(f.createdAt) }}</span>
             <span class="muted" *ngIf="f.resolvedBy">— {{ f.resolvedBy }}</span>
+            <span class="mine-actions">
+              <button class="btn btn-secondary btn-sm" type="button" *ngIf="f.hasScreenshot" (click)="viewScreenshot(f)">
+                تصویر ارسالی
+              </button>
+              <button class="btn btn-secondary btn-sm" type="button" *ngIf="!isClosed(f.status)" (click)="startEdit(f)">
+                ویرایش متن
+              </button>
+            </span>
           </div>
-          <div class="vote-message">{{ f.message }}</div>
+          <div class="vote-message" *ngIf="editingId() !== f.id">{{ f.message }}</div>
+          <div class="edit-box" *ngIf="editingId() === f.id">
+            <textarea
+              [(ngModel)]="editText"
+              rows="4"
+              maxlength="4000"
+              placeholder="متن بازخورد را ویرایش کنید…"
+            ></textarea>
+            <div class="edit-actions">
+              <button class="btn btn-sm" type="button" [disabled]="savingEditId() === f.id" (click)="saveEdit(f)">
+                {{ savingEditId() === f.id ? 'ذخیره…' : 'ذخیره تغییرات' }}
+              </button>
+              <button class="btn btn-secondary btn-sm" type="button" (click)="cancelEdit()">انصراف</button>
+            </div>
+          </div>
           <div class="admin-note" *ngIf="f.adminNote">یادداشت مدیر: {{ f.adminNote }}</div>
         </li>
       </ul>
@@ -542,6 +564,27 @@ import {
       border-radius: 10px;
       padding: 8px 12px;
     }
+    .mine-actions {
+      margin-inline-start: auto;
+      display: inline-flex;
+      gap: 6px;
+    }
+    .edit-box textarea {
+      width: 100%;
+      box-sizing: border-box;
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      padding: 8px 10px;
+      font: inherit;
+      font-size: 13px;
+      line-height: 1.7;
+      margin-top: 4px;
+    }
+    .edit-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 8px;
+    }
     .admin-note {
       margin-top: 6px;
       font-size: 12px;
@@ -610,6 +653,9 @@ export class FeedbackComponent implements OnInit {
   readonly votingId = signal<number | null>(null);
   readonly shotUrl = signal<string | null>(null);
   readonly shotFor = signal<number | null>(null);
+  readonly editingId = signal<number | null>(null);
+  readonly savingEditId = signal<number | null>(null);
+  editText = '';
 
   search = '';
   statusFilter = '';
@@ -638,6 +684,43 @@ export class FeedbackComponent implements OnInit {
 
   loadMine(): void {
     this.auth.myFeedback().subscribe({ next: (l) => this.mine.set(l), error: (e) => this.fail(e) });
+  }
+
+  isClosed(status: string): boolean {
+    return status === 'resolved' || status === 'rejected';
+  }
+
+  /** شروع ویرایش متن یک بازخورد من (بازخورد #۲۷). */
+  startEdit(f: FeedbackItem): void {
+    this.editingId.set(f.id);
+    this.editText = f.message;
+  }
+
+  cancelEdit(): void {
+    this.editingId.set(null);
+    this.editText = '';
+  }
+
+  saveEdit(f: FeedbackItem): void {
+    const message = this.editText.trim();
+    if (!message) {
+      this.error.set('متن بازخورد نمی‌تواند خالی باشد.');
+      return;
+    }
+    this.savingEditId.set(f.id);
+    this.error.set(null);
+    this.auth.editMyFeedback(f.id, message).subscribe({
+      next: (updated) => {
+        this.savingEditId.set(null);
+        this.editingId.set(null);
+        this.mine.update((list) => list.map((x) => (x.id === updated.id ? updated : x)));
+        this.info.set('متن بازخورد ویرایش شد.');
+      },
+      error: (e) => {
+        this.savingEditId.set(null);
+        this.fail(e);
+      }
+    });
   }
 
   loadCommunity(): void {

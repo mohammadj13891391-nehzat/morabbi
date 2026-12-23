@@ -377,6 +377,61 @@ public class FeedbackTests : IDisposable
         Assert.False(await _feedback.TrySendWeeklyDigestAsync());
     }
 
+    // ===== ویرایش متن توسط صاحب =====
+
+    [Fact]
+    public async Task EditMy_UpdatesMessage_AndSetsUpdatedAt()
+    {
+        var author = await SeedUserAsync("نویسنده");
+        var feedback = await SeedFeedbackAsync(author.Id, message: "متن اولیه");
+
+        var dto = await _feedback.EditMyAsync(feedback.Id, author.Id, "  متن اصلاح‌شده  ");
+
+        Assert.Equal("متن اصلاح‌شده", dto.Message);
+        Assert.NotNull(dto.UpdatedAt);
+    }
+
+    [Fact]
+    public async Task EditMy_RejectsNonOwner()
+    {
+        var author = await SeedUserAsync("نویسنده");
+        var stranger = await SeedUserAsync("غریبه");
+        var feedback = await SeedFeedbackAsync(author.Id);
+
+        await Assert.ThrowsAsync<KeyNotFoundException>(() =>
+            _feedback.EditMyAsync(feedback.Id, stranger.Id, "متن دیگر"));
+    }
+
+    [Fact]
+    public async Task EditMy_RejectsEmptyMessage()
+    {
+        var author = await SeedUserAsync();
+        var feedback = await SeedFeedbackAsync(author.Id);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            _feedback.EditMyAsync(feedback.Id, author.Id, "   "));
+    }
+
+    [Fact]
+    public async Task EditMy_RejectsClosedFeedback()
+    {
+        var author = await SeedUserAsync();
+        var feedback = await SeedFeedbackAsync(author.Id, status: "resolved");
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            _feedback.EditMyAsync(feedback.Id, author.Id, "ویرایش بعد از حل"));
+    }
+
+    [Fact]
+    public async Task EditMy_RejectsOversizedMessage()
+    {
+        var author = await SeedUserAsync();
+        var feedback = await SeedFeedbackAsync(author.Id);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            _feedback.EditMyAsync(feedback.Id, author.Id, new string('خ', 4001)));
+    }
+
     // ===== نشان پاسخ تازه، بازخورد مفید و نرخ رسیدگی =====
 
     [Fact]

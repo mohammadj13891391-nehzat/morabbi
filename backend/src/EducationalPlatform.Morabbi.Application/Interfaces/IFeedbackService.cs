@@ -9,6 +9,9 @@ public interface IFeedbackService
     /// <summary>بازخوردهای خود کاربر.</summary>
     Task<List<FeedbackItemDto>> GetMineAsync(int userId);
 
+    /// <summary>ویرایش متن بازخورد توسط صاحب آن (تا زمانی که بسته نشده باشد).</summary>
+    Task<FeedbackItemDto> EditMyAsync(int id, int userId, string message);
+
     /// <summary>بازخوردهای در جریان (همهٔ کاربران) برای رأی دادن.</summary>
     Task<List<FeedbackItemDto>> GetCommunityAsync(int userId);
 
