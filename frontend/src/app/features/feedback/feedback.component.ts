@@ -252,7 +252,7 @@ import {
     <div class="card">
       <div class="card-head">
         <h2>بازخوردهای من</h2>
-        <span class="muted">وضعیت رسیدگی و پاسخ مدیر به بازخوردهایتان.</span>
+        <span class="muted">وضعیت رسیدگی و پاسخ مدیر؛ پاسخ‌ها تنها برای شما و مسؤول سامانه قابل مشاهده است.</span>
       </div>
       <div class="empty" *ngIf="mine().length === 0">هنوز بازخوردی نفرستاده‌اید.</div>
       <ul class="mine-list">
