@@ -147,7 +147,7 @@ import { BRANCH_REQUIRED_ROLES, REQUESTABLE_ROLES, roleLabel as roleLabelFn } fr
       align-items: center;
       gap: 10px;
       flex-wrap: wrap;
-      border: 1px solid #e5e7eb;
+      border: 1px solid var(--lp-border);
       border-radius: 10px;
       padding: 8px 12px;
     }

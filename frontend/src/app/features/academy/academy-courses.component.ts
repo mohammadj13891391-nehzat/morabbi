@@ -104,11 +104,11 @@ import { toFaDigits } from '../../core/utils/jalali';
     .weeks { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; margin: 12px 0; }
     .week {
       display: flex; align-items: center; gap: 8px; padding: 8px 10px;
-      border-radius: 10px; border: 1px solid #e2e8f0; background: #f8fafc; font-size: 13px;
+      border-radius: 10px; border: 1px solid var(--lp-border); background: var(--lp-surface-2); font-size: 13px;
     }
     .week.passed { border-color: #86efac; background: #f0fdf4; }
     .week.rejected { border-color: #fca5a5; background: #fef2f2; }
-    .week.submitted { border-color: #93c5fd; background: #eff6ff; }
+    .week.submitted { border-color: #93c5fd; background: var(--lp-info-bg); }
     .week-no {
       flex: 0 0 24px; height: 24px; border-radius: 50%; background: #1e293b; color: #fff;
       display: inline-flex; align-items: center; justify-content: center; font-size: 12px;

@@ -98,8 +98,8 @@ import { toFaDigits } from '../../core/utils/jalali';
       background: #1e293b; color: #fff; border-radius: 999px; padding: 2px 12px; font-size: 12px;
     }
     .l-content {
-      white-space: pre-wrap; font-family: inherit; font-size: 13px; background: #f8fafc;
-      border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px 12px; margin: 10px 0 0;
+      white-space: pre-wrap; font-family: inherit; font-size: 13px; background: var(--lp-surface-2);
+      border: 1px solid var(--lp-border); border-radius: 10px; padding: 10px 12px; margin: 10px 0 0;
     }
     .l-task { margin: 8px 0 0; font-size: 13px; }
     .submit { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }

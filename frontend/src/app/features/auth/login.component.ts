@@ -13,6 +13,7 @@ import { isValidMobile, normalizePhone } from '../../core/utils/phone';
   template: `
     <div class="login-wrap">
       <div class="login-card">
+        <img class="login-logo" src="assets/logo-256.png" alt="نشان مربی" />
         <div class="login-brand">مربی</div>
         <div class="login-sub" *ngIf="mode() === 'login'">سامانه تربیت مربیان</div>
         <div class="login-sub" *ngIf="mode() === 'register'">ثبت‌نام در سامانه</div>
@@ -98,6 +99,15 @@ import { isValidMobile, normalizePhone } from '../../core/utils/phone';
       padding: 30px;
       width: 100%;
       max-width: 400px;
+    }
+    .login-logo {
+      display: block;
+      width: 76px;
+      height: 76px;
+      margin: 0 auto 10px;
+      border-radius: 16px;
+      object-fit: cover;
+      box-shadow: var(--lp-shadow);
     }
     .login-brand {
       font-size: 28px;

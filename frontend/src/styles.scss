@@ -1,22 +1,53 @@
+/* تم روشن (بازخورد #۱۱: رنگ روشن‌تر + گزینهٔ حالت شب) */
 :root {
-  --lp-bg: #f4f6f5;
+  --lp-bg: #f7f9f8;
   --lp-surface: #ffffff;
-  --lp-sidebar: #10201a;
-  --lp-sidebar-text: #cfe0d8;
-  --lp-sidebar-active: #1d3a2f;
-  --lp-primary: #14604a;
-  --lp-primary-hover: #0f4a39;
-  --lp-accent: #c9a227;
+  --lp-surface-2: #f1f5f3; /* پس‌زمینۀ ملایم درون کارت: hover، ردیف‌های جفت، جعبه‌های فرعی */
+  --lp-sidebar: #16302a;
+  --lp-sidebar-text: #d8e6df;
+  --lp-sidebar-active: #21493b;
+  --lp-primary: #15755a;
+  --lp-primary-hover: #105c46;
+  --lp-accent: #d4af37;
   --lp-text: #1c2622;
   --lp-muted: #6b7a74;
   --lp-border: #dde5e1;
   --lp-danger: #b3372f;
+  --lp-danger-bg: #fdecec;
   --lp-success: #1e7e4e;
+  --lp-success-bg: #e4f4ec;
   --lp-warning: #a66a00;
+  --lp-warning-bg: #fdf6e3;
   --lp-info: #2b6cb0;
+  --lp-info-bg: #e8f0fb;
   --lp-radius: 10px;
   --lp-shadow: 0 1px 3px rgba(16, 32, 26, 0.08);
   --lp-font: 'Vazirmatn', Tahoma, 'Segoe UI', sans-serif;
+}
+
+/* تم شب: با data-theme="dark" روی <html> فعال می‌شود (theme.service.ts) */
+html[data-theme='dark'] {
+  --lp-bg: #0e1411;
+  --lp-surface: #18211d;
+  --lp-surface-2: #212c26;
+  --lp-sidebar: #0a0f0d;
+  --lp-sidebar-text: #b9c9c1;
+  --lp-sidebar-active: #21402f;
+  --lp-primary: #2fa57c;
+  --lp-primary-hover: #3bb98c;
+  --lp-accent: #e3c14f;
+  --lp-text: #e6efe9;
+  --lp-muted: #9aa9a1;
+  --lp-border: #2a3730;
+  --lp-danger: #e0655c;
+  --lp-danger-bg: #3a1f1d;
+  --lp-success: #43b581;
+  --lp-success-bg: #17301f;
+  --lp-warning: #d9a03a;
+  --lp-warning-bg: #33270f;
+  --lp-info: #6aa3e0;
+  --lp-info-bg: #152737;
+  --lp-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
 }
 
 * {
@@ -175,7 +206,7 @@ label {
   padding: 10px 12px;
   border: 1px solid var(--lp-border);
   border-radius: var(--lp-radius);
-  background: #f7f9f8;
+  background: var(--lp-surface-2);
 }
 
 .book-title {
@@ -206,7 +237,7 @@ label {
   font-size: 13px;
   line-height: 1.9;
   white-space: pre-wrap;
-  background: #fbfcfb;
+  background: var(--lp-surface-2);
   max-height: 260px;
   overflow-y: auto;
 }
@@ -217,38 +248,38 @@ label {
   border-radius: 999px;
   font-size: 12px;
   font-weight: 500;
-  background: #e8ede9;
+  background: var(--lp-surface-2);
   color: var(--lp-muted);
 }
 
 .badge-draft {
-  background: #e8ede9;
+  background: var(--lp-surface-2);
   color: var(--lp-muted);
 }
 
 .badge-submitted,
 .badge-under_review {
-  background: #dbeafe;
+  background: var(--lp-info-bg);
   color: var(--lp-info);
 }
 
 .badge-approved {
-  background: #dcfce7;
+  background: var(--lp-success-bg);
   color: var(--lp-success);
 }
 
 .badge-returned {
-  background: #fee2e2;
+  background: var(--lp-danger-bg);
   color: var(--lp-danger);
 }
 
 .badge-pending {
-  background: #fef3c7;
+  background: var(--lp-warning-bg);
   color: var(--lp-warning);
 }
 
 .badge-rejected {
-  background: #fee2e2;
+  background: var(--lp-danger-bg);
   color: var(--lp-danger);
 }
 
@@ -310,7 +341,7 @@ table.lp-table {
 }
 
 .lp-table tr.clickable:hover {
-  background: #f7faf8;
+  background: var(--lp-surface-2);
 }
 
 .alert {
@@ -321,18 +352,18 @@ table.lp-table {
 }
 
 .alert-error {
-  background: #fee2e2;
+  background: var(--lp-danger-bg);
   color: var(--lp-danger);
 }
 
 .alert-success {
-  background: #dcfce7;
+  background: var(--lp-success-bg);
   color: var(--lp-success);
 }
 
 .alert-info {
-  background: #dbeafe;
-  color: #1e40af;
+  background: var(--lp-info-bg);
+  color: var(--lp-info);
 }
 
 .ai-result {

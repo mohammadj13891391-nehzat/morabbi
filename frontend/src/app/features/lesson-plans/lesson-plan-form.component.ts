@@ -187,12 +187,12 @@ const emptyForm = (): PlanForm => ({
       .autosave-chip { font-size: 12px; color: #2e7d32; margin-top: 4px; }
       .why-card { background: #fbf9f4; }
       .why-quote { font-size: 14px; line-height: 1.9; }
-      .ai-panel { border: 1px dashed #7e57c2; background: #f6f2fd; border-radius: 10px; padding: 10px 12px; margin-top: 10px; }
+      .ai-panel { border: 1px dashed #7e57c2; background: var(--lp-surface-2); border-radius: 10px; padding: 10px 12px; margin-top: 10px; }
       .ai-head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
       .ai-row { display: flex; gap: 10px; align-items: flex-start; padding: 6px 0; border-top: 1px solid #e5dbf5; flex-wrap: wrap; }
       .ai-label { font-weight: 600; min-width: 130px; font-size: 13px; }
       .ai-occupied { color: #b26a00; font-weight: 400; font-size: 12px; }
-      .ai-text { flex: 1; min-width: 220px; font-size: 13px; color: #4527a0; background: #fff; border-radius: 6px; padding: 4px 8px; }
+      .ai-text { flex: 1; min-width: 220px; font-size: 13px; color: #4527a0; background: var(--lp-surface); border-radius: 6px; padding: 4px 8px; }
       .why-term { font-size: 12.5px; color: #4b6355; margin: 6px 0 2px; line-height: 1.8; }
       .why-src { color: var(--lp-muted, #8a8578); font-size: 12px; }
       .why-toggle {
@@ -209,7 +209,7 @@ const emptyForm = (): PlanForm => ({
       .label-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
       .voice-btn {
         border: 1px solid var(--lp-border, #d7d3ca);
-        background: #fff;
+        background: var(--lp-surface);
         border-radius: 8px;
         padding: 3px 10px;
         font-size: 12px;
@@ -227,7 +227,7 @@ const emptyForm = (): PlanForm => ({
         padding: 16px;
       }
       .done-card {
-        background: #fff;
+        background: var(--lp-surface);
         border-radius: 14px;
         padding: 20px 22px;
         max-width: 460px;

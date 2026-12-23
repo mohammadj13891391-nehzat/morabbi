@@ -31,13 +31,13 @@ import { Component, input } from '@angular/core';
         display: flex;
         align-items: center;
         gap: 12px;
-        background: #fff;
+        background: var(--lp-surface);
         border: 1px solid #edf1f7;
         border-radius: 10px;
         padding: 12px 14px;
         animation: sk-pulse 1.4s ease-in-out infinite;
       }
-      .sk-line { border-radius: 6px; background: #e3e9f2; }
+      .sk-line { border-radius: 6px; background: var(--lp-surface-2); }
       .sk-title { height: 14px; flex: 1; max-width: 55%; }
       .sk-chip { height: 20px; width: 64px; }
       .sk-btn { height: 28px; width: 72px; }

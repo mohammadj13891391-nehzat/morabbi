@@ -26,7 +26,7 @@ import { AuthService } from '../../core/services/api.service';
   styles: `
     .cb-wrap { min-height: 100vh; display: flex; align-items: center; justify-content: center; }
     .cb-card {
-      background: var(--lp-card, #fff); border-radius: 14px; padding: 34px 40px;
+      background: var(--lp-surface); border-radius: 14px; padding: 34px 40px;
       text-align: center; box-shadow: 0 8px 30px rgba(0,0,0,.12); min-width: 280px;
     }
     .cb-spinner {

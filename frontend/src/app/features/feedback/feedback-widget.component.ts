@@ -152,7 +152,7 @@ import { FEEDBACK_CATEGORY_LABELS } from '../../core/utils/labels';
       left: 22px;
       border-width: 6px 6px 0 6px;
       border-style: solid;
-      border-color: #1f2937 transparent transparent transparent;
+      border-color: var(--lp-text) transparent transparent transparent;
     }
     .fb-panel {
       position: fixed;
@@ -160,8 +160,8 @@ import { FEEDBACK_CATEGORY_LABELS } from '../../core/utils/labels';
       bottom: 70px;
       z-index: 39;
       width: min(400px, calc(100vw - 36px));
-      background: #fff;
-      color: #1f2937;
+      background: var(--lp-surface);
+      color: var(--lp-text);
       border-radius: 14px;
       box-shadow: 0 18px 48px rgba(0, 0, 0, 0.28);
       overflow: hidden;
@@ -195,19 +195,19 @@ import { FEEDBACK_CATEGORY_LABELS } from '../../core/utils/labels';
       flex-direction: column;
       gap: 5px;
       font-size: 12px;
-      color: #374151;
+      color: var(--lp-muted);
     }
     .fb-field select,
     .fb-field textarea,
     .fb-field input {
       width: 100%;
       box-sizing: border-box;
-      border: 1px solid #d1d5db;
+      border: 1px solid var(--lp-border);
       border-radius: 8px;
       padding: 8px 10px;
       font: inherit;
       font-size: 13px;
-      background: #fff;
+      background: var(--lp-surface);
     }
     .fb-field textarea {
       resize: vertical;
@@ -228,9 +228,9 @@ import { FEEDBACK_CATEGORY_LABELS } from '../../core/utils/labels';
       gap: 6px;
     }
     .fb-chip {
-      border: 1px solid #d1d5db;
-      background: #fff;
-      color: #374151;
+      border: 1px solid var(--lp-border);
+      background: var(--lp-surface);
+      color: var(--lp-muted);
       border-radius: 999px;
       padding: 4px 10px;
       font: inherit;
@@ -249,8 +249,8 @@ import { FEEDBACK_CATEGORY_LABELS } from '../../core/utils/labels';
       flex-wrap: wrap;
     }
     .fb-mini-btn {
-      border: 1px solid #d1d5db;
-      background: #f9fafb;
+      border: 1px solid var(--lp-border);
+      background: var(--lp-surface-2);
       border-radius: 8px;
       padding: 4px 10px;
       font: inherit;
@@ -259,7 +259,7 @@ import { FEEDBACK_CATEGORY_LABELS } from '../../core/utils/labels';
     }
     .fb-hint {
       font-size: 11px;
-      color: #6b7280;
+      color: var(--lp-muted);
     }
     .fb-error-context {
       display: flex;

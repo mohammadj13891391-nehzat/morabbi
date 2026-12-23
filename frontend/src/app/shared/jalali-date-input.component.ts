@@ -46,7 +46,7 @@ import {
         padding: 7px 8px;
         border: 1px solid var(--lp-border, #d7d3ca);
         border-radius: 8px;
-        background: #fff;
+        background: var(--lp-surface);
         font: inherit;
         color: inherit;
       }

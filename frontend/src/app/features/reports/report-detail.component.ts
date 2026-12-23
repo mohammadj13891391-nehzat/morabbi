@@ -33,7 +33,7 @@ import {
   styles: [
     `
       .eval-checklist {
-        background: #f8fafc;
+        background: var(--lp-surface-2);
         border: 1px solid var(--lp-border, #e2e8f0);
         border-right: 3px solid #2e7d32;
         margin: 14px 0;

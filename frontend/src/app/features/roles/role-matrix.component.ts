@@ -140,7 +140,7 @@ import { roleLabel as roleLabelFn } from '../../core/utils/labels';
       flex-direction: column;
       gap: 2px;
       padding: 8px 10px;
-      background: #f7faf8;
+      background: var(--lp-surface-2);
       border-radius: 8px;
       font-size: 13px;
     }
@@ -179,7 +179,7 @@ import { roleLabel as roleLabelFn } from '../../core/utils/labels';
       width: 22px;
       height: 22px;
       border-radius: 50%;
-      background: #f1f3f2;
+      background: var(--lp-surface-2);
       color: transparent;
       font-size: 12px;
       font-weight: 700;
