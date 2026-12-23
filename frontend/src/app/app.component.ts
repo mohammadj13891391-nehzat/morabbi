@@ -132,7 +132,7 @@ interface GsGroup {
             </select>
             <div class="viewas-error" *ngIf="roleSwitchError()">{{ roleSwitchError() }}</div>
           </div>
-          <button class="btn btn-secondary btn-sm" (click)="logout()">خروج از حساب</button>
+          <button class="btn btn-secondary btn-sm" (click)="logout()">خروج از برنامه</button>
         </div>
       </aside>
       <main class="main">
