@@ -6,6 +6,7 @@ import { AuthService } from '../../core/services/api.service';
 import { OfflineQueueService } from '../../core/services/offline-queue.service';
 import { FeedbackUiService } from '../../core/services/feedback-ui.service';
 import { extractDocText } from '../../core/utils/docx';
+import { extractXmindText } from '../../core/utils/xmind';
 import { LESSON_PLAN_RULES, prefillFromText } from '../../core/utils/text-prefill';
 import { pickSituationalQuote, pickTerm, quoteSituationFrom, PLAN_BENEFITS } from '../../core/utils/motivation';
 import { addJournalEntry, latestJournalFor, type JournalEntry } from '../../core/utils/journal';
@@ -331,16 +332,16 @@ const emptyForm = (): PlanForm => ({
 
       <!-- بازخورد #۷: واردکردن متن طرح درس از فایل ورد/متن و پیش‌پرکردن کادرها -->
       <div class="card" style="margin-top: 16px">
-        <h3 class="card-title">واردکردن متن (فایل ورد یا متن آماده)</h3>
+        <h3 class="card-title">واردکردن متن (فایل ورد، XMind یا متن آماده)</h3>
         <p class="import-hint">
-          فایل <strong>.docx</strong> یا متن طرح درس را بدهید تا کادرهای خالی از روی تیترها
-          (هدف کلی، ارائه، جمع‌بندی، منابع و…) پیش‌پر شود. کادرهای پرشده تغییر نمی‌کنند.
+          فایل <strong>.docx</strong>، <strong>.xmind</strong> یا متن طرح درس را بدهید تا کادرهای خالی از روی
+          تیترها (هدف کلی، ارائه، جمع‌بندی، منابع و…) پیش‌پر شود. کادرهای پرشده تغییر نمی‌کنند.
         </p>
         <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center">
           <button type="button" class="btn btn-secondary btn-sm" [disabled]="importBusy()" (click)="fileInput.click()">
-            {{ importBusy() ? 'در حال خواندن…' : '📂 انتخاب فایل ورد/متن' }}
+            {{ importBusy() ? 'در حال خواندن…' : '📂 انتخاب فایل ورد / XMind / متن' }}
           </button>
-          <input #fileInput type="file" accept=".docx,.txt,.md" style="display:none" (change)="onDocxFile($event)" />
+          <input #fileInput type="file" accept=".docx,.txt,.md,.xmind" style="display:none" (change)="onImportFile($event)" />
         </div>
         <div class="field" style="margin-top: 10px">
           <label>یا متن را همین‌جا بچسبانید</label>
@@ -702,8 +703,8 @@ export class LessonPlanFormComponent implements OnInit, OnDestroy {
     return this.simple() ? s.fields.filter((f) => f.core) : s.fields;
   }
 
-  /** فایل ورد/متن → متن → پیش‌پرکردن. */
-  async onDocxFile(ev: Event): Promise<void> {
+  /** فایل ورد / XMind / متن → متن → پیش‌پرکردن. (بازخورد #۳۰: XMind هم اضافه شد) */
+  async onImportFile(ev: Event): Promise<void> {
     const input = ev.target as HTMLInputElement;
     const file = input.files?.[0];
     input.value = '';
@@ -712,7 +713,8 @@ export class LessonPlanFormComponent implements OnInit, OnDestroy {
     this.error.set(null);
     this.info.set(null);
     try {
-      const text = await extractDocText(file);
+      const name = (file.name || '').toLowerCase();
+      const text = name.endsWith('.xmind') ? await extractXmindText(file) : await extractDocText(file);
       this.importText = text;
       this.applyImportText(`فایل «${file.name}»`);
     } catch (err) {
