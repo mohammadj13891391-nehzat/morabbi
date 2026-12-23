@@ -113,7 +113,7 @@ const emptyForm = (): ReportForm => ({
       .label-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
       .voice-btn {
         border: 1px solid var(--lp-border, #d7d3ca);
-        background: #fff;
+        background: var(--lp-surface);
         border-radius: 8px;
         padding: 3px 10px;
         font-size: 12px;
@@ -131,7 +131,7 @@ const emptyForm = (): ReportForm => ({
         padding: 16px;
       }
       .done-card {
-        background: #fff;
+        background: var(--lp-surface);
         border-radius: 14px;
         padding: 20px 22px;
         max-width: 460px;

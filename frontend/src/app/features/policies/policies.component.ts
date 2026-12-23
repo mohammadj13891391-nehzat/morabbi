@@ -156,10 +156,10 @@ const PRIORITY_LABELS: Record<string, string> = {
     .field span { color: var(--lp-muted); }
     .field input, .field select, .field textarea {
       padding: 7px 9px;
-      border: 1px solid #d7e0da;
+      border: 1px solid var(--lp-border);
       border-radius: 8px;
       font: inherit;
-      background: #fbfdfc;
+      background: var(--lp-surface-2);
     }
     .field-wide { grid-column: 1 / -1; }
     .branch-checks {
@@ -172,7 +172,7 @@ const PRIORITY_LABELS: Record<string, string> = {
       display: inline-flex;
       align-items: center;
       gap: 5px;
-      background: #eef4f0;
+      background: var(--lp-surface-2);
       border-radius: 20px;
       padding: 4px 10px;
       font-size: 12px;
@@ -180,8 +180,8 @@ const PRIORITY_LABELS: Record<string, string> = {
     }
     .filters { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
     .chip {
-      border: 1px solid #d7e0da;
-      background: #fff;
+      border: 1px solid var(--lp-border);
+      background: var(--lp-surface);
       border-radius: 20px;
       padding: 4px 12px;
       font-size: 12px;
@@ -209,7 +209,7 @@ const PRIORITY_LABELS: Record<string, string> = {
       flex-wrap: wrap;
     }
     .badge-hi { background: #fdeaea; color: #a33; }
-    .badge-cat { background: #e8f0fb; color: #2a5b9c; }
+    .badge-cat { background: var(--lp-info-bg); color: var(--lp-info); }
     .badge-done { background: #e6f4ea; color: #2f855a; }
     .rollouts { display: flex; flex-direction: column; gap: 6px; }
     .rollout {
@@ -224,7 +224,7 @@ const PRIORITY_LABELS: Record<string, string> = {
     .rollout-pct { font-size: 12px; font-weight: 700; color: var(--lp-primary, #2f855a); }
     .progress-track {
       height: 10px;
-      background: #e9efec;
+      background: var(--lp-surface-2);
       border-radius: 6px;
       overflow: hidden;
     }
@@ -239,7 +239,7 @@ const PRIORITY_LABELS: Record<string, string> = {
     .pct-input {
       width: 62px;
       padding: 5px 7px;
-      border: 1px solid #d7e0da;
+      border: 1px solid var(--lp-border);
       border-radius: 8px;
       font: inherit;
       direction: ltr;

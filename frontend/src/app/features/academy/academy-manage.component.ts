@@ -197,7 +197,7 @@ import { toFaDigits } from '../../core/utils/jalali';
   styles: `
     .tabs { display: flex; gap: 6px; margin-bottom: 14px; }
     .tab {
-      border: 1px solid #cbd5e1; background: #fff; border-radius: 999px; padding: 6px 16px;
+      border: 1px solid var(--lp-border); background: var(--lp-surface); border-radius: 999px; padding: 6px 16px;
       cursor: pointer; font-size: 13px; font-family: inherit;
     }
     .tab.on { background: #1e293b; color: #fff; border-color: #1e293b; }
@@ -209,9 +209,9 @@ import { toFaDigits } from '../../core/utils/jalali';
     .grid textarea { grid-column: 1 / -1; }
     .course-row { margin-bottom: 10px; }
     .pill { border-radius: 999px; padding: 2px 10px; font-size: 12px; background: #e2e8f0; margin-inline-start: 8px; }
-    .tbl { width: 100%; border-collapse: collapse; background: #fff; border-radius: 12px; overflow: hidden; font-size: 13px; }
+    .tbl { width: 100%; border-collapse: collapse; background: var(--lp-surface); border-radius: 12px; overflow: hidden; font-size: 13px; }
     .tbl th, .tbl td { padding: 8px 10px; border-bottom: 1px solid #e2e8f0; text-align: right; }
-    .tbl th { background: #f8fafc; font-weight: 600; }
+    .tbl th { background: var(--lp-surface-2); font-weight: 600; }
     .btn-link { background: none; border: 0; color: #2563eb; cursor: pointer; font-family: inherit; }
   `
 })

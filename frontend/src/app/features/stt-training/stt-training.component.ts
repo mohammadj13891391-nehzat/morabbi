@@ -139,10 +139,10 @@ interface TrainingSample {
       resize: vertical;
     }
     .field-textarea:disabled {
-      background: #f5f5f5;
+      background: var(--lp-surface-2);
     }
     .hint {
-      color: #666;
+      color: var(--lp-muted);
       font-size: 13px;
       margin: 4px 0 12px;
     }

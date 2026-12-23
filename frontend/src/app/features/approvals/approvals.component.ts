@@ -112,8 +112,8 @@ import { BRANCH_REQUIRED_ROLES, REQUESTABLE_ROLES, roleLabel as roleLabelFn } fr
       font-size: 12px;
       padding: 4px 6px;
       border-radius: 6px;
-      border: 1px solid #d7e0da;
-      background: #fff;
+      border: 1px solid var(--lp-border);
+      background: var(--lp-surface);
     }
   `
 })

@@ -1,9 +1,10 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, HostListener, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthService } from './core/services/api.service';
 import { OfflineQueueService } from './core/services/offline-queue.service';
+import { ThemeService } from './core/services/theme.service';
 import { GlobalSearchResult, Notification, SearchHit } from './core/models/morabbi.models';
 import { roleLabel as roleLabelFn } from './core/utils/labels';
 import { FeedbackWidgetComponent } from './features/feedback/feedback-widget.component';
@@ -118,24 +119,49 @@ interface GsGroup {
             </ul>
           </div>
         </div>
-        <div class="sidebar-footer">
-          <div class="user-chip" *ngIf="auth.user()">
-            <div class="user-name">{{ auth.user()!.name }}</div>
-            <div class="user-role">{{ roleLabel(auth.effectiveRole()) }}</div>
-            <div class="user-real-role" *ngIf="auth.isScopedSession()">نقش اصلی: {{ roleLabel(auth.realRole()) }}</div>
-          </div>
-          <div class="viewas" *ngIf="switchableRoles().length > 1">
-            <label class="viewas-label">تغییر نقش (بدون خروج)</label>
-            <select class="viewas-select" [ngModel]="auth.scopedRole() ?? ''" (ngModelChange)="onRoleSwitch($event)" [disabled]="roleSwitching()">
-              <option value="">— نشست کامل (همه نقش‌ها) —</option>
-              <option *ngFor="let r of switchableRoles()" [value]="r">{{ roleLabel(r) }}</option>
-            </select>
-            <div class="viewas-error" *ngIf="roleSwitchError()">{{ roleSwitchError() }}</div>
-          </div>
-          <button class="btn btn-secondary btn-sm" (click)="logout()">خروج از برنامه</button>
-        </div>
       </aside>
       <main class="main">
+        <!-- تاپ‌بار (#۹/#۱۲/#۱۳): کارت کاربر (راست) + تم/منو/خروج (چپ) -->
+        <header class="topbar" *ngIf="auth.isAuthenticated()">
+          <a class="user-chip" routerLink="/profile" *ngIf="auth.user()" title="پروفایل من">
+            <span class="user-avatar" aria-hidden="true">{{ initials() }}</span>
+            <span class="user-meta">
+              <span class="user-name">{{ auth.user()!.name }}</span>
+              <span class="user-role">{{ roleLabel(auth.effectiveRole()) }}</span>
+            </span>
+          </a>
+          <div class="topbar-actions">
+            <button
+              class="topbar-btn"
+              type="button"
+              (click)="theme.toggle()"
+              [title]="theme.mode() === 'dark' ? 'روشن کردن صفحه' : 'تاریک کردن صفحه'"
+            >
+              {{ theme.mode() === 'dark' ? '☀️' : '🌙' }}
+            </button>
+            <div class="menu-wrap" *ngIf="switchableRoles().length > 1">
+              <button class="topbar-btn" type="button" title="گزینه‌ها" (click)="menuOpen.set(!menuOpen())">⋮</button>
+              <div class="menu-pop" *ngIf="menuOpen()">
+                <a routerLink="/profile" (click)="menuOpen.set(false)">👤 پروفایل من</a>
+                <div class="menu-sep"></div>
+                <div class="menu-role">
+                  <label for="role-switch">تغییر نقش (بدون خروج)</label>
+                  <select
+                    id="role-switch"
+                    [ngModel]="auth.scopedRole() ?? ''"
+                    (ngModelChange)="onRoleSwitch($event)"
+                    [disabled]="roleSwitching()"
+                  >
+                    <option value="">— نشست کامل (همه نقش‌ها) —</option>
+                    <option *ngFor="let r of switchableRoles()" [value]="r">{{ roleLabel(r) }}</option>
+                  </select>
+                  <div class="menu-role-error" *ngIf="roleSwitchError()">{{ roleSwitchError() }}</div>
+                </div>
+              </div>
+            </div>
+            <button class="btn btn-secondary btn-sm" type="button" (click)="logout()">خروج از برنامه</button>
+          </div>
+        </header>
         <div class="viewas-banner" *ngIf="auth.isScopedSession()">
           <span>در حال استفاده از نقش <strong>{{ roleLabel(auth.scopedRole()) }}</strong> هستید (نقش اصلی شما: {{ roleLabel(auth.realRole()) }}) — دسترسی‌ها در سمت سرور فقط روی همین نقش باز است.</span>
           <button type="button" class="btn btn-secondary btn-sm" [disabled]="roleSwitching()" (click)="backToFullSession()">بازگشت به نشست کامل</button>
@@ -168,8 +194,19 @@ interface GsGroup {
       flex-shrink: 0;
     }
     .brand {
-      padding: 20px 18px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      padding: 18px 14px 14px;
       border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .brand-logo {
+      width: 56px;
+      height: 56px;
+      border-radius: 14px;
+      object-fit: cover;
+      border: 1px solid rgba(255, 255, 255, 0.15);
     }
     .brand-title {
       display: block;
@@ -178,6 +215,7 @@ interface GsGroup {
       color: #fff;
     }
     .brand-sub {
+      display: block;
       font-size: 11px;
       color: var(--lp-sidebar-text);
       opacity: 0.7;
@@ -219,12 +257,134 @@ interface GsGroup {
       text-align: center;
       color: var(--lp-accent);
     }
-    .sidebar-footer {
-      padding: 14px;
-      border-top: 1px solid rgba(255, 255, 255, 0.08);
+    /* تاپ‌بار (#۹/#۱۲/#۱۳): کارت کاربر راست، تم/منو/خروج چپ — همه از سایدبار به اینجا منتقل شدند */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin: 0 0 16px;
+      padding: 8px 12px;
+      background: var(--lp-surface);
+      border: 1px solid var(--lp-border);
+      border-radius: var(--lp-radius);
+      box-shadow: var(--lp-shadow);
+    }
+    .user-chip {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+      color: inherit;
+      text-decoration: none;
+    }
+    .user-chip:hover {
+      text-decoration: none;
+    }
+    .user-avatar {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: var(--lp-primary);
+      color: #fff;
+      font-weight: 700;
+      font-size: 15px;
+      flex-shrink: 0;
+    }
+    .user-meta {
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      line-height: 1.3;
+      min-width: 0;
+    }
+    .user-name {
+      color: var(--lp-text);
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .user-role {
+      color: var(--lp-muted);
+      font-size: 11px;
+    }
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .topbar-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: 1px solid var(--lp-border);
+      background: var(--lp-surface);
+      color: var(--lp-text);
+      font-size: 15px;
+      line-height: 1;
+      cursor: pointer;
+    }
+    .topbar-btn:hover {
+      background: var(--lp-surface-2);
+    }
+    .menu-wrap {
+      position: relative;
+    }
+    .menu-pop {
+      position: absolute;
+      top: calc(100% + 6px);
+      left: 0;
+      z-index: 80;
+      min-width: 220px;
+      background: var(--lp-surface);
+      border: 1px solid var(--lp-border);
+      border-radius: 10px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+      padding: 6px;
+    }
+    .menu-pop a {
+      display: block;
+      padding: 8px 10px;
+      border-radius: 8px;
+      color: var(--lp-text);
+      font-size: 13px;
+      text-decoration: none;
+    }
+    .menu-pop a:hover {
+      background: var(--lp-surface-2);
+      text-decoration: none;
+    }
+    .menu-sep {
+      height: 1px;
+      background: var(--lp-border);
+      margin: 5px 4px;
+    }
+    .menu-role {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      padding: 4px 6px 6px;
+    }
+    .menu-role label {
+      font-size: 11px;
+      color: var(--lp-muted);
+    }
+    .menu-role select {
+      width: 100%;
+      font-size: 12px;
+      padding: 6px 8px;
+    }
+    .menu-role-error {
+      font-size: 11px;
+      color: var(--lp-danger);
     }
     .notif-area {
       position: relative;
@@ -269,7 +429,7 @@ interface GsGroup {
       right: 12px;
       left: 12px;
       z-index: 60;
-      background: #fff;
+      background: var(--lp-surface);
       color: var(--lp-text, #222);
       border-radius: 10px;
       box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
@@ -313,26 +473,12 @@ interface GsGroup {
       flex-wrap: wrap;
       margin: 12px 16px 0;
       padding: 10px 14px;
-      background: #e3f2fd;
+      background: var(--lp-info-bg);
       border: 1px solid #90caf9;
       color: #0d47a1;
       border-radius: 10px;
       font-size: 13px;
     }
-    .viewas { display: flex; flex-direction: column; gap: 6px; }
-    .viewas-label { font-size: 11px; opacity: .8; }
-    .viewas-select {
-      width: 100%;
-      padding: 8px;
-      border-radius: 8px;
-      border: 1px solid rgba(255,255,255,.2);
-      background: rgba(255,255,255,.08);
-      color: #fff;
-      font-size: 12px;
-    }
-    .viewas-select option { color: #111; }
-    .viewas-error { font-size: 11px; color: #ffd9d9; }
-    .user-real-role { font-size: 11px; color: #ffd966; margin-top: 2px; }
     .notif-list {
       list-style: none;
       margin: 0;
@@ -342,14 +488,14 @@ interface GsGroup {
       gap: 6px;
     }
     .notif-item {
-      border: 1px solid #eef2f0;
+      border: 1px solid var(--lp-border);
       border-radius: 8px;
       padding: 8px 10px;
-      background: #fbfdfc;
+      background: var(--lp-surface-2);
     }
     .notif-item.unread {
       border-color: #c6e6d6;
-      background: #f0f7f4;
+      background: var(--lp-surface-2);
     }
     .notif-title {
       font-size: 13px;
@@ -366,15 +512,6 @@ interface GsGroup {
       margin-top: 4px;
       direction: ltr;
       text-align: right;
-    }
-    .user-name {
-      color: #fff;
-      font-size: 13px;
-      font-weight: 600;
-    }
-    .user-role {
-      font-size: 11px;
-      opacity: 0.7;
     }
     .global-search {
       position: relative;
@@ -401,7 +538,7 @@ interface GsGroup {
       z-index: 50;
       max-height: 60vh;
       overflow-y: auto;
-      background: #fff;
+      background: var(--lp-surface);
       color: var(--lp-text, #222);
       border-radius: 10px;
       box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
@@ -468,9 +605,27 @@ export class AppComponent {
   readonly auth = inject(AuthService);
   /** صف آفلاین: همین‌جا ساخته می‌شود تا شنوندهٔ «online» از آغاز عمر برنامه فعال باشد. */
   readonly offline = inject(OfflineQueueService);
+  /** تم روشن/شب (#۱۱) — دکمهٔ ماه/خورشید در تاپ‌بار. */
+  readonly theme = inject(ThemeService);
   readonly roleLabel = roleLabelFn;
   readonly roleSwitching = signal(false);
   readonly roleSwitchError = signal<string | null>(null);
+  /** منوی سه‌نقطهٔ تاپ‌بار (#۱۲). */
+  readonly menuOpen = signal(false);
+
+  /** حرف اول نام کاربر — آواتار تاپ‌بار. */
+  initials(): string {
+    const name = this.auth.user()?.name?.trim() ?? '';
+    return name ? name.charAt(0) : '؟';
+  }
+
+  /** کلیک بیرون از منو ⇒ بسته می‌شود (#۱۲). */
+  @HostListener('document:click', ['$event'])
+  onDocumentClick(event: Event): void {
+    if (!this.menuOpen()) return;
+    const target = event.target as HTMLElement | null;
+    if (!target?.closest('.menu-wrap')) this.menuOpen.set(false);
+  }
 
   /** نقش‌های فعال (تأییدشده) کاربر — فقط اگر بیش از یک باشد، انتخابگر سوییچ نمایش داده می‌شود. */
   switchableRoles(): string[] {
@@ -485,6 +640,7 @@ export class AppComponent {
     this.auth.switchRole(value || null).subscribe({
       next: () => {
         this.roleSwitching.set(false);
+        this.menuOpen.set(false);
         this.router.navigate(['/']);
       },
       error: (err) => {

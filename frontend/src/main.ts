@@ -1,6 +1,10 @@
 ﻿import { bootstrapApplication } from '@angular/platform-browser';
 import { AppComponent } from './app/app.component';
 import { appConfig } from './app/app.config';
+import { applySavedTheme } from './app/core/services/theme.service';
+
+// تمِ ذخیره‌شده را پیش از bootstrap روی <html> بگذار تا صفحه با تم درست بالا بیاید (بدون FOUC) — #11
+applySavedTheme();
 
 bootstrapApplication(AppComponent, appConfig).catch((err) => console.error(err));
 

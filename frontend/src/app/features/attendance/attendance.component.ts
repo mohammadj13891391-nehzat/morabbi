@@ -143,7 +143,7 @@ import { attendanceStatusLabel, groupLabel } from '../../core/utils/labels';
       width: 100%;
       min-width: 160px;
       padding: 4px 8px;
-      border: 1px solid #d7e0da;
+      border: 1px solid var(--lp-border);
       border-radius: 8px;
       font-size: 13px;
     }

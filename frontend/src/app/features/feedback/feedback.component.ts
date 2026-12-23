@@ -318,7 +318,7 @@ import {
       margin-bottom: 14px;
     }
     .stat {
-      background: #f5f7f6;
+      background: var(--lp-surface-2);
       border-radius: 10px;
       padding: 10px 12px;
       display: flex;
@@ -331,7 +331,7 @@ import {
     }
     .stat-cap {
       font-size: 12px;
-      color: #6b7280;
+      color: var(--lp-muted);
     }
     .report-row {
       display: grid;
@@ -340,7 +340,7 @@ import {
       margin-bottom: 14px;
     }
     .digest {
-      border: 1px solid #e5e7eb;
+      border: 1px solid var(--lp-border);
       border-radius: 10px;
       padding: 10px 12px;
       margin-bottom: 14px;
@@ -366,7 +366,7 @@ import {
       gap: 14px;
       margin-top: 8px;
       font-size: 12px;
-      color: #374151;
+      color: var(--lp-muted);
     }
     .digest-list {
       list-style: none;
@@ -415,7 +415,7 @@ import {
       gap: 10px;
     }
     .admin-item {
-      border: 1px solid #e5e7eb;
+      border: 1px solid var(--lp-border);
       border-radius: 10px;
       padding: 10px 12px;
     }
@@ -443,7 +443,7 @@ import {
       flex-direction: column;
       gap: 4px;
       font-size: 11px;
-      color: #6b7280;
+      color: var(--lp-muted);
     }
     .mini-field.grow {
       flex: 1 1 200px;
@@ -466,7 +466,7 @@ import {
       padding: 20px;
     }
     .shot-box {
-      background: #fff;
+      background: var(--lp-surface);
       border-radius: 12px;
       padding: 12px;
       max-width: min(800px, 95vw);
@@ -489,7 +489,7 @@ import {
     }
     .mini-field select,
     .mini-field input {
-      border: 1px solid #d1d5db;
+      border: 1px solid var(--lp-border);
       border-radius: 8px;
       padding: 6px 8px;
       font: inherit;
@@ -518,7 +518,7 @@ import {
       display: flex;
       align-items: center;
       gap: 10px;
-      border: 1px solid #e5e7eb;
+      border: 1px solid var(--lp-border);
       border-radius: 10px;
       padding: 8px 12px;
     }
@@ -542,8 +542,8 @@ import {
     .vote-btn {
       flex-shrink: 0;
       min-width: 56px;
-      border: 1px solid #d1d5db;
-      background: #fff;
+      border: 1px solid var(--lp-border);
+      background: var(--lp-surface);
       border-radius: 999px;
       padding: 6px 10px;
       cursor: pointer;
@@ -560,7 +560,7 @@ import {
       cursor: default;
     }
     .mine-item {
-      border: 1px solid #e5e7eb;
+      border: 1px solid var(--lp-border);
       border-radius: 10px;
       padding: 8px 12px;
     }
@@ -572,7 +572,7 @@ import {
     .edit-box textarea {
       width: 100%;
       box-sizing: border-box;
-      border: 1px solid #d1d5db;
+      border: 1px solid var(--lp-border);
       border-radius: 8px;
       padding: 8px 10px;
       font: inherit;
@@ -597,26 +597,26 @@ import {
       border-radius: 999px;
       padding: 2px 8px;
       font-size: 11px;
-      background: #f3f4f6;
+      background: var(--lp-surface-2);
     }
     .chip.cat {
-      background: #eef2ff;
-      color: #3730a3;
+      background: var(--lp-info-bg);
+      color: var(--lp-info);
     }
     .chip.votes {
       background: #fff7ed;
       color: #9a3412;
     }
     .chip.status-new {
-      background: #eff6ff;
-      color: #1d4ed8;
+      background: var(--lp-info-bg);
+      color: var(--lp-info);
     }
     .chip.status-in_review {
       background: #fefce8;
       color: #854d0e;
     }
     .chip.status-planned {
-      background: #f0f9ff;
+      background: var(--lp-info-bg);
       color: #0369a1;
     }
     .chip.status-resolved {

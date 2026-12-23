@@ -87,9 +87,9 @@ interface TreasuryCard {
     .ts-note { margin: 10px 0 0; color: #6b4f00; font-size: 13px; }
     .ts-objs { margin: 10px 0; display: flex; gap: 6px; flex-wrap: wrap; }
     .ts-chip {
-      background: #eef2ff;
-      border: 1px solid #c7d2fe;
-      color: #3730a3;
+      background: var(--lp-info-bg);
+      border: 1px solid var(--lp-border);
+      color: var(--lp-info);
       border-radius: 999px;
       padding: 2px 10px;
       font-size: 12px;

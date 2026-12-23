@@ -308,8 +308,8 @@ interface EditForm {
       margin-bottom: 14px;
     }
     .stat {
-      background: #fff;
-      border: 1px solid #d7e0da;
+      background: var(--lp-surface);
+      border: 1px solid var(--lp-border);
       border-radius: 12px;
       padding: 12px;
       text-align: right;
@@ -353,8 +353,8 @@ interface EditForm {
     }
     .chip {
       display: inline-block;
-      background: #eef4ff;
-      color: #2b5cad;
+      background: var(--lp-info-bg);
+      color: var(--lp-info);
       border-radius: 10px;
       padding: 1px 7px;
       font-size: 11px;
@@ -368,8 +368,8 @@ interface EditForm {
       display: inline-flex;
       align-items: center;
       gap: 4px;
-      background: #eef4ff;
-      color: #2b5cad;
+      background: var(--lp-info-bg);
+      color: var(--lp-info);
       border-radius: 10px;
       padding: 2px 8px;
       font-size: 11px;
@@ -407,7 +407,7 @@ interface EditForm {
     .roles-box {
       margin-top: 14px;
       padding: 12px;
-      background: #f7faf8;
+      background: var(--lp-surface-2);
       border-radius: 10px;
       display: flex;
       flex-direction: column;

@@ -114,8 +114,8 @@ import { groupLabel, roleLabel as roleLabelFn, userSecondRole, COACH_LIKE } from
       margin-bottom: 12px;
     }
     .tab {
-      border: 1px solid #d7e0da;
-      background: #fff;
+      border: 1px solid var(--lp-border);
+      background: var(--lp-surface);
       border-radius: 20px;
       padding: 5px 16px;
       font-size: 13px;

@@ -732,7 +732,7 @@ import { toFaDigits } from '../../core/utils/jalali';
     .progress-track {
       width: 100%;
       height: 10px;
-      background: #e9efec;
+      background: var(--lp-surface-2);
       border-radius: 999px;
       overflow: hidden;
     }
@@ -753,7 +753,7 @@ import { toFaDigits } from '../../core/utils/jalali';
       flex-wrap: wrap;
     }
     .status-line.ok {
-      background: #f0f7f4;
+      background: var(--lp-surface-2);
       color: #1f6a45;
     }
     .status-line.warn {
@@ -803,7 +803,7 @@ import { toFaDigits } from '../../core/utils/jalali';
       font-size: 13px;
       padding: 10px 12px;
       border-radius: 8px;
-      background: #f0f7f4;
+      background: var(--lp-surface-2);
       color: #1f6a45;
     }
     .kpi-note.warn {
@@ -841,7 +841,7 @@ import { toFaDigits } from '../../core/utils/jalali';
       flex: 1;
       width: 70%;
       max-width: 34px;
-      background: #e9efec;
+      background: var(--lp-surface-2);
       border-radius: 6px 6px 0 0;
       display: flex;
       align-items: flex-end;
@@ -939,7 +939,7 @@ import { toFaDigits } from '../../core/utils/jalali';
     .trend-fl {
       margin-top: 8px;
       font-size: 13px;
-      background: #f3f6fb;
+      background: var(--lp-info-bg);
       padding: 6px 10px;
       border-radius: 8px;
     }
@@ -966,7 +966,7 @@ import { toFaDigits } from '../../core/utils/jalali';
       gap: 10px;
       justify-content: space-between;
       flex-wrap: wrap;
-      background: #f3f6fb;
+      background: var(--lp-info-bg);
       border-radius: 10px;
       padding: 10px 12px;
     }
@@ -1001,7 +1001,7 @@ import { toFaDigits } from '../../core/utils/jalali';
     }
     .ring-bg {
       fill: none;
-      stroke: #e3e9f2;
+      stroke: var(--lp-surface-2);
       stroke-width: 7;
     }
     .ring-fg {
@@ -1206,9 +1206,9 @@ export class DashboardComponent implements OnInit {
     const html = `<!doctype html><html dir="rtl" lang="fa"><head><meta charset="utf-8">
       <title>جمع‌بندی هفته — ${this.data()?.user?.name ?? 'مربی'}</title>
       <style>
-        body { font-family: Tahoma, sans-serif; padding: 32px; color: #222; }
+        body { font-family: Tahoma, sans-serif; padding: 32px; color: var(--lp-text); }
         h1 { font-size: 20px; } h2 { font-size: 15px; color: #1565c0; margin-top: 24px; }
-        li { margin: 6px 0; line-height: 1.9; } .meta { color: #777; font-size: 12px; }
+        li { margin: 6px 0; line-height: 1.9; } .meta { color: var(--lp-muted); font-size: 12px; }
       </style></head><body>
       <h1>جمع‌بندی این هفته — ${this.data()?.user?.name ?? 'مربی'}</h1>
       <p class="meta">${formatDate(new Date().toISOString())} — نهضت تربیتی حضرت سیدالشهدا (ع)</p>

@@ -133,7 +133,7 @@ const ITEMS: Array<{ key: BoolKey; label: string }> = [
       padding: 10px 14px;
       border: 1px solid var(--lp-border);
       border-radius: 10px;
-      background: #f8faf9;
+      background: var(--lp-surface-2);
       min-width: 110px;
     }
     .score-num {
@@ -149,7 +149,7 @@ const ITEMS: Array<{ key: BoolKey; label: string }> = [
     .progress-track {
       width: 100%;
       height: 10px;
-      background: #e9efec;
+      background: var(--lp-surface-2);
       border-radius: 999px;
       overflow: hidden;
       margin-bottom: 12px;
@@ -190,7 +190,7 @@ const ITEMS: Array<{ key: BoolKey; label: string }> = [
     }
     .tracker-item.checked {
       border-color: var(--lp-primary);
-      background: #f0f7f4;
+      background: var(--lp-surface-2);
     }
     .tracker-item:hover {
       border-color: #9fbdb0;
