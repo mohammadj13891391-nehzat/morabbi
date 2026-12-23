@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { AuthService } from '../../core/services/api.service';
 import { CreateTaskPayload, MorabbiTask } from '../../core/models/morabbi.models';
 import { taskPriorityLabel } from '../../core/utils/labels';
+import { formatJalali, jalaliFromIso, toFaDigits } from '../../core/utils/jalali';
 
 @Component({
   selector: 'app-tasks',
@@ -32,9 +33,14 @@ import { taskPriorityLabel } from '../../core/utils/labels';
           </select>
         </div>
         <div class="field">
-          <label>سررسید</label>
+          <label>سررسید (تاریخ)</label>
           <input type="date" [(ngModel)]="form.due" dir="ltr" />
         </div>
+      </div>
+      <div class="field">
+        <label>سررسید — ساعت (اختیاری)</label>
+        <input type="time" [(ngModel)]="dueTime" dir="ltr" />
+        <span class="import-hint">اگر سررسید ساعتی هم لازم دارید وارد کنید؛ خالی گذاشتنش مشکلی ندارد.</span>
       </div>
       <button class="btn" [disabled]="busy()" (click)="add()">افزودن</button>
     </div>
@@ -67,7 +73,7 @@ import { taskPriorityLabel } from '../../core/utils/labels';
                 >{{ taskPriorityLabel(t.priority) }}</span
               >
             </td>
-            <td>{{ t.due || '—' }}</td>
+            <td>{{ dueLabel(t.due) }}</td>
             <td>{{ t.instructor?.name ?? '—' }}</td>
             <td class="actions">
               <button class="btn btn-danger btn-sm" (click)="remove(t)">حذف</button>
@@ -102,9 +108,22 @@ export class TasksComponent implements OnInit {
   readonly info = signal<string | null>(null);
 
   form: CreateTaskPayload = { text: '', priority: 'MED', due: '' };
+  /** ساعت اختیاری سررسید (بازخورد #۲۱) — فقط «HH:mm» یا خالی. */
+  dueTime = '';
 
   ngOnInit(): void {
     this.load();
+  }
+
+  /** نمایش سررسید: تاریخ شمسی + ساعت (در صورت وجود). */
+  dueLabel(due: string | null | undefined): string {
+    if (!due) return '—';
+    const j = jalaliFromIso(due);
+    if (!j) return due;
+    let s = formatJalali(j);
+    const tm = /T(\d{2}):(\d{2})/.exec(due);
+    if (tm) s += ` ساعت ${toFaDigits(tm[1])}:${toFaDigits(tm[2])}`;
+    return s;
   }
 
   load(): void {
@@ -119,15 +138,31 @@ export class TasksComponent implements OnInit {
       this.error.set('توضیح کار الزامی است.');
       return;
     }
+    const date = this.form.due?.trim() || '';
+    const time = this.dueTime?.trim() || '';
+    if (date && !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      this.error.set('تاریخ سررسید نامعتبر است.');
+      return;
+    }
+    if (!date && time) {
+      this.error.set('برای ساعت سررسید، اول تاریخ را هم انتخاب کنید.');
+      return;
+    }
+    if (time && !/^\d{2}:\d{2}$/.test(time)) {
+      this.error.set('ساعت سررسید نامعتبر است.');
+      return;
+    }
+    const due = date ? (time ? `${date}T${time}` : date) : null;
     this.busy.set(true);
     this.error.set(null);
     this.auth
-      .createTask({ text: this.form.text.trim(), priority: this.form.priority, due: this.form.due || null })
+      .createTask({ text: this.form.text.trim(), priority: this.form.priority, due })
       .subscribe({
         next: () => {
           this.busy.set(false);
           this.info.set('کار اضافه شد.');
           this.form = { text: '', priority: 'MED', due: '' };
+          this.dueTime = '';
           this.load();
         },
         error: (err) => {
