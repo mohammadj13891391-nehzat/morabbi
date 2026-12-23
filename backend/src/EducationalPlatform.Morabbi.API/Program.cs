@@ -310,8 +310,17 @@ using (var scope = app.Services.CreateScope())
         }
     }
 
+    // بازتولید یکباری (idempotent): شعبهٔ اصلیِ کاربران موجود → جدول پیوت Morabbi_user_branches
+    // تا منطق چندشعبگی با داده‌های قدیمی هم‌ساز بماند.
     var seeder = scope.ServiceProvider.GetRequiredService<SampleDataSeeder>();
     await seeder.SeedAsync();
+    db.Database.ExecuteSqlRaw(
+        @"INSERT INTO morabbi.Morabbi_user_branches (UserId, BranchId, CreatedAt)
+          SELECT u.Id, u.BranchId, SYSUTCDATETIME()
+          FROM morabbi.Morabbi_users u
+          WHERE u.BranchId IS NOT NULL
+            AND NOT EXISTS (SELECT 1 FROM morabbi.Morabbi_user_branches ub
+                            WHERE ub.UserId = u.Id AND ub.BranchId = u.BranchId)");
 }
 
 app.Run();

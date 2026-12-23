@@ -299,7 +299,9 @@ export class PoliciesComponent implements OnInit {
     const u = this.auth.user();
     if (!u) return false;
     if (u.role === 'admin' || u.role === 'manager') return true;
-    return u.role === 'branch_manager' && u.branchId === branchId;
+    if (u.role !== 'branch_manager' && u.role !== 'branch_exec_manager') return false;
+    // چندشعبگی: شعبه‌های مؤثر (اصلی + اضافی) از /api/auth/me
+    return (u.branchIds ?? []).includes(branchId) || u.branchId === branchId;
   }
 
   categoryLabel(c: string): string { return CATEGORY_LABELS[c] ?? c; }

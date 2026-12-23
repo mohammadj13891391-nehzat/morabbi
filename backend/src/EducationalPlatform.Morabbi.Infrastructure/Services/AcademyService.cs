@@ -555,14 +555,18 @@ public class AcademyService : IAcademyService
 
     // ===== پنل مدیریت =====
 
-    public async Task<object> GetEnrollmentsAsync(int? branchId, int? courseId, string? status)
+    public async Task<object> GetEnrollmentsAsync(int[]? branchIds, int? courseId, string? status)
     {
         var query = _db.TrainingEnrollments
             .Include(e => e.User)
             .Include(e => e.Course)
             .Include(e => e.Branch)
             .AsQueryable();
-        if (branchId is int b) query = query.Where(e => e.BranchId == b);
+        if (branchIds is { Length: > 0 })
+        {
+            var ids = branchIds;
+            query = query.Where(e => e.BranchId != null && ids.Contains(e.BranchId.Value));
+        }
         if (courseId is int c) query = query.Where(e => e.CourseId == c);
         if (!string.IsNullOrWhiteSpace(status)) query = query.Where(e => e.Status == status);
 
@@ -605,16 +609,19 @@ public class AcademyService : IAcademyService
         }).ToList();
     }
 
-    public async Task<object> GetPendingSubmissionsAsync(int? branchId)
+    public async Task<object> GetPendingSubmissionsAsync(int[]? branchIds)
     {
         var query = _db.TrainingSubmissions
             .Include(s => s.User).ThenInclude(u => u!.Branch)
             .Include(s => s.Lesson).ThenInclude(l => l!.Course)
             .Include(s => s.Enrollment)
             .Where(s => s.Status == "submitted");
-        if (branchId is int b)
+        if (branchIds is { Length: > 0 })
         {
-            query = query.Where(s => s.Enrollment!.BranchId == b || s.User!.BranchId == b);
+            var ids = branchIds;
+            query = query.Where(s =>
+                (s.Enrollment != null && s.Enrollment.BranchId != null && ids.Contains(s.Enrollment.BranchId.Value))
+                || (s.User != null && s.User.BranchId != null && ids.Contains(s.User.BranchId.Value)));
         }
 
         var submissions = await query.OrderBy(s => s.SubmittedAt).ToListAsync();

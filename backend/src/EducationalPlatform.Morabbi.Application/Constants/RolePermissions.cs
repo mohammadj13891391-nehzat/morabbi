@@ -166,8 +166,8 @@ public static class RolePermissions
     {
         new(RoleNames.Admin, RoleNames.Label(RoleNames.Admin), false, "سراسر سامانه (بدون شعبه)"),
         new(RoleNames.Manager, RoleNames.Label(RoleNames.Manager), false, "سراسر سامانه (بدون شعبه)"),
-        new(RoleNames.BranchManager, RoleNames.Label(RoleNames.BranchManager), false, "شعبه‌های خودش (حداکثر ۲)"),
-        new(RoleNames.BranchExecManager, RoleNames.Label(RoleNames.BranchExecManager), false, "شعبه‌های خودش (حداکثر ۲)"),
+        new(RoleNames.BranchManager, RoleNames.Label(RoleNames.BranchManager), false, "شعبه‌های خودش (چندشعبه، بدون سقف)"),
+        new(RoleNames.BranchExecManager, RoleNames.Label(RoleNames.BranchExecManager), false, "شعبه‌های خودش (چندشعبه، بدون سقف)"),
         new(RoleNames.Evaluator, RoleNames.Label(RoleNames.Evaluator), false, "شعبه/مربیان تحت ارزیابی"),
         new(RoleNames.BrothersSkillsSupervisor, RoleNames.Label(RoleNames.BrothersSkillsSupervisor), false, "شعبه‌های پسرانه"),
         new(RoleNames.SistersSkillsSupervisor, RoleNames.Label(RoleNames.SistersSkillsSupervisor), false, "شعبه‌های دخترانه"),

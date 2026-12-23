@@ -241,11 +241,13 @@ public class PolicyService : IPolicyService
     }
 
     public async Task<object?> SetBranchProgressAsync(int policyId, PolicyBranchProgressRequest request,
-        string role, int? userBranchId)
+        string role, int[]? userBranchIds)
     {
-        // مدیر شعبه فقط شعبهٔ خودش؛ admin/manager هر شعبه‌ای
+        // مدیران شعبه فقط روی شعبه‌های خودشان (اصلی + اضافی)؛ admin/manager هر شعبه‌ای
         var isCentral = role is "admin" or "manager";
-        if (!isCentral && !(role == "branch_manager" && userBranchId == request.BranchId))
+        if (!isCentral
+            && !(RoleNames.BranchAdmins.Contains(role)
+                && userBranchIds is { Length: > 0 } && userBranchIds.Contains(request.BranchId)))
             return null;
 
         var rollout = await _db.PolicyBranches

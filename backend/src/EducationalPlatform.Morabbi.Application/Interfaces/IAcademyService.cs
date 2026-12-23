@@ -19,7 +19,7 @@ public interface IAcademyService
     Task<TrainingSubmission> SubmitAsync(int userId, int lessonId, SubmitExerciseRequest request);
     Task<TrainingSubmission> ReviewAsync(int reviewerId, int submissionId, ReviewSubmissionRequest request);
     Task<TrainingCertification> CertifyAsync(int issuerId, int enrollmentId);
-    Task<object> GetEnrollmentsAsync(int? branchId, int? courseId, string? status);
-    Task<object> GetPendingSubmissionsAsync(int? branchId);
+    Task<object> GetEnrollmentsAsync(int[]? branchIds, int? courseId, string? status);
+    Task<object> GetPendingSubmissionsAsync(int[]? branchIds);
     Task<MorabbiUser> SetCoachLevelAsync(int userId, string level);
 }

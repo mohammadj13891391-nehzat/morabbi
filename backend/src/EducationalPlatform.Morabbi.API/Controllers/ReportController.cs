@@ -111,14 +111,14 @@ public class ReportController : MorabbiControllerBase
     /// گزارش، نام متربی و جزئیات حلقه را دارد؛ عمومی‌کردنش حریم خصوصی را می‌شکند.
     /// </summary>
     [HttpGet("models")]
-    [Authorize(Roles = "branch_manager,manager,admin")]
+    [Authorize(Roles = "branch_manager,branch_exec_manager,manager,admin")]
     public async Task<IActionResult> GetModels()
     {
         return Ok(await _reportService.GetModelsAsync());
     }
 
     [HttpPut("{id}/model")]
-    [Authorize(Roles = "branch_manager,manager,admin")]
+    [Authorize(Roles = "branch_manager,branch_exec_manager,manager,admin")]
     public async Task<IActionResult> ToggleModel(int id, [FromBody] MarkModelRequest? request)
     {
         var current = await GetCurrentUserAsync();
@@ -138,7 +138,7 @@ public class ReportController : MorabbiControllerBase
     }
 
     [HttpPost("{id}/return")]
-    [Authorize(Roles = "evaluator,branch_manager,manager,admin")]
+    [Authorize(Roles = "evaluator,branch_manager,branch_exec_manager,manager,admin")]
     public async Task<IActionResult> Return(int id, [FromBody] ReturnReportRequest request)
     {
         var current = await GetCurrentUserAsync();

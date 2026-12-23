@@ -14,8 +14,8 @@ namespace EducationalPlatform.Morabbi.API.Controllers;
 [Route("api")]
 public class AcademyController : MorabbiControllerBase
 {
-    private const string ManageRoles = "admin,manager,branch_manager";
-    private const string ReviewRoles = "evaluator,branch_manager,manager,admin";
+    private const string ManageRoles = "admin,manager,branch_manager,branch_exec_manager";
+    private const string ReviewRoles = "evaluator,branch_manager,branch_exec_manager,manager,admin";
 
     private readonly IAcademyService _academy;
 
@@ -84,12 +84,10 @@ public class AcademyController : MorabbiControllerBase
     [Authorize(Roles = ReviewRoles)]
     public async Task<IActionResult> PendingSubmissions([FromQuery] int? branchId)
     {
-        // «ج» — مسئول شعبه فقط شعبۀ خود را می‌بیند
-        if (HasRole(RoleNames.BranchManager) && !HasRole(RoleNames.Admin, RoleNames.Manager))
-        {
-            branchId ??= CurrentBranchId;
-        }
-        return Ok(await _academy.GetPendingSubmissionsAsync(branchId));
+        // «ج» — مدیران شعبه فقط شعبه‌های خودشان را می‌بینند (چندشعبگی)؛ کادر سراسری فیلتر اختیاری
+        var branchIds = await EffectiveBranchIdsAsync(branchId);
+        if (branchIds is { Length: 0 }) return NoBranchScope();
+        return Ok(await _academy.GetPendingSubmissionsAsync(branchIds));
     }
 
     [HttpPost("academy/submissions/{id:int}/review")]
@@ -119,11 +117,10 @@ public class AcademyController : MorabbiControllerBase
     [Authorize(Roles = RoleNames.StaffRoles)]
     public async Task<IActionResult> Enrollments([FromQuery] int? branchId, [FromQuery] int? courseId, [FromQuery] string? status)
     {
-        if (HasRole(RoleNames.BranchManager) && !HasRole(RoleNames.Admin, RoleNames.Manager))
-        {
-            branchId ??= CurrentBranchId;
-        }
-        return Ok(await _academy.GetEnrollmentsAsync(branchId, courseId, status));
+        // «ج» — مدیران شعبه فقط شعبه‌های خودشان را می‌بینند (چندشعبگی)؛ کادر سراسری فیلتر اختیاری
+        var branchIds = await EffectiveBranchIdsAsync(branchId);
+        if (branchIds is { Length: 0 }) return NoBranchScope();
+        return Ok(await _academy.GetEnrollmentsAsync(branchIds, courseId, status));
     }
 
     [HttpPost("academy/courses")]

@@ -1,5 +1,6 @@
 using EducationalPlatform.Morabbi.Application.Constants;
 using EducationalPlatform.Morabbi.Application.DTOs;
+using EducationalPlatform.Morabbi.Application.Extensions;
 using EducationalPlatform.Morabbi.Application.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -16,7 +17,7 @@ namespace EducationalPlatform.Morabbi.API.Controllers;
 public class UsersController : MorabbiControllerBase
 {
     private const string Managers = "admin,manager";
-    private const string ApproverRoles = "admin,manager,branch_manager";
+    private const string ApproverRoles = "admin,manager,branch_manager,branch_exec_manager";
 
     private readonly IUserAdminService _users;
 
@@ -38,19 +39,26 @@ public class UsersController : MorabbiControllerBase
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 25)
     {
-        // مسئول شعبه فقط افراد شعبهٔ خودش را می‌بیند؛ بی‌شعبه = هیچ (نه سراسری).
+        var current = await GetCurrentUserAsync();
+        if (current is null) return NoBranchScope();
+        int[]? myBranchIds = null;
+        // مدیران شعبه فقط افراد شعبه‌های خودشان را می‌بینند (چندشعبگی)؛ بی‌شعبه = هیچ (نه سراسری).
         if (!HasRole(RoleNames.Admin, RoleNames.Manager))
         {
-            var current = await GetCurrentUserAsync();
-            branchId = current?.BranchId ?? CurrentBranchId;
-            if (branchId is null)
+            var scope = UserBranchScope.Resolve(current, SessionRole(current));
+            if (scope.IsNone) return NoBranchScope();
+            if (!scope.IsGlobal)
             {
-                return NoBranchScope();
+                myBranchIds = scope.BranchIds.ToArray();
+                branchId = null; // دامنه از myBranchIds می‌آید
             }
         }
 
         var result = await _users.ListAsync(new UserListQuery(
-            search, role, branchId, approvalStatus, onlyMissingBranch, includeInactive, page, pageSize));
+            search, role, branchId, approvalStatus, onlyMissingBranch, includeInactive, page, pageSize,
+            ViewerSeesFullNames: HasRole(RoleNames.Admin, RoleNames.Manager),
+            BranchIds: myBranchIds,
+            ViewerId: current.Id));
         return Ok(result);
     }
 
@@ -65,7 +73,9 @@ public class UsersController : MorabbiControllerBase
     [Authorize(Roles = ApproverRoles)]
     public async Task<IActionResult> Get(int id)
     {
-        var user = await _users.GetAsync(id);
+        var current = await GetCurrentUserAsync();
+        if (current is null) return NoBranchScope();
+        var user = await _users.GetAsync(id, HasRole(RoleNames.Admin, RoleNames.Manager), current.Id);
         return user is null ? NotFound(GenericErrorMessages.NotFound) : Ok(user);
     }
 
@@ -162,7 +172,7 @@ public class UsersController : MorabbiControllerBase
     /// مسئول شعبه فقط برای افراد شعبۀ خودش.
     /// </summary>
     [HttpPost("{id:int}/roles")]
-    [Authorize(Roles = "admin,manager,branch_manager")]
+    [Authorize(Roles = "admin,manager,branch_manager,branch_exec_manager")]
     public async Task<IActionResult> GrantRole(int id, [FromBody] ManageRoleRequest request)
     {
         var current = await GetCurrentUserAsync();
@@ -183,7 +193,7 @@ public class UsersController : MorabbiControllerBase
 
     /// <summary>عزل یک نقش تکمیلی (نقش اصلی از این مسیر عزل نمی‌شود).</summary>
     [HttpDelete("{id:int}/roles/{role}")]
-    [Authorize(Roles = "admin,manager,branch_manager")]
+    [Authorize(Roles = "admin,manager,branch_manager,branch_exec_manager")]
     public async Task<IActionResult> RevokeRole(int id, string role)
     {
         var current = await GetCurrentUserAsync();
@@ -222,14 +232,19 @@ public class UsersController : MorabbiControllerBase
         }
     }
 
-    /// <summary>مسئول شعبه فقط روی افراد شعبۀ خودش می‌تواند نقش تغییر دهد.</summary>
+    /// <summary>مدیران شعبه (مسئول + مدیر اجرایی) فقط روی افراد شعبه‌های خودشان (چندشعبگی) عمل می‌کنند.</summary>
     private async Task<bool> CanManage(int id)
     {
         if (HasRole(RoleNames.Admin, RoleNames.Manager)) return true;
-        var branchId = CurrentBranchId ?? (await GetCurrentUserAsync())?.BranchId;
-        if (branchId is null) return false;
+        var current = await GetCurrentUserAsync();
+        if (current is null || !RoleNames.BranchAdmins.Contains(SessionRole(current))) return false;
+        var scope = UserBranchScope.Resolve(current, SessionRole(current));
+        if (scope.IsGlobal || scope.IsNone) return false; // Empty-safe: بی‌شعبه = هیچ دسترسی (نه سراسری)
         var target = await _users.FindRawAsync(id);
-        return target?.BranchId == branchId;
+        if (target is null) return false;
+        return (target.BranchId is { } tb && scope.Contains(tb))
+            || target.UserBranches is not null
+               && target.UserBranches.Any(ub => ub is not null && scope.Contains(ub.BranchId));
     }
 
     public record ActiveRequest(bool Active);

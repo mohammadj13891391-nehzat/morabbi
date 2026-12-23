@@ -63,7 +63,7 @@ export const appRoutes: Routes = [
       {
         // گنجینۀ گزارش‌ها: نام متربی در متن است، پس فقط مدیران وارد می‌شوند
         path: 'report-treasury',
-        canActivate: [roleGuard('admin', 'manager', 'branch_manager')],
+        canActivate: [roleGuard('admin', 'manager', 'branch_manager', 'branch_exec_manager')],
         loadComponent: () =>
           import('./features/reports/report-treasury.component').then((m) => m.ReportTreasuryComponent)
       },
@@ -81,17 +81,17 @@ export const appRoutes: Routes = [
       },
       {
         path: 'academy/manage',
-        canActivate: [roleGuard('admin', 'manager', 'branch_manager', 'evaluator')],
+        canActivate: [roleGuard('admin', 'manager', 'branch_manager', 'branch_exec_manager', 'evaluator')],
         loadComponent: () => import('./features/academy/academy-manage.component').then((m) => m.AcademyManageComponent)
       },
       {
         path: 'approvals',
-        canActivate: [roleGuard('admin', 'manager', 'branch_manager')],
+        canActivate: [roleGuard('admin', 'manager', 'branch_manager', 'branch_exec_manager')],
         loadComponent: () => import('./features/approvals/approvals.component').then((m) => m.ApprovalsComponent)
       },
       {
         path: 'users',
-        canActivate: [roleGuard('admin', 'manager', 'branch_manager')],
+        canActivate: [roleGuard('admin', 'manager', 'branch_manager', 'branch_exec_manager')],
         loadComponent: () => import('./features/users/users-admin.component').then((m) => m.UsersAdminComponent)
       },
       {

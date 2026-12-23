@@ -48,7 +48,7 @@ public class AiController : MorabbiControllerBase
     }
 
     [HttpPost("evaluate")]
-    [Authorize(Roles = "evaluator,branch_manager,manager,admin")]
+    [Authorize(Roles = "evaluator,branch_manager,branch_exec_manager,manager,admin")]
     public async Task<IActionResult> Evaluate([FromBody] AiEvaluateRequest request)
     {
         if (string.IsNullOrWhiteSpace(request.TargetType) || request.TargetId <= 0)

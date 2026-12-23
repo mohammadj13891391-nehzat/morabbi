@@ -49,7 +49,7 @@ public abstract class MorabbiControllerBase : ControllerBase
 
     // نقش‌های مجاز به تغییر وضعیت تأیید/ارزیابی (همان canEvaluate در فرانت و Roles مسیر return)
     protected bool CanEvaluate => HasRole(RoleNames.Evaluator, RoleNames.BranchManager,
-        RoleNames.Manager, RoleNames.Admin);
+        RoleNames.BranchExecManager, RoleNames.Manager, RoleNames.Admin);
 
     // «ب» — جلوگیری از خودتأییدی مربی: غیرارزیاب فقط می‌تواند وضعیت را DRAFT/SUBMITTED بگذارد
     // یا بدون تغییر (no-op) بفرستد؛ تغییر به APPROVED/UNDER_REVIEW/RETURNED مجاز نیست.
@@ -100,6 +100,23 @@ public abstract class MorabbiControllerBase : ControllerBase
 
     /// <summary>شعبۀ ناممکن — «هیچ ردیفی» (مسئول شعبۀ بی‌شعبه).</summary>
     protected const int NoBranch = AccessScope.NoBranch;
+
+    /// <summary>
+    /// مؤثر branchIds برای فیلترهای شعبه‌ای: کادر سراسری (admin/manager) فقط فیلترِ
+    /// اختیاری <c>branchFilter</c> را می‌بیند (null = سراسری)؛ سایر نقش‌ها از
+    /// resolver متمرکز (مدیران شعبه چندشعبه، بی‌شعبه = «هیچ»).
+    /// بازنگرد: null = سراسری، خالی = هیچ، وگرنه فهرست شعبه‌ها.
+    /// </summary>
+    protected async Task<int[]?> EffectiveBranchIdsAsync(int? branchFilter = null)
+    {
+        if (HasRole(RoleNames.Admin, RoleNames.Manager))
+            return branchFilter is { } b ? new[] { b } : null;
+        var current = await GetCurrentUserAsync();
+        if (current is null) return null;
+        var scope = UserBranchScope.Resolve(current, SessionRole(current));
+        if (scope.IsNone) return Array.Empty<int>();
+        return scope.IsGlobal ? null : scope.BranchIds.ToArray();
+    }
 
     /// <summary>پیام راهنما وقتی دامنهٔ کاربر «هیچ» است.</summary>
     protected IActionResult NoBranchScope() => StatusCode(StatusCodes.Status403Forbidden, new
