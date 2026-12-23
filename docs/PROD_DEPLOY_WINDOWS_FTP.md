@@ -45,6 +45,9 @@ python scripts\ftp-rename.py --del "EducationalPlatform.Morabbi.API.dll.old1"
 # فرانت: همگام‌سازی افزایشی (appsettings* و web.config هرگز آپلود نمی‌شوند)
 cd D:\morabbi
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\ftp-sync.ps1 -LocalDir frontend\dist\morabbi-frontend\browser -RemoteDir httpdocs/app/morabi
+
+# حتماً بلافاصله بعد از sync: prune.chunkهای کهنه (§۲-ب) — بی‌خطر است، دلیل در همان بخش
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\ftp-prune.ps1 -LocalDir frontend\dist\morabbi-frontend\browser -RemoteDir httpdocs/app/morabi -Delete
 ```
 
 اعتبار نام‌ها روی سرور: `EducationalPlatform.Morabbi.API.dll` باید همان `arguments` در `web.config` باشد.
@@ -59,8 +62,11 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\ftp-prune.ps1 -Local
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\ftp-prune.ps1 -LocalDir frontend\dist\morabbi-frontend\browser -RemoteDir httpdocs/app/morabi -Delete
 ```
 - فقط فایل‌هایی حذف می‌شوند که ۱) در بیلد فعلی نیستند و ۲) نامشان الگوی بیلد است (`main-*.js`, `chunk-*.js`, `styles-*.css`, `polyfills-*.js`, `.map`, `ngsw*`, `index.html`, `sw.js`, …)؛ هر فایل دیگر (مثلاً `web.config`، `*.log`، هرچیزی که ما نساخته‌ایم) **دست نمی‌خورد** و در بخش «NOT build output» لیست می‌شود.
-- بهترین زمان: بعد از دیپلوی فرانت، وقتی SW نسخهٔ جدید فعال شده. کاربری که هنوز `index.html` قدیمی در کش دارد ممکن است `404` روی chunk قدیمی بگیرد → با یک ریلود درست می‌شود (shell در `morabbi-v3` network-first است).
-- (تجربۀ v3.1.0: ۱۷۸ فایل / ۳.۲۹MB کهنه حذف شد؛ سرور از ۲۲۵ فایل به ۴۷ = دقیقاً بیلد فعلی رسید.)
+- **سیاست جاری: prune را بلافاصله بعد از هر `ftp-sync` اجرا کن** (نه «بعد از فعال‌شدن SW»). دلیل بی‌خطر بودن با طراحی فعلی SW (`public/sw.js`):
+  - `index.html`/ناوبری **network-first** است → هر ریلود آنلاین همان لحظه `index` تازه (و `main` تازه‌ای که sync آپلود کرده) را می‌گیرد؛ چون sync قبل از prune تمام باندل تازه را گذاشته، هیچ `index` فعالی به فایل حذف‌شده اشاره نمی‌کند.
+  - `main/chunk/styles` (هش‌دار) **cache-first** است → کاربری که باندل قدیمی را بار کرده، کپی کامل آن را در کشِ خود (`morabbi-v4`) دارد و سرو می‌شود؛ حذف کپی سرور او را نمی‌شکند.
+  - تنها ریسک نظری (کش shellِ قدیمی + evict از کش + آنلاین) عملاً رخ نمی‌دهد چون shell network-first است.
+- (تجربۀ ۲۰۲۶-۱۲-۲۳: ۸۳ فایل / ۱.۶۴MB کهنه بلافاصله بعد از sync حذف شد؛ باندل فعال روی سرور ۲۰۰ و chunkهای قدیمی ۴۰۰ شد؛ کاربرِ در حال استفاده در کشِ SW خودش سالم ماند.)
 
 ## ۳) ⚠️ landmine: قفل DLL روی IIS (`550 ... used by another process`)
 
