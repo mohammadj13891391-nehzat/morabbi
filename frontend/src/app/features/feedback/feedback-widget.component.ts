@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, effect, inject, OnDestroy, OnInit, signal } from '@angular/core';
+import { Component, effect, ElementRef, inject, OnDestroy, OnInit, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/services/api.service';
@@ -51,10 +51,12 @@ import { FEEDBACK_CATEGORY_LABELS } from '../../core/utils/labels';
         <label class="fb-field">
           <span>متن بازخورد</span>
           <textarea
+            #fbMessage
             name="fbMessage"
             rows="4"
             maxlength="4000"
             [(ngModel)]="message"
+            [class.fb-invalid]="emptyFlash()"
             placeholder="مثلاً: در صفحۀ گزارش‌ها، دکمۀ ذخیره کار نمی‌کند…"
           ></textarea>
         </label>
@@ -210,6 +212,16 @@ import { FEEDBACK_CATEGORY_LABELS } from '../../core/utils/labels';
     .fb-field textarea {
       resize: vertical;
     }
+    .fb-field textarea.fb-invalid {
+      border-color: #ef4444;
+      background: #fef2f2;
+      animation: fb-shake 0.35s ease-in-out;
+    }
+    @keyframes fb-shake {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-4px); }
+      40%, 80% { transform: translateX(4px); }
+    }
     .fb-chips {
       display: flex;
       flex-wrap: wrap;
@@ -312,6 +324,9 @@ export class FeedbackWidgetComponent implements OnInit, OnDestroy {
   readonly info = signal<string | null>(null);
   readonly unread = signal(0);
   readonly listening = signal(false);
+  /** فلش قرمز هنگام ارسال با متن خالی (بازخورد #38) */
+  readonly emptyFlash = signal(false);
+  readonly fbMessage = viewChild<ElementRef<HTMLTextAreaElement>>('fbMessage');
   readonly voiceSupported =
     typeof window !== 'undefined' &&
     !!((window as unknown as { SpeechRecognition?: unknown }).SpeechRecognition ||
@@ -324,6 +339,7 @@ export class FeedbackWidgetComponent implements OnInit, OnDestroy {
 
   /** حباب پیشنهاد خیلی زود خودش پنهان می‌شود تا روی دکمه‌های پایین صفحه نماند. */
   private nudgeTimer?: number;
+  private emptyFlashTimer?: number;
 
   constructor() {
     effect(() => {
@@ -342,6 +358,7 @@ export class FeedbackWidgetComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     window.clearTimeout(this.nudgeTimer);
+    window.clearTimeout(this.emptyFlashTimer);
   }
 
   ngOnInit(): void {
@@ -371,7 +388,28 @@ export class FeedbackWidgetComponent implements OnInit, OnDestroy {
     if (le) {
       this.message = `مشکل: ${le}\nتوضیح: `;
       this.category = 'bug';
+      // با بازخورد #38: مکان‌نما را به انتهای متن می‌بریم تا کاربر بتواند فوراً توضیحش را بنویسد.
+      this.focusMessage(true);
     }
+  }
+
+  /** فوکوس روی فیلد متن؛ اگر cursorAtEnd=true، مکان‌نما به انتهای متن می‌رود. */
+  private focusMessage(cursorAtEnd: boolean): void {
+    const el = this.fbMessage()?.nativeElement;
+    if (!el) return;
+    el.focus();
+    if (cursorAtEnd) {
+      const end = el.value.length;
+      el.setSelectionRange(end, end);
+    }
+  }
+
+  /** هایلایت موقت قرمز فیلد متن هنگام ارسال خالی (بازخورد #38). */
+  private flashEmptyMessage(): void {
+    this.emptyFlash.set(true);
+    window.clearTimeout(this.emptyFlashTimer);
+    this.emptyFlashTimer = window.setTimeout(() => this.emptyFlash.set(false), 2600);
+    this.focusMessage(false);
   }
 
   onFile(ev: Event): void {
@@ -404,7 +442,9 @@ export class FeedbackWidgetComponent implements OnInit, OnDestroy {
   submit(): void {
     const message = this.message.trim();
     if (!message) {
-      this.error.set('لطفاً متن بازخورد را بنویسید.');
+      // با بازخورد #38: کاربر را مستقیم به فیلد متن هدایت می‌کنیم (فوکوس + هایلایت قرمز).
+      this.error.set('لطفاً متن بازخورد را در کادر بالا بنویسید.');
+      this.flashEmptyMessage();
       return;
     }
     this.busy.set(true);
