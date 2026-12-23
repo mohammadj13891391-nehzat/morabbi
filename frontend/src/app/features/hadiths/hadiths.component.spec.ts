@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { RouterModule } from '@angular/router';
-import { of } from 'rxjs';
+import { of, Subject } from 'rxjs';
 import { HadithsComponent } from './hadiths.component';
 import { AuthService } from '../../core/services/api.service';
 import { MorabbiHadith } from '../../core/models/morabbi.models';
@@ -79,7 +79,7 @@ describe('HadithsComponent', () => {
     component.ngOnInit();
     component.search = 'یافته';
     component.onSearch();
-    tick(300);
+    tick(650);
     expect(authSpy.searchHadiths).toHaveBeenCalledWith('یافته', false);
     expect(component.results().length).toBe(1);
     expect(component.searching()).toBe(false);
@@ -92,8 +92,44 @@ describe('HadithsComponent', () => {
     component.search = 'عمیق';
     component.deep = true;
     component.onSearch();
-    tick(300);
+    tick(650);
     expect(authSpy.searchHadiths).toHaveBeenCalledWith('عمیق', true);
+  }));
+
+  // بازخورد #19: کیبورد موبایل نباید بسته شود و کلیدِ آخر باید جستجو شود
+  it('keeps the search input usable while searching and searches the last query', fakeAsync(() => {
+    authSpy.getHadiths.mockReturnValue(of([]) as never);
+    const first = new Subject<unknown>();
+    authSpy.searchHadiths
+      .mockImplementationOnce(() => first as never)
+      .mockReturnValue(of({ results: [], count: 0 }) as never);
+    component.ngOnInit();
+
+    component.search = 'صبر';
+    component.onSearch();
+    tick(650); // جستجوی اول در جریان می‌ماند
+    expect(authSpy.searchHadiths).toHaveBeenCalledTimes(1);
+    expect(component.searching()).toBe(true);
+
+    fixture.detectChanges();
+    const input: HTMLInputElement = fixture.nativeElement.querySelector('input[type=search]');
+    expect(input).toBeTruthy();
+    expect(input.disabled).toBe(false); // مهم‌تر: input غیرفعال نمی‌شود (کیبورد بسته نمی‌شود)
+    expect(input.readOnly).toBe(true); // فقط فقط‌خواندنی
+
+    input.focus();
+    const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
+    setValue.call(input, 'صبر و شکیبایی');
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(document.activeElement).toBe(input); // فوکوس حفظ می‌شود
+    expect(authSpy.searchHadiths).toHaveBeenCalledTimes(1); // کلید وسط جستجو فوراً درخواست نمی‌زند
+
+    first.next({ results: [], count: 0 });
+    first.complete();
+    tick(400);
+    expect(authSpy.searchHadiths).toHaveBeenCalledTimes(2);
+    expect(component.searching()).toBe(false);
   }));
 
   it('should toggle full text', () => {

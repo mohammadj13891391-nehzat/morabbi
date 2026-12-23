@@ -15,7 +15,10 @@ import { MorabbiHadith } from '../../core/models/morabbi.models';
       <div class="toolbar">
         <input
           type="search"
-          [disabled]="searching()"
+          [readonly]="searching()"
+          inputmode="search"
+          autocomplete="off"
+          enterKeyHint="search"
           placeholder="جستجو در کتاب، راوی یا فصل..."
           [(ngModel)]="search"
           (ngModelChange)="onSearch()"
@@ -148,6 +151,9 @@ export class HadithsComponent implements OnInit {
   search = '';
   deep = false;
   sourceFilter = '';
+  /** درخواست جدیدی که وسط جستجوی در جریان رسید (بازخورد #19). */
+  private pendingSearch: string | null = null;
+  private searchSeq = 0;
 
   reportEmptySearch(): void {
     const q = this.search.trim();
@@ -191,25 +197,48 @@ export class HadithsComponent implements OnInit {
     if (this.timer) clearTimeout(this.timer);
     const q = this.search.trim();
     if (!q) {
+      this.pendingSearch = null;
       this.searching.set(false);
       this.load();
       return;
     }
-    this.timer = setTimeout(() => {
-      this.searching.set(true);
-      this.fullText.set({});
-      this.auth.searchHadiths(q, this.deep).subscribe({
-        next: (res) => {
-          this.results.set(res.results);
-          this.totalCount.set(res.totalCount ?? res.count);
-          this.searching.set(false);
-        },
-        error: (err) => {
-          this.error.set(err?.error?.message ?? 'خطا در جستجو');
-          this.searching.set(false);
-        }
-      });
-    }, 300);
+    // اگر جستجوی قبلی هنوز در جریان است، کلید بعدی را دور نمی‌اندازیم؛
+    // بعد از پایان، آخرین عبارت جستجو می‌شود (بازخورد #19).
+    if (this.searching()) {
+      this.pendingSearch = q;
+      return;
+    }
+    this.timer = setTimeout(() => this.runSearch(q), 600);
+  }
+
+  private runSearch(q: string): void {
+    this.pendingSearch = null;
+    this.searching.set(true);
+    this.fullText.set({});
+    const seq = ++this.searchSeq;
+    this.auth.searchHadiths(q, this.deep).subscribe({
+      next: (res) => {
+        if (seq !== this.searchSeq) return; // پاسخ قدیمی نادیده گرفته می‌شود (بازخورد #19)
+        this.results.set(res.results);
+        this.totalCount.set(res.totalCount ?? res.count);
+        this.searching.set(false);
+        this.flushPending();
+      },
+      error: (err) => {
+        if (seq !== this.searchSeq) return;
+        this.error.set(err?.error?.message ?? 'خطا در جستجو');
+        this.searching.set(false);
+        this.flushPending();
+      }
+    });
+  }
+
+  private flushPending(): void {
+    const p = this.pendingSearch;
+    if (!p) return;
+    if (this.timer) clearTimeout(this.timer);
+    // فراخوانی مستقیم runSearch (نه onSearch) — وگرنه صف هرگز تخلیه نمی‌شود.
+    this.timer = setTimeout(() => this.runSearch(p), 150);
   }
 
   toggleFull(h: MorabbiHadith): void {
