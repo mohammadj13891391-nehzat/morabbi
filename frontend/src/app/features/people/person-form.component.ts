@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AuthService } from '../../core/services/api.service';
 import { CreatePersonPayload, Person } from '../../core/models/morabbi.models';
+import { normalizePhone } from '../../core/utils/phone';
 
 @Component({
   selector: 'app-person-form',
@@ -33,7 +34,7 @@ import { CreatePersonPayload, Person } from '../../core/models/morabbi.models';
         </div>
         <div class="field">
           <label>تلفن</label>
-          <input [(ngModel)]="form.phone" dir="ltr" />
+          <input [(ngModel)]="form.phone" dir="ltr" (blur)="normalizePhoneField()" />
         </div>
         <div class="field">
           <label>پایه</label>
@@ -111,6 +112,11 @@ export class PersonFormComponent implements OnInit {
     }
   }
 
+  /** یکدست‌سازی تلفن هنگام ترک فیلد (بازخورد #34: فاصلهٔ انتهایی/ارقام فارسی). */
+  normalizePhoneField(): void {
+    this.form.phone = normalizePhone(this.form.phone);
+  }
+
   save(): void {
     if (!this.form.name.trim()) {
       this.error.set('نام الزامی است.');
@@ -122,7 +128,7 @@ export class PersonFormComponent implements OnInit {
       name: this.form.name.trim(),
       code: this.form.code?.trim() || null,
       age: this.form.age ?? null,
-      phone: this.form.phone?.trim() || null,
+      phone: normalizePhone(this.form.phone) || null,
       grade: this.form.grade?.trim() || null,
       group: this.form.group || '',
       joinDate: this.form.joinDate || null,

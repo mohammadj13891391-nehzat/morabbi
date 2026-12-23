@@ -1,5 +1,6 @@
 using EducationalPlatform.Morabbi.Application.Constants;
 using EducationalPlatform.Morabbi.Application.DTOs;
+using EducationalPlatform.Morabbi.Application.Helpers;
 using EducationalPlatform.Morabbi.Application.Interfaces;
 using EducationalPlatform.Morabbi.Domain.Entities;
 using EducationalPlatform.Morabbi.Infrastructure.Data;
@@ -159,7 +160,7 @@ public class TarbiyatiService : ITarbiyatiService
             Name = request.Name,
             Code = request.Code,
             Age = request.Age,
-            Phone = request.Phone,
+            Phone = PhoneNormalizer.CleanPhone(request.Phone),
             Grade = request.Grade,
             Group = request.Group ?? string.Empty,
             JoinDate = request.JoinDate,
@@ -178,7 +179,7 @@ public class TarbiyatiService : ITarbiyatiService
         if (request.Name is not null) person.Name = request.Name;
         if (request.Code is not null) person.Code = request.Code;
         if (request.Age.HasValue) person.Age = request.Age;
-        if (request.Phone is not null) person.Phone = request.Phone;
+        if (request.Phone is not null) person.Phone = PhoneNormalizer.CleanPhone(request.Phone);
         if (request.Grade is not null) person.Grade = request.Grade;
         if (request.Group is not null) person.Group = request.Group;
         if (request.JoinDate is not null) person.JoinDate = request.JoinDate;

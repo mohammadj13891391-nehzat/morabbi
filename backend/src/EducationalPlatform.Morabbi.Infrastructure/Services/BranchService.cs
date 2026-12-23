@@ -1,5 +1,6 @@
 using EducationalPlatform.Morabbi.Application.Constants;
 using EducationalPlatform.Morabbi.Application.DTOs;
+using EducationalPlatform.Morabbi.Application.Helpers;
 using EducationalPlatform.Morabbi.Application.Interfaces;
 using EducationalPlatform.Morabbi.Domain.Entities;
 using EducationalPlatform.Morabbi.Infrastructure.Data;
@@ -27,7 +28,7 @@ public class BranchService : IBranchService
             Name = request.Name,
             Code = request.Code,
             Address = request.Address,
-            Phone = request.Phone,
+            Phone = PhoneNormalizer.CleanPhone(request.Phone),
             MaktabId = request.MaktabId,
             IsBoys = request.IsBoys
         };
@@ -43,7 +44,7 @@ public class BranchService : IBranchService
         if (request.Name is not null) branch.Name = request.Name;
         if (request.Code is not null) branch.Code = request.Code;
         if (request.Address is not null) branch.Address = request.Address;
-        if (request.Phone is not null) branch.Phone = request.Phone;
+        if (request.Phone is not null) branch.Phone = PhoneNormalizer.CleanPhone(request.Phone);
         if (request.MaktabId.HasValue) branch.MaktabId = request.MaktabId;
         if (request.IsBoys.HasValue) branch.IsBoys = request.IsBoys.Value;
         branch.UpdatedAt = DateTime.UtcNow;
