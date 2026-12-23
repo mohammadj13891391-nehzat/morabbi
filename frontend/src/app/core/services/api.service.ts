@@ -999,6 +999,7 @@ export class AuthService {
       'admin',
       'manager',
       'branch_manager',
+      'branch_exec_manager',
       'evaluator',
       'brothers_skills_supervisor',
       'sisters_skills_supervisor',
@@ -1009,7 +1010,7 @@ export class AuthService {
   }
 
   canEvaluate(): boolean {
-    return this.hasRole('evaluator', 'branch_manager', 'manager', 'admin');
+    return this.hasRole('evaluator', 'branch_manager', 'branch_exec_manager', 'manager', 'admin');
   }
 
   isAdminManager(): boolean {
@@ -1017,7 +1018,7 @@ export class AuthService {
   }
 
   canApprove(): boolean {
-    return this.hasRole('admin', 'manager', 'branch_manager');
+    return this.hasRole('admin', 'manager', 'branch_manager', 'branch_exec_manager');
   }
 
   private restoreUser(): AuthUserDto | null {

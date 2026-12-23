@@ -44,7 +44,11 @@ public record UserListQuery(
     int Page = 1,
     int PageSize = 25,
     /// <summary>بیننده مدیر کل/مدیر است؟ (برای پنهان‌سازی نام کوچک در ردیف‌ها).</summary>
-    bool ViewerSeesFullNames = false
+    bool ViewerSeesFullNames = false,
+    /// <summary>شعبه‌های بیننده (چندشعبگی مدیران شعبه). null = بدون فیلتر؛ خالی = هیچ ردیف.</summary>
+    int[]? BranchIds = null,
+    /// <summary>شناسۀ بیننده — خودش نام کامل خود را می‌بیند.</summary>
+    int ViewerId = 0
 );
 
 public record UserListResult(

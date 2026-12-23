@@ -60,6 +60,13 @@ public class UserAdminService : IUserAdminService
         {
             q = q.Where(UserFilters.InBranch(query.BranchId.Value));
         }
+        if (query.BranchIds is not null)
+        {
+            // Empty-safe: مدیران شعبهٔ بی‌شعبه هیچ ردیفی نمی‌بینند (نه سراسری).
+            q = query.BranchIds.Length == 0
+                ? q.Where(u => false)
+                : q.Where(UserFilters.InBranches(query.BranchIds));
+        }
         if (!string.IsNullOrWhiteSpace(query.ApprovalStatus))
         {
             var status = query.ApprovalStatus.Trim();
@@ -81,7 +88,7 @@ public class UserAdminService : IUserAdminService
             .Take(size)
             .ToListAsync();
 
-        return new UserListResult(rows.Select(u => ToItem(u, query.ViewerSeesFullNames)).ToList(), total, pendingCount,
+        return new UserListResult(rows.Select(u => ToItem(u, query.ViewerSeesFullNames, query.ViewerId)).ToList(), total, pendingCount,
             missingBranchCount, inactiveCount, pendingSecondRoleCount);
     }
 

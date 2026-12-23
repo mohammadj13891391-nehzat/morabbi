@@ -21,7 +21,7 @@ public class ReportModelTests : IDisposable
 {
     private static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web);
 
-    private const string ManagerRoles = "branch_manager,manager,admin";
+    private const string ManagerRoles = "branch_manager,branch_exec_manager,manager,admin";
 
     private readonly AppDbContext _db;
     private readonly Mock<INotificationService> _notifications = new();

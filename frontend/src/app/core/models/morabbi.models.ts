@@ -30,6 +30,10 @@ export interface AuthUserDto {
   roleItems?: UserRoleItem[];
   /** نقش‌هایی که کاربر می‌تواند بدون خروج به آن‌ها سوییچ کند. */
   switchableRoles?: string[];
+  /** جنسیت: male | female | null — برای عنوان «آقای/خانم». */
+  gender?: string | null;
+  /** شعبه‌های مؤثر کاربر (اصلی + اضافی) — برای نقش‌های سراسری خالی. */
+  branchIds?: number[];
 }
 
 export interface LoginResponse {

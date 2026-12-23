@@ -393,13 +393,24 @@ public class MorabbiUserService : IMorabbiUserService
         return new LocalLoginResponse(_tokenService.CreateToken(user), ToDto(user));
     }
 
-    private static AuthUserDto ToDto(MorabbiUser u) => new(
-        u.Id, u.Name, u.Phone, u.NationalId, u.Role,
-        u.BranchId, u.MaktabId, u.ApprovalStatus, u.TotalPoints, u.RecognitionsCount,
-        u.TrainingLoop, u.RequestedRole, u.SecondRole, u.SecondRoleStatus, u.Branch?.Name,
-        UserRoleWriter.Items(u)
-    )
+    private static AuthUserDto ToDto(MorabbiUser u)
     {
-        AllRoles = u.ActiveRoles()
-    };
+        var branchIds = new List<int>();
+        if (u.BranchId is { } primary) branchIds.Add(primary);
+        foreach (var ub in u.UserBranches)
+        {
+            if (!branchIds.Contains(ub.BranchId)) branchIds.Add(ub.BranchId);
+        }
+        return new AuthUserDto(
+            u.Id, u.Name, u.Phone, u.NationalId, u.Role,
+            u.BranchId, u.MaktabId, u.ApprovalStatus, u.TotalPoints, u.RecognitionsCount,
+            u.TrainingLoop, u.RequestedRole, u.SecondRole, u.SecondRoleStatus, u.Branch?.Name,
+            UserRoleWriter.Items(u),
+            u.Gender,
+            branchIds.Count > 0 ? branchIds.ToArray() : null
+        )
+        {
+            AllRoles = u.ActiveRoles()
+        };
+    }
 }

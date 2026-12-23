@@ -59,14 +59,14 @@ public class AuthController : MorabbiControllerBase
     }
 
     [HttpGet("pending-approvals")]
-    [Authorize(Roles = "admin,manager,branch_manager")]
+    [Authorize(Roles = "admin,manager,branch_manager,branch_exec_manager")]
     public async Task<IActionResult> PendingApprovals()
     {
         return Ok(await _userService.GetPendingApprovalsAsync());
     }
 
     [HttpPost("approve")]
-    [Authorize(Roles = "admin,manager,branch_manager")]
+    [Authorize(Roles = "admin,manager,branch_manager,branch_exec_manager")]
     public async Task<IActionResult> Approve([FromBody] ApproveUserRequest request)
     {
         var current = await GetCurrentUserAsync();

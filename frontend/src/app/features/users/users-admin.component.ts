@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { AuthService } from '../../core/services/api.service';
 import { Branch, Maktab, UpdateUserPayload, UserListItem, UserListResult, UserRoleItem } from '../../core/models/morabbi.models';
-import { ALL_ROLES, BRANCH_ADMIN_ROLES, BRANCH_REQUIRED_ROLES, roleLabel as roleLabelFn } from '../../core/utils/labels';
+import { ALL_ROLES, BRANCH_ADMIN_ROLES, BRANCH_REQUIRED_ROLES, GLOBAL_SCOPE_ROLES, roleLabel as roleLabelFn } from '../../core/utils/labels';
 
 const LOOPS = ['مبانی', 'تأسیس', 'تعالی'];
 const SECOND_ROLE_STATUS = [
@@ -118,7 +118,7 @@ interface EditForm {
         <tbody>
           <tr *ngFor="let u of rows(); trackBy: trackUser">
             <td>
-              <strong>{{ u.name }}</strong>
+              <strong>{{ u.displayName || u.name }}</strong>
               <div class="note" *ngIf="u.nationalId">کد ملی {{ u.nationalId }}</div>
             </td>
             <td dir="ltr">{{ u.phone }}</td>
@@ -185,7 +185,7 @@ interface EditForm {
             <option *ngFor="let r of allRoles" [value]="r">{{ roleLabel(r) }}</option>
           </select>
         </div>
-        <div class="field">
+        <div class="field" *ngIf="!isGlobalFormRole()">
           <label>شعبه <span class="req" *ngIf="formNeedsBranch()"> (ضروری)</span></label>
           <select name="eBranch" [(ngModel)]="form.branchId" (ngModelChange)="onFormBranchChange()">
             <option [ngValue]="null">— بدون شعبه —</option>
@@ -685,7 +685,7 @@ export class UsersAdminComponent implements OnInit {
   }
 
   revokeRole(user: UserListItem, role: string): void {
-    const sure = window.confirm(`نقش «${this.roleLabel(role)}» از «${user.name}» جدا شود؟`);
+    const sure = window.confirm(`نقش «${this.roleLabel(role)}» از «${user.displayName ?? user.name}» جدا شود؟`);
     if (!sure) return;
     this.error.set(null);
     this.info.set(null);
@@ -780,9 +780,17 @@ export class UsersAdminComponent implements OnInit {
     };
   }
 
-  /** با تغییر نقش: غیر از مدیران شعبه، شعبهٔ اضافی معنا ندارد. */
+  /** نقش‌های سراسری (admin/manager/مسئولان قرآن) به شعبه متصل نمی‌شوند. */
+  isGlobalFormRole(): boolean {
+    return GLOBAL_SCOPE_ROLES.includes(this.form.role);
+  }
+
+  /** با تغییر نقش: غیر از مدیران شعبه، شعبهٔ اضافی معنا ندارد؛ نقش سراسری شعبه را پاک می‌کند. */
   onFormRoleChangeClearExtras(): void {
-    if (!BRANCH_ADMIN_ROLES.includes(this.form.role)) {
+    if (GLOBAL_SCOPE_ROLES.includes(this.form.role)) {
+      this.form.branchId = null;
+      this.form.extraBranchIds = [];
+    } else if (!BRANCH_ADMIN_ROLES.includes(this.form.role)) {
       this.form.extraBranchIds = [];
     }
   }
@@ -851,6 +859,10 @@ export class UsersAdminComponent implements OnInit {
         if (id !== null && id !== this.form.branchId) ids.add(id);
       }
       payload.branchIds = [...ids];
+    } else if (GLOBAL_SCOPE_ROLES.includes(this.form.role)) {
+      // نقش سراسری: بی‌شعبه — شعبهٔ اصلی و پیوت هر دو پاک می‌شوند.
+      payload.branchId = null;
+      payload.branchIds = [];
     }
 
     this.saving.set(true);
@@ -874,7 +886,7 @@ export class UsersAdminComponent implements OnInit {
     this.auth.adminSetUserActive(user.id, !user.active).subscribe({
       next: () => {
         this.busyId.set(null);
-        this.info.set(user.active ? `دسترسی «${user.name}» غیرفعال شد.` : `دسترسی «${user.name}» دوباره فعال شد.`);
+        this.info.set(user.active ? `دسترسی «${user.displayName ?? user.name}» غیرفعال شد.` : `دسترسی «${user.displayName ?? user.name}» دوباره فعال شد.`);
         this.load();
       },
       error: (err) => {
@@ -886,7 +898,7 @@ export class UsersAdminComponent implements OnInit {
 
   remove(user: UserListItem): void {
     const sure = window.confirm(
-      `حذف کامل «${user.name}»؟` +
+      `حذف کامل «${user.displayName ?? user.name}»؟` +
         '\n\nاگر این فرد سابقۀ تربیتی (گزارش، طرح درس، ارزیابی…) داشته باشد، حذف انجام نمی‌شود و سامانه پیشنهاد می‌دهد که حساب را غیرفعال کنید.'
     );
     if (!sure) return;

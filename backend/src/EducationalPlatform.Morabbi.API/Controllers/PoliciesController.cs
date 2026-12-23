@@ -102,8 +102,11 @@ public class PoliciesController : MorabbiControllerBase
         {
             return StatusCode(StatusCodes.Status403Forbidden, GenericErrorMessages.Forbidden);
         }
-        var result = await _policyService.SetBranchProgressAsync(id, request,
-            SessionRole(current), current.BranchId ?? CurrentBranchId);
+        var role = SessionRole(current);
+        var userBranchIds = RoleNames.BranchAdmins.Contains(role)
+            ? UserBranchScope.Resolve(current, role).Ids
+            : (current.BranchId ?? CurrentBranchId) is { } b ? new[] { b } : null;
+        var result = await _policyService.SetBranchProgressAsync(id, request, role, userBranchIds);
         return result is null ? NotFound() : Ok(result);
     }
 }

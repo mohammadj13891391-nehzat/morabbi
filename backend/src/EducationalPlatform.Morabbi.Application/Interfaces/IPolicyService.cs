@@ -18,6 +18,7 @@ public interface IPolicyService
     Task<object?> UpdateAsync(int id, PolicyPatchRequest request);
     Task<bool> DeleteAsync(int id);
     /// <summary>ثبت/به‌روزرسانی درصد پیشرفت اجرای سیاست در یک شعبه.</summary>
+    /// <param name="userBranchIds">شعبه‌های مدیرِ فعل (چندشعبگی)؛ null = نقش سراسری/غیرمدیر.</param>
     Task<object?> SetBranchProgressAsync(int policyId, PolicyBranchProgressRequest request,
-        string role, int? userBranchId);
+        string role, int[]? userBranchIds);
 }

@@ -304,7 +304,7 @@ public class AcademyTests : IDisposable
         var authorize = typeof(AcademyController).GetMethod(action)!
             .GetCustomAttribute<AuthorizeAttribute>();
         Assert.NotNull(authorize);
-        Assert.Equal("admin,manager,branch_manager", authorize!.Roles);
+        Assert.Equal("admin,manager,branch_manager,branch_exec_manager", authorize!.Roles);
     }
 
     [Fact]

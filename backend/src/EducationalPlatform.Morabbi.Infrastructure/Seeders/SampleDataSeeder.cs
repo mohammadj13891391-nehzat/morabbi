@@ -117,11 +117,11 @@ public class SampleDataSeeder
         var defaultBranchId = await _db.Branches.OrderBy(b => b.Id).Select(b => (int?)b.Id).FirstOrDefaultAsync();
         var demos = new[]
         {
-            new { Name = "مدیر سامانه", Phone = "09120000001", Role = "admin", BranchId = (int?)null },
-            new { Name = "مسئول مرکزی", Phone = "09120000002", Role = "manager", BranchId = (int?)null },
-            new { Name = "مسئول شعبه", Phone = "09120000003", Role = "branch_manager", BranchId = defaultBranchId },
-            new { Name = "ارزیاب", Phone = "09120000004", Role = "evaluator", BranchId = (int?)null },
-            new { Name = "مربی نمونه", Phone = "09120000005", Role = "coach", BranchId = defaultBranchId }
+            new { Name = "مدیر سامانه", Phone = "09120000001", Role = "admin", BranchId = (int?)null, Gender = "male" },
+            new { Name = "مسئول مرکزی", Phone = "09120000002", Role = "manager", BranchId = (int?)null, Gender = "male" },
+            new { Name = "مسئول شعبه", Phone = "09120000003", Role = "branch_manager", BranchId = defaultBranchId, Gender = "male" },
+            new { Name = "ارزیاب", Phone = "09120000004", Role = "evaluator", BranchId = (int?)null, Gender = "female" },
+            new { Name = "مربی نمونه", Phone = "09120000005", Role = "coach", BranchId = defaultBranchId, Gender = "male" }
         };
 
         foreach (var demo in demos)
@@ -136,6 +136,7 @@ public class SampleDataSeeder
                     PasswordHash = hash,
                     Role = demo.Role,
                     BranchId = demo.BranchId,
+                    Gender = demo.Gender,
                     ApprovalStatus = "approved",
                     Active = true
                 });
@@ -146,6 +147,7 @@ public class SampleDataSeeder
             user.PasswordHash = hash;
             user.Role = demo.Role;
             if (demo.BranchId.HasValue) user.BranchId = demo.BranchId;
+            if (user.Gender is null) user.Gender = demo.Gender;
             user.ApprovalStatus = "approved";
             user.Active = true;
         }

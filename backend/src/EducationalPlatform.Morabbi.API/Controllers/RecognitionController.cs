@@ -46,7 +46,7 @@ public class RecognitionController : MorabbiControllerBase
     }
 
     [HttpPost("recognition")]
-    [Authorize(Roles = "evaluator,branch_manager,manager,admin")]
+    [Authorize(Roles = "evaluator,branch_manager,branch_exec_manager,manager,admin")]
     public async Task<IActionResult> Award([FromBody] AwardRecognitionRequest request)
     {
         var current = await GetCurrentUserAsync();

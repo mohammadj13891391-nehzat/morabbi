@@ -106,7 +106,7 @@ public class EvaluationController : MorabbiControllerBase
     }
 
     [HttpPost("evaluations")]
-    [Authorize(Roles = "evaluator,branch_manager,manager,admin")]
+    [Authorize(Roles = "evaluator,branch_manager,branch_exec_manager,manager,admin")]
     public async Task<IActionResult> Create([FromBody] CreateEvaluationRequest request)
     {
         var current = await GetCurrentUserAsync();
@@ -130,7 +130,7 @@ public class EvaluationController : MorabbiControllerBase
     }
 
     [HttpPut("evaluations/{id}")]
-    [Authorize(Roles = "evaluator,branch_manager,manager,admin")]
+    [Authorize(Roles = "evaluator,branch_manager,branch_exec_manager,manager,admin")]
     public async Task<IActionResult> Update(int id, [FromBody] UpdateEvaluationRequest request)
     {
         try

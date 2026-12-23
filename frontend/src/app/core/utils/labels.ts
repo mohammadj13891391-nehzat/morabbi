@@ -37,6 +37,12 @@ export const ALL_ROLES = [
 // مدیران شعبه: «مسئول شعبه» + «مدیر اجرایی شعبه» — هر دو می‌توانند همزمان چند شعبه داشته باشند.
 export const BRANCH_ADMIN_ROLES = ['branch_manager', 'branch_exec_manager'];
 
+// نقش‌های «سراسری» — به شعبه متصل نمی‌شوند (همان RoleNames.GlobalScope در بکند).
+// در فرم کاربر فیلد شعبه برای این نقش‌ها پنهان است.
+export const GLOBAL_SCOPE_ROLES = [
+  'admin', 'manager', 'quran_officer', 'quran_officer_brothers', 'quran_officer_sisters'
+];
+
 // این نقش‌ها حتماً به شعبه نیاز دارند (همان RoleNames.RequiresBranch در بکند).
 // ⚠️ branch_manager در این فهرست نیست: مسئول شعبه‌ای که هنوز شعبه ندارد، «بدون دامنه»
 // می‌ماند (۴۰۳ + راهنما) و هرگز دادهٔ سراسری نمی‌بیند.
