@@ -101,6 +101,30 @@ public class UserAdminService : IUserAdminService
     public async Task<MorabbiUser?> FindRawAsync(int id) =>
         await _db.Users.Include(u => u.Roles).FirstOrDefaultAsync(u => u.Id == id);
 
+    public async Task<List<BranchManagerDto>> GetBranchManagersAsync(int branchId)
+    {
+        // مسئولین = کاربرانی که یکی از نقش‌های مدیرانۀ شعبه را دارند (اصلی، دوم یا تکمیلی)
+        // و به آن شعبه متصل‌اند (شعبهٔ اصلی یا جدول پیوت چندشعبه‌ای).
+        var users = await UsersWithRoles()
+            .AsNoTracking()
+            .Where(u => u.Active
+                && (u.BranchId == branchId || u.UserBranches.Any(b => b.BranchId == branchId)))
+            .ToListAsync();
+
+        return users
+            .Where(u => u.ActiveRoles().Any(r =>
+                r is RoleNames.BranchManager or RoleNames.BranchExecManager))
+            .Select(u =>
+            {
+                var role = u.ActiveRoles().First(r =>
+                    r is RoleNames.BranchManager or RoleNames.BranchExecManager);
+                return new BranchManagerDto(u.Id, u.Name, u.Phone, role);
+            })
+            .OrderBy(m => m.Role == RoleNames.BranchManager ? 0 : 1)
+            .ThenBy(m => m.Name)
+            .ToList();
+    }
+
     public async Task<UserListItemDto> UpdateAsync(int id, UpdateUserRequest request, string actorName, bool viewerSeesFullNames = false, int viewerId = 0)
     {
         var user = await UsersWithRoles().FirstOrDefaultAsync(u => u.Id == id)

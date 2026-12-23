@@ -3,7 +3,7 @@ import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AuthService } from '../../core/services/api.service';
 import { PushService } from '../../core/services/push.service';
-import { Branch } from '../../core/models/morabbi.models';
+import { Branch, BranchManagerInfo } from '../../core/models/morabbi.models';
 import { BRANCH_REQUIRED_ROLES, REQUESTABLE_ROLES, roleLabel as roleLabelFn } from '../../core/utils/labels';
 
 @Component({
@@ -50,6 +50,33 @@ import { BRANCH_REQUIRED_ROLES, REQUESTABLE_ROLES, roleLabel as roleLabelFn } fr
           </div>
           <button class="btn" [disabled]="busy()">تغییر رمز</button>
         </form>
+      </div>
+
+      <div class="card">
+        <h3 class="card-title">حریم خصوصی فعالیت‌ها</h3>
+        <p class="hint">
+          گزارش‌ها و طرح‌درس‌های شما فقط برای کادر تربیتی شعبهٔ خودتان و مسؤول سامانه قابل
+          مشاهده است؛ سایر کاربران چیزی نمی‌بینند. وظایف و خاطرات شما خصوصی است. بازخوردی که
+          در فهرست عمومی می‌فرستید بدون نمایش نام شماست.
+        </p>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3 class="card-title">ارتباط با مسؤول شعبه</h3>
+      <div class="alert alert-error" *ngIf="contactError()">{{ contactError() }}</div>
+      <div class="empty" *ngIf="branchManagers().length === 0">
+        هنوز مسؤول شعبه‌ای برای شعبهٔ شما ثبت نشده است.
+      </div>
+      <div class="contact-list" *ngIf="branchManagers().length > 0">
+        <div class="contact-row" *ngFor="let m of branchManagers()">
+          <div class="contact-info">
+            <span class="contact-name">{{ m.name }}</span>
+            <span class="contact-role">{{ roleLabel(m.role) }}</span>
+          </div>
+          <a class="btn btn-secondary btn-sm" dir="ltr" [href]="'tel:' + m.phone">{{ m.phone }}</a>
+          <button class="btn btn-sm" (click)="copyPhone(m.phone)">{{ copiedPhone() === m.phone ? 'کپی شد ✓' : 'کپی تلفن' }}</button>
+        </div>
       </div>
     </div>
 
@@ -110,6 +137,33 @@ import { BRANCH_REQUIRED_ROLES, REQUESTABLE_ROLES, roleLabel as roleLabelFn } fr
       font-size: 12px;
       color: var(--lp-muted);
     }
+    .contact-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .contact-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      border: 1px solid #e5e7eb;
+      border-radius: 10px;
+      padding: 8px 12px;
+    }
+    .contact-info {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .contact-name {
+      font-weight: 600;
+    }
+    .contact-role {
+      font-size: 12px;
+      color: var(--lp-muted);
+    }
     .req {
       color: #c53030;
       font-size: 12px;
@@ -133,6 +187,11 @@ export class ProfileComponent {
   secondBranchId: number | null = null;
   secondReason = '';
 
+  /** مسؤولین شعبهٔ کاربر جاری (بازخورد #۲۰ — «ارتباط با مسؤول شعبه»). */
+  readonly branchManagers = signal<BranchManagerInfo[]>([]);
+  readonly contactError = signal<string | null>(null);
+  readonly copiedPhone = signal<string | null>(null);
+
   oldPassword = '';
   newPassword = '';
 
@@ -152,6 +211,47 @@ export class ProfileComponent {
     this.secondBranchId = user?.branchId ?? null;
     this.onSecondRoleChange();
     this.refreshSecondRoleText();
+    this.loadBranchManagers();
+  }
+
+  loadBranchManagers(): void {
+    const user = this.auth.user();
+    if (!user?.branchId) return;
+    this.auth.myBranchManagers().subscribe({
+      next: (list) => this.branchManagers.set(list),
+      error: (err) => this.contactError.set(err?.error?.message ?? 'دریافت مسئولین شعبه ناموفق بود.')
+    });
+  }
+
+  copyPhone(phone: string): void {
+    if (!phone) return;
+    const done = () => {
+      this.copiedPhone.set(phone);
+      setTimeout(() => {
+        if (this.copiedPhone() === phone) this.copiedPhone.set(null);
+      }, 1500);
+    };
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(phone).then(done).catch(() => this.fallbackCopy(phone, done));
+    } else {
+      this.fallbackCopy(phone, done);
+    }
+  }
+
+  private fallbackCopy(text: string, done: () => void): void {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try {
+      document.execCommand('copy');
+    } catch {
+      // ignore
+    }
+    document.body.removeChild(ta);
+    done();
   }
 
   onSecondRoleChange(): void {

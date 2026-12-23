@@ -29,4 +29,7 @@ public interface IUserAdminService
 
     Task<DeleteUserResult> DeleteAsync(int id, string actorName);
     Task<MorabbiUser?> FindRawAsync(int id);
+
+    /// <summary>مسئولین (branch_manager / branch_exec_manager) یک شعبه — برای کارت «ارتباط با مسؤول شعبه».</summary>
+    Task<List<BranchManagerDto>> GetBranchManagersAsync(int branchId);
 }

@@ -69,6 +69,19 @@ public class UsersController : MorabbiControllerBase
         return Ok(await _userService.GetPendingSecondRoleRequestsAsync());
     }
 
+    /// <summary>
+    /// مسئولین شعبهٔ کاربر جاری — برای کارت «ارتباط با مسؤول شعبه» (بازخورد #۲۰).
+    /// هر کاربر واردشده می‌تواند مسئولین شعبۀ خودش را ببیند.
+    /// </summary>
+    [HttpGet("me/branch-managers")]
+    public async Task<IActionResult> MyBranchManagers()
+    {
+        var current = await GetCurrentUserAsync();
+        if (current is null) return Unauthorized(GenericErrorMessages.Unauthorized);
+        if (current.BranchId is not { } branchId) return Ok(Array.Empty<BranchManagerDto>());
+        return Ok(await _users.GetBranchManagersAsync(branchId));
+    }
+
     [HttpGet("{id:int}")]
     [Authorize(Roles = ApproverRoles)]
     public async Task<IActionResult> Get(int id)
