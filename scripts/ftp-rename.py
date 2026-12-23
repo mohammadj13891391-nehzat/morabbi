@@ -9,14 +9,15 @@
 import argparse
 import ftplib
 
-HOST = "193.141.65.146"
+HOST = "45.159.112.150"
 USER = "clwsevyb"
 PASS = "u9!R08dWgEN*3q"
 
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--root", default="httpdocs/api/morabi")
+    ap.add_argument("--host", default=HOST)
+    ap.add_argument("--root", default="httpdocs/api")
     ap.add_argument("--list", action="store_true")
     ap.add_argument("--from", dest="src")
     ap.add_argument("--to", dest="dst")
@@ -24,7 +25,7 @@ def main() -> int:
     args = ap.parse_args()
 
     ftp = ftplib.FTP()
-    ftp.connect(HOST, timeout=60)
+    ftp.connect(args.host, timeout=60)
     ftp.login(USER, PASS)
     ftp.set_pasv(True)
 

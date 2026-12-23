@@ -1,7 +1,8 @@
 ﻿param(
     [string]$LocalDir  = 'D:\morabbi\publish\api',
-    [string]$RemoteRoot = 'httpdocs/api/morabi',
-    [string]$Host_     = '193.141.65.146',
+    [string]$RemoteRoot = 'httpdocs/api',
+    [string]$WebConfig = 'C:\Users\Ya Mahdi\AppData\Local\Temp\opencode\prod-api-backup-20261223\web.config',
+    [string]$Host_     = '45.159.112.150',
     [string]$User      = 'clwsevyb',
     [string]$Pass      = 'u9!R08dWgEN*3q'
 )
@@ -53,9 +54,15 @@ function Get-RemoteListText([string]$rel) {
     return $text
 }
 
-Write-Host "=== مرحله ۱: تغییرنام فایل‌های فعلی به .old1 (Python RNFR/RNTO) ==="
+Write-Host "=== مرحله ۱: تغییرنام فایل‌های موجود به .old1 (Python RNFR/RNTO) ==="
+$remoteNames = @{}
+foreach ($line in ((Get-RemoteListText $RemoteRoot) -split "`r?`n")) {
+    $t = $line.Trim()
+    if ($t -match '^\d\d-\d\d-\d{2,4}\s+\d\d:\d\d[AP]M\s+(\d+)\s+(.+)$') { $remoteNames[$Matches[2].Trim()] = [int64]$Matches[1] }
+}
 foreach ($n in $files) {
-    $p = python (Join-Path $PSScriptRoot 'ftp-rename.py') --root $RemoteRoot --from $n --to "$n.old1" 2>&1
+    if (-not $remoteNames.ContainsKey($n)) { Write-Host "  skip rename ($n روی سرور نیست)"; continue }
+    $p = python (Join-Path $PSScriptRoot 'ftp-rename.py') --host $Host_ --root $RemoteRoot --from $n --to "$n.old1" 2>&1
     $rc = $LASTEXITCODE
     $p | ForEach-Object { Write-Host "  $_" }
     if ($rc -ne 0) { throw "rename ناکام برای $n — دیپلوی متوقف شد (چیزی آپلود نشده)." }
@@ -91,8 +98,8 @@ foreach ($n in $files) {
 if ($mismatch -gt 0) { throw "$mismatch فایل با اندازهٔ نامانند — web.config لمس نشده و اپ هنوز با کد قدیمی کار می‌کند." }
 
 Write-Host "=== مرحله ۴: لمس web.config (آپلود مجدد همان فایل بکاپ‌شده) برای restart اپ ==="
-$wcLocal = 'C:\Users\Ya Mahdi\AppData\Local\Temp\opencode\prod-api-backup-20261221\web.config'
-$code = Invoke-Curl @('-sS', '--ftp-pasv', '--connect-timeout', '30', '--max-time', '600', '-T', $wcLocal, "$root/web.config", '-u', $auth)
+if (-not (Test-Path $WebConfig)) { throw "فایل web.config یافت نشد: $WebConfig — آپلودش نکنید؛ دستی لمس کنید (بکاپ همین دیپلوی را بدهید)." }
+$code = Invoke-Curl @('-sS', '--ftp-pasv', '--connect-timeout', '30', '--max-time', '600', '-T', $WebConfig, "$root/web.config", '-u', $auth)
 if ($code -eq 0) { Write-Host '  web.config touch : OK' } else { Write-Host "  web.config touch : FAIL($code)" }
 
 Write-Host "=== DEPLOY DONE: health و canary را جداگانه چک کن ==="
