@@ -877,6 +877,10 @@ export interface Person {
   joinDate: string | null;
   note: string | null;
   createdAt: string;
+  /** شعبۀ فرد (null = «بدون تخصیص») — برای فیلتر و ستون شعبه. */
+  branchId?: number | null;
+  /** نام شعبه (سرور پر می‌کند) — برای نمایش. */
+  branchName?: string | null;
 }
 
 export interface CreatePersonPayload {
@@ -888,6 +892,8 @@ export interface CreatePersonPayload {
   group?: string;
   joinDate?: string | null;
   note?: string | null;
+  /** تخصیص شعبه — فقط برای کادر مرکزی پذیرفته می‌شود (کادر شعبه‌ای: شعبۀ خودش). */
+  branchId?: number | null;
 }
 
 export type UpdatePersonPayload = CreatePersonPayload;
@@ -899,6 +905,8 @@ export interface Attendance {
   person: Person | null;
   date: string;
   status: string;
+  /** علت غیبت (بازخورد #32) — هنگام «غایب» ثبت می‌شود. */
+  note?: string | null;
   createdAt: string;
 }
 
@@ -906,6 +914,8 @@ export interface SetAttendancePayload {
   personId: number;
   date?: string | null;
   status: string;
+  /** علت غیبت — برای کادر سراسری/شعبه‌ای فرستاده می‌شود؛ خالی = پاک‌شدن علت قبلی. */
+  note?: string | null;
 }
 
 // ===== Session =====

@@ -696,8 +696,15 @@ export class AuthService {
   }
 
   // ===== Person =====
-  getPeople(): Observable<Person[]> {
-    return this.http.get<Person[]>(`${this.base}/api/people`);
+  /**
+   * فهرست افراد بر اساس دامنۀ کاربر.
+   * @param branchId فقط برای کادر مرکزی معنی دارد: null = همه، 0 = «بدون تخصیص»،
+   * وگرنه همان شعبه. کادر شعبه‌ای فیلتر نمی‌شود (همیشه شعبه‌های خودش).
+   */
+  getPeople(branchId?: number | null): Observable<Person[]> {
+    let params = new HttpParams();
+    if (branchId !== undefined && branchId !== null) params = params.set('branchId', branchId.toString());
+    return this.http.get<Person[]>(`${this.base}/api/people`, { params });
   }
   createPerson(payload: CreatePersonPayload): Observable<Person> {
     return this.http.post<Person>(`${this.base}/api/people`, payload);
@@ -1015,6 +1022,21 @@ export class AuthService {
 
   isAdminManager(): boolean {
     return this.hasRole('admin', 'manager');
+  }
+
+  /**
+   * نقش‌های «سراسری» — قلمروی کل سامانه است و به شعبه متصل نیستند
+   * (همان RoleNames.GlobalScope در بکند). این کادر در صفحۀ «افراد» می‌تواند
+   * بین شعبه‌ها فیلتر کند و به متربیان شعبه تخصیص دهد.
+   */
+  isGlobalScope(): boolean {
+    return this.hasRole(
+      'admin',
+      'manager',
+      'quran_officer',
+      'quran_officer_brothers',
+      'quran_officer_sisters'
+    );
   }
 
   canApprove(): boolean {

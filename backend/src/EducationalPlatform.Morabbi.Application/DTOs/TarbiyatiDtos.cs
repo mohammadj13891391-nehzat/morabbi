@@ -9,7 +9,9 @@ public record CreatePersonRequest(
     int? Age,
     string? Phone,
     string? Grade,
-    string Group,
+    // «گروه» در فرم اختیاری است (بدون گروه = '')؛ null هم پذیرفته می‌شود تا
+    // ثبت سریعِ فقط-نام از صفحۀ حضور‌غیاب (بازخورد #29) به ۴۰۰ «Group field is required» نخورد.
+    string? Group,
     string? JoinDate,
     string? Note,
     int? BranchId = null

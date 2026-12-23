@@ -12,6 +12,8 @@ const isDevHost = ['localhost', '127.0.0.1'].includes(location.hostname);
 if ('serviceWorker' in navigator && window.location.protocol.startsWith('http') && !isDevHost) {
   window.addEventListener('load', () => {
     const base = new URL(document.baseURI, location.href).pathname; // "/morabi/" یا "/"
-    navigator.serviceWorker.register(`${base}sw.js`, { scope: base }).catch((err) => console.warn('SW register failed', err));
+    // کوئری cache-bust: تا مرورگر هر بار sw.js را از شبکه بگیرد و نسخهٔ کهنهٔ SW
+    // (با کش قدیمی) قفل نشود. بدون آن، بعد از دیپلوی ممکن است SW کهنه بماند.
+    navigator.serviceWorker.register(`${base}sw.js?v=4`, { scope: base }).catch((err) => console.warn('SW register failed', err));
   });
 }

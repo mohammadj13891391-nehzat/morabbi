@@ -138,6 +138,20 @@ public class TarbiyatiServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Person_CreateWithNullGroup_DoesNotThrow_AndNormalizesToEmpty()
+    {
+        // بازخورد #37/#34: ثبت سریعِ فقط-نام (بدون «گروه») نباید خطا بدهد.
+        // در سطح سرویس، Group=null به '' نرمال می‌شود و ثبت موفق است.
+        var branch = SeedBranch("شعبه تست");
+        var scope = PeopleScope.From(BranchScope.Of(branch.Id));
+        var created = await _service.CreatePersonAsync(
+            new CreatePersonRequest("فاطمه رضایی", null, null, null, null, null, null, null), scope);
+        Assert.Equal("فاطمه رضایی", created.Name);
+        Assert.Equal(string.Empty, created.Group);
+        Assert.Equal(branch.Id, created.BranchId);
+    }
+
+    [Fact]
     public async Task Person_GetPeopleAsync_OrdersByName()
     {
         var scope = PeopleScope.From(BranchScope.Global);

@@ -11,7 +11,7 @@
 
    توجه: اپ روی زیرمسیر /morabi/ نصب می‌شود؛ همهٔ مسیرها نسبت به خودِ SW
    (self.location) ساخته می‌شوند تا با ریشهٔ دامنه اشتباه نشوند. */
-const CACHE = 'morabbi-v3';
+const CACHE = 'morabbi-v4';
 const BASE = new URL('./', self.location).pathname; // "/morabi/" یا "/"
 const SHELL = [BASE, `${BASE}index.html`];
 const HASHED = /(?:main|chunk|styles|polyfills)-[A-Z0-9]{6,}\.(?:js|css)$/;

@@ -14,6 +14,16 @@ import { groupLabel, roleLabel as roleLabelFn, userSecondRole, COACH_LIKE } from
       <h1 class="page-title">افراد</h1>
       <div class="toolbar">
         <input type="search" placeholder="جستجو..." [(ngModel)]="search" (ngModelChange)="applyFilter()" />
+        <select
+          *ngIf="isCentral()"
+          [ngModel]="branchFilter()"
+          (ngModelChange)="onBranchFilterChange($event)"
+          title="فیلتر بر اساس شعبه"
+        >
+          <option [ngValue]="null">همهٔ شعب</option>
+          <option [ngValue]="0">بدون تخصیص</option>
+          <option *ngFor="let b of branches()" [ngValue]="b.id">{{ b.name }}</option>
+        </select>
         <button routerLink="/people/new" class="btn" *ngIf="tab() === 'people'">افزودن فرد</button>
       </div>
     </div>
@@ -36,6 +46,7 @@ import { groupLabel, roleLabel as roleLabelFn, userSecondRole, COACH_LIKE } from
             <th>تلفن</th>
             <th>پایه</th>
             <th>گروه</th>
+            <th *ngIf="isCentral()">شعبه</th>
             <th>تاریخ پیوست</th>
             <th></th>
           </tr>
@@ -53,6 +64,7 @@ import { groupLabel, roleLabel as roleLabelFn, userSecondRole, COACH_LIKE } from
             <td>
               <span class="badge">{{ groupLabel(p.group) }}</span>
             </td>
+            <td *ngIf="isCentral()">{{ p.branchName || 'بدون تخصیص' }}</td>
             <td>{{ p.joinDate || '—' }}</td>
             <td class="actions">
               <a [routerLink]="'/people/' + p.id" class="btn btn-secondary btn-sm">ویرایش</a>
@@ -137,16 +149,35 @@ export class PeopleComponent implements OnInit {
   readonly filtered = signal<Person[]>([]);
   readonly tab = signal<'people' | 'coaches'>('people');
   readonly coaches = signal<AuthUserDto[]>([]);
+  readonly branches = signal<Branch[]>([]);
+  /** فیلتر شعبه برای کادر مرکزی: null=همه، 0=بدون تخصیص، وگرنه id شعبه. */
+  readonly branchFilter = signal<number | null>(null);
   readonly branchNames = signal<Record<number, string>>({});
   readonly error = signal<string | null>(null);
   readonly info = signal<string | null>(null);
   search = '';
 
   ngOnInit(): void {
+    if (this.isCentral()) {
+      this.auth.getBranches().subscribe({
+        next: (bs) => this.branches.set(bs),
+        error: () => undefined
+      });
+    }
     this.load();
     if (this.auth.isAdminManager()) {
       this.loadCoaches();
     }
+  }
+
+  /** کادر مرکزی (دید سراسری) — می‌تواند بین شعبه‌ها فیلتر کند. */
+  isCentral(): boolean {
+    return this.auth.isGlobalScope();
+  }
+
+  onBranchFilterChange(v: number | null): void {
+    this.branchFilter.set(v);
+    this.load();
   }
 
   setTab(t: 'people' | 'coaches'): void {
@@ -191,7 +222,8 @@ export class PeopleComponent implements OnInit {
   }
 
   load(): void {
-    this.auth.getPeople().subscribe({
+    const filter = this.isCentral() ? this.branchFilter() : undefined;
+    this.auth.getPeople(filter).subscribe({
       next: (list) => {
         this.people.set(list);
         this.applyFilter();
