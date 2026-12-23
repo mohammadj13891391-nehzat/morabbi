@@ -61,6 +61,8 @@ export function roleLabel(role: string | null | undefined, fallback = '—'): st
 export const NOTIFICATION_TYPE_LABELS: Record<string, string> = {
   info: 'اطلاع‌رسانی',
   recognition: 'تشویق',
+  points: 'امتیاز',
+  policy: 'بخشنامه',
   report_returned: 'بازگشت گزارش',
   plan_returned: 'بازگشت طرح درس',
   plan_model: 'طرح الگو شد',
@@ -68,6 +70,9 @@ export const NOTIFICATION_TYPE_LABELS: Record<string, string> = {
   evaluation_done: 'ارزیابی انجام شد',
   feedback_new: 'بازخورد تازه',
   feedback_resolved: 'پاسخ بازخورد',
+  feedback_digest: 'خلاصهٔ بازخورد',
+  comment: 'کامنت جدید',
+  smart_reminder: 'یادآوری هوشمند',
   training_report_week: 'گزارش آماری هفتگی',
   training_report_biweek: 'گزارش آماری دو هفتگی',
   training_report_month: 'گزارش آماری ماهانه',
