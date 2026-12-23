@@ -122,6 +122,35 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\ftp-prune.ps1 -Local
 > در `StopAsync` هنگ کرده و هیچ ترفند FTP (لمس web.config، app_offline، rename) آن را آزاد نمی‌کند —
 > فقط **Recycle pool** از پنل جواب داد (سلامت اپ بلافاصله برقرار و DLL جدید لود شد).
 
+## ۴-ب) landmine: 403 روی PUT/PATCH/DELETE (ModSecurity در Plesk WAF)
+
+**نشانه (تجربۀ ۱۴۰۴-۱۲-۰۲):** `POST /api/auth/local` و `GET` سالم‌اند، اما هر درخواست
+`PUT/PATCH/DELETE` پاسخ **`HTTP/1.1 403 ModSecurity Action`** با صفحۀ HTML «403 - Forbidden»
+می‌دهد و **اصلاً به Kestrel نمی‌رسد** (نه لاگ stdout، نه خطای اپ). ترفندهای `web.config`
+(`remove WebDAVModule`، `requestFiltering verbs`) هیچ اثری ندارند — چون بلاکر، ماژول ModSecurity است.
+
+**علت:** در Plesk برای Windows هر دامنه یک تنظیم WAF مستقل دارد. برای `api.nehzat128.ir`
+قانون OWASP_CRS **920320** («Only allowed HTTP methods: GET, HEAD, POST») فعال بود و
+همۀ متدهای نوشتنی را رد می‌کرد.
+
+**عیب‌یابی:**
+```bash
+# سرِ پاسخ را ببین: اگر "403 ModSecurity Action" بود → WAF است، نه IIS/اپ
+curl.exe -sk -i -X PATCH https://api.nehzat128.ir/morabi/api/tasks/1 -H "Authorization: Bearer <tok>" --data "{}" -o NUL -w "%{http_code}\n"
+```
+شناسۀ rule در پنل: `Plesk → Web Application Firewall → «ModSecurity Log File»` (audit log) —
+در متن لاگ `id "920320"` قابل جست‌وجو است. مسیر مستقیم هر دامنه:
+`https://wh035.irandns.com:8443/smb/web-app-firewall/index/id/<domainId>`
+(`api.nehzat128.ir` = **494**، `app.nehzat128.ir` = 493، `nehzat128.ir` = 492).
+
+**رفع اعمال‌شده (۱۴۰۴-۱۲-۰۲):** WAF سابکشن `api` از `On` به **`Detection only`** تغییر کرد
+→ PATCH/PUT/DELETE به اپ می‌رسند و OWASP همچنان فقط لاگ می‌گیرد (بدون بلاک).
+دامنۀ اصلی و `app` روی `On` باقی مانده‌اند. ⚠️ اگر روزی 403 عجیب روی متدهای نوشتنی دیدید،
+**اول همین تنظیم را چک کنید**، نه کد اپ.
+(بازگرداندن به `On` فقط با استثنا برای متدها مجاز است؛ اگر UI پنل امکان افزودن
+`SecRuleUpdateTargetByTag` ندهد، همان Detection only بماند و حفاظت بقیه لایه‌ها — HTTPS،
+اعتبارسنجی سرور، لاگ — حفظ شود.)
+
 ## ۵) تنظیمات SSO (v3.1.0) روی پروداکشن
 
 `appsettings.Production.json` روی سرور می‌ماند و `Otuh2Bff` در آن **خاموش** است؛ فعال‌سازی فقط با
