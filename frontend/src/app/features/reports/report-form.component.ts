@@ -796,6 +796,7 @@ export class ReportFormComponent implements OnInit, OnDestroy {
       this.branches.set(b);
       if (!this.editId() && this.auth.user()?.branchId) {
         this.form.branchId = this.auth.user()!.branchId;
+        this.lastDraftJson = JSON.stringify(this.form); // مقدار پیش‌فرض شعبه، «تغییر کاربر» نیست (بازخورد #24)
       }
     });
 
@@ -1060,6 +1061,8 @@ export class ReportFormComponent implements OnInit, OnDestroy {
       evaluationSelf: r.evaluationSelf ?? '',
       status: r.status ?? 'DRAFT'
     };
+    // خط مبنا بعد از پرشدن فرم بازنشانی شود تا «ذخیره خودکار» بی‌دلیل ظاهر نشود (بازخورد #24)
+    this.lastDraftJson = JSON.stringify(this.form);
     this.ready.set(true);
   }
 
