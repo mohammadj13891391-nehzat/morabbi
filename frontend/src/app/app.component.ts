@@ -35,7 +35,7 @@ interface GsGroup {
           />
           <div
             class="gs-panel"
-            *ngIf="gsFocus() && gq.trim().length >= 2"
+            [hidden]="!(gsFocus() && gq.trim().length >= 2)"
             (mouseenter)="gsFocus.set(true)"
             (mouseleave)="gsFocus.set(false)"
           >
@@ -407,6 +407,11 @@ interface GsGroup {
       box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
       padding: 8px;
     }
+    /* پنل همیشه در DOM می‌ماند و فقط مخفی می‌شود تا ساختار اطراف input
+       هنگام تایپ روی کیبورد موبایل بازسازی نشود (بازخورد #19). */
+    .gs-panel[hidden] {
+      display: none;
+    }
     .gs-msg {
       padding: 12px;
       text-align: center;
@@ -501,6 +506,8 @@ export class AppComponent {
   readonly gsResult = signal<GlobalSearchResult | null>(null);
   private gsTimer: ReturnType<typeof setTimeout> | null = null;
   private gsBlurTimer: ReturnType<typeof setTimeout> | null = null;
+  /** شمارۀ جستجو تا پاسخِ کلمۀ ناقص (قدیمی) روی نتیجهٔ جدید نیفتد (بازخورد #19). */
+  private gsSeq = 0;
 
   readonly notifs = signal<Notification[]>([]);
   readonly unreadCount = signal(0);
@@ -540,28 +547,33 @@ export class AppComponent {
     if (this.gsTimer) clearTimeout(this.gsTimer);
     const q = this.gq.trim();
     if (q.length < 2) {
+      this.gsSeq++; // پاسخ در جریان بی‌اعتبار می‌شود
       this.gsResult.set(null);
       this.gsBusy.set(false);
       return;
     }
     this.gsTimer = setTimeout(() => {
       this.gsBusy.set(true);
+      const seq = ++this.gsSeq;
       this.auth.globalSearch(q, 5).subscribe({
         next: (r) => {
+          if (seq !== this.gsSeq) return;
           this.gsResult.set(r);
           this.gsBusy.set(false);
         },
         error: () => {
+          if (seq !== this.gsSeq) return;
           this.gsResult.set(null);
           this.gsBusy.set(false);
         }
       });
-    }, 350);
+    }, 600);
   }
 
   onGlobalBlur(): void {
     if (this.gsBlurTimer) clearTimeout(this.gsBlurTimer);
-    this.gsBlurTimer = setTimeout(() => this.gsFocus.set(false), 150);
+    // کمی صبر — در موبایل گاهی blur کاذب رخ می‌دهد (بازخورد #19)
+    this.gsBlurTimer = setTimeout(() => this.gsFocus.set(false), 350);
   }
 
   gsGroups(): GsGroup[] {

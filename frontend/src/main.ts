@@ -1,4 +1,4 @@
-import { bootstrapApplication } from '@angular/platform-browser';
+﻿import { bootstrapApplication } from '@angular/platform-browser';
 import { AppComponent } from './app/app.component';
 import { appConfig } from './app/app.config';
 
@@ -14,6 +14,6 @@ if ('serviceWorker' in navigator && window.location.protocol.startsWith('http') 
     const base = new URL(document.baseURI, location.href).pathname; // "/morabi/" یا "/"
     // کوئری cache-bust: تا مرورگر هر بار sw.js را از شبکه بگیرد و نسخهٔ کهنهٔ SW
     // (با کش قدیمی) قفل نشود. بدون آن، بعد از دیپلوی ممکن است SW کهنه بماند.
-    navigator.serviceWorker.register(`${base}sw.js?v=4`, { scope: base }).catch((err) => console.warn('SW register failed', err));
+    navigator.serviceWorker.register(`${base}sw.js?v=5`, { scope: base }).catch((err) => console.warn('SW register failed', err));
   });
 }
