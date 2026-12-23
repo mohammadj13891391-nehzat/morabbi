@@ -5,9 +5,14 @@
 
 ## ۱) نقشهٔ هاست
 
+> ⚠️ **تصحیح ۱۴۰۴-۱۰-۰۲ (تجربهٔ تلخ):** فایلو‌اپت‌های واقعی روی **`45.159.112.150` = `wh035.irandns.com`** هستند
+> (همان که DNS `api/app/nehzat128.ir` به آن اشاره می‌کند). IP قدیمی `193.141.65.146` (wh031) هنوز FTP با همان
+> نام‌کاربری/رمز دارد و **سکوت می‌کند** — آپلود آنجا هیچ اثری روی سرویس زنده ندارد. همیشه با `45` کار کنید.
+> پنل Plesk: `https://wh035.irandns.com:8443` (همان user/pass FTP). گواهی SSL روی wh035 معتبر است (on 193 منقضی بود).
+
 | سرویس | دامنه | پوشۀ فیزیکی (FTP) |
 |---|---|---|
-| بکند مورابی | `https://api.nehzat128.ir/morabi` | `httpdocs/api/morabi` |
+| بکند مورابی | `https://api.nehzat128.ir/morabi` | `httpdocs/api` ← **ریشهٔ وب‌اپ، بدون زیرپوشه** (پیشوند `/morabi` فقط نام application در IIS است) |
 | otuh2 (SSO provider) | `https://api.nehzat128.ir/oauth` | `httpdocs/api/oauth` |
 | فرانت مورابی | `https://app.nehzat128.ir/morabi/` | `httpdocs/app/morabi` |
 
@@ -103,14 +108,24 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\ftp-prune.ps1 -Local
 | ردیف سایت / منوی «...» | هیچ آیتم «Recycle / Restart App Pool» برای این حساب نیست |
 
 پس روش‌های restart به ترتیب ترجیح:
-1. **لمس `web.config` همان اپ** (با FTP آپلود مجدد) → ANCM فقط همان اپ را restart می‌کند.
-2. **`app_offline.htm`** برای پایین‌آوردن موقت همان اپ (بالا: 503 تعمیرات).
-3. **Hosting Settings → Save** در پنل → recycle کل pool (آخرین راه‌حل؛ روی بقیۀ سرویس‌ها هم اثر دارد).
+1. **لمس `web.config` همان اپ** (با FTP آپلود مجدد) → ANCM فقط همان اپ را restart می‌کند
+   (در حالت عادی جواب می‌دهد؛ اما اگر worker process هنگ کرده باشد هیچ‌کدام از ترفندهای FTP مؤثر نیست).
+2. **Plesk → IIS Application Pool → «Recycle»** — ✅ **راه‌حل قطعی (تجربۀ ۱۴۰۴-۱۰-۰۲)**:
+   `https://wh035.irandns.com:8443` با همان کاربر FTP لاگین کن → Websites & Domains →
+   `api.nehzat128.ir` → «IIS Application Pool for Website» → دکمۀ **Recycle**.
+   هر ساب‌دامنه pool اختصاصی خودش را دارد، پس `oauth` و سایت اصلی متأثر نمی‌شوند.
+   (نکته: این صفحه از مسیر `cp/domains/<id>/iis-app-pool/settings` هم مستقیم در دسترس است.)
+3. **`app_offline.htm`** برای پایین‌آوردن موقت همان اپ (بالا: 503 تعمیرات).
+4. **Hosting Settings → Save** در پنل → recycle کل pool (آخرین راه‌حل؛ روی بقیۀ سرویس‌ها هم اثر دارد).
+
+> تجربه: اگر لاگ `stdout_*.log` روی «Application is shutting down...» گیر کرده باشد، یعنی پروسۀ قدیمی
+> در `StopAsync` هنگ کرده و هیچ ترفند FTP (لمس web.config، app_offline، rename) آن را آزاد نمی‌کند —
+> فقط **Recycle pool** از پنل جواب داد (سلامت اپ بلافاصله برقرار و DLL جدید لود شد).
 
 ## ۵) تنظیمات SSO (v3.1.0) روی پروداکشن
 
 `appsettings.Production.json` روی سرور می‌ماند و `Otuh2Bff` در آن **خاموش** است؛ فعال‌سازی فقط با
-`<environmentVariables>` داخل `<aspNetCore>` در `httpdocs/api/morabi/web.config`:
+`<environmentVariables>` داخل `<aspNetCore>` در `httpdocs/api/web.config`:
 
 ```xml
 <environmentVariable name="Otuh2Bff__Authority"        value="https://api.nehzat128.ir/oauth" />
