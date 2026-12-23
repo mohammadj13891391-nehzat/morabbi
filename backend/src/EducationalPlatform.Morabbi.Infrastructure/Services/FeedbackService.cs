@@ -91,6 +91,31 @@ public class FeedbackService : IFeedbackService
             .ToListAsync();
     }
 
+    public async Task<FeedbackItemDto> EditMyAsync(int id, int userId, string message)
+    {
+        var feedback = await _db.UserFeedbacks.FirstOrDefaultAsync(f => f.Id == id && f.UserId == userId)
+            ?? throw new KeyNotFoundException();
+
+        if (IsClosed(feedback.Status))
+        {
+            throw new InvalidOperationException("بازخورد بسته (حل‌شده/ردشده) است؛ دیگر قابل ویرایش نیست.");
+        }
+        message = message?.Trim() ?? string.Empty;
+        if (message.Length == 0)
+        {
+            throw new InvalidOperationException("متن بازخورد نمی‌تواند خالی باشد.");
+        }
+        if (message.Length > 4000)
+        {
+            throw new InvalidOperationException("متن بازخورد حداکثر ۴۰۰۰ نویسه است.");
+        }
+
+        feedback.Message = message;
+        feedback.UpdatedAt = DateTime.UtcNow;
+        await _db.SaveChangesAsync();
+        return await GetDtoAsync(id, userId) ?? throw new KeyNotFoundException();
+    }
+
     public async Task<List<FeedbackItemDto>> GetCommunityAsync(int userId)
     {
         var items = await _db.UserFeedbacks.AsNoTracking()
