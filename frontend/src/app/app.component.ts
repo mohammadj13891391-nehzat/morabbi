@@ -121,29 +121,25 @@ interface GsGroup {
         </div>
       </aside>
       <main class="main">
-        <!-- تاپ‌بار (#۹/#۱۲/#۱۳): کارت کاربر (راست) + تم/منو/خروج (چپ) -->
+        <!-- تاپ‌بار (#۹/#۱۲/#۱۳ + پیل نقش): کارت کاربر (راست) — نام = پروفایل، نقش = دکمهٔ سوییچ — تم/خروج (چپ) -->
         <header class="topbar" *ngIf="auth.isAuthenticated()">
-          <a class="user-chip" routerLink="/profile" *ngIf="auth.user()" title="پروفایل من">
+          <div class="user-chip" *ngIf="auth.user()">
             <span class="user-avatar" aria-hidden="true">{{ initials() }}</span>
             <span class="user-meta">
-              <span class="user-name">{{ auth.user()!.name }}</span>
-              <span class="user-role">{{ roleLabel(auth.effectiveRole()) }}</span>
-            </span>
-          </a>
-          <div class="topbar-actions">
-            <button
-              class="topbar-btn"
-              type="button"
-              (click)="theme.toggle()"
-              [title]="theme.mode() === 'dark' ? 'روشن کردن صفحه' : 'تاریک کردن صفحه'"
-            >
-              {{ theme.mode() === 'dark' ? '☀️' : '🌙' }}
-            </button>
-            <div class="menu-wrap">
-              <button class="topbar-btn" type="button" title="گزینه‌ها" [class.menu-open]="menuOpen()" (click)="menuOpen.set(!menuOpen())">⋮</button>
-              <div class="menu-pop" *ngIf="menuOpen()">
-                <!-- سوییچ نقش: ۱ تپ، بدون select نیتیو (الگوی موبایل) — فقط برای کاربران چندنقشی -->
-                <div class="menu-role" *ngIf="switchableRoles().length > 1">
+              <a class="user-name" routerLink="/profile" title="پروفایل من">{{ auth.user()!.name }}</a>
+              <!-- پیل نقش: برای چندنقشی‌ها خودِ نقش دکمه است (۱ تپ تا منوی سوییچ؛ بدون منوی رمزآلود ⋮) -->
+              <span class="role-menu-wrap" *ngIf="switchableRoles().length > 1">
+                <button
+                  type="button"
+                  class="role-pill"
+                  [class.open]="menuOpen()"
+                  title="تغییر نقش"
+                  (click)="menuOpen.set(!menuOpen())"
+                >
+                  <span>{{ roleLabel(auth.effectiveRole()) }}</span>
+                  <span class="chev" aria-hidden="true">{{ menuOpen() ? '▲' : '▼' }}</span>
+                </button>
+                <div class="menu-pop" *ngIf="menuOpen()">
                   <label>تغییر نقش (بدون خروج)</label>
                   <button
                     type="button"
@@ -168,10 +164,19 @@ interface GsGroup {
                   </button>
                   <div class="menu-role-error" *ngIf="roleSwitchError()">{{ roleSwitchError() }}</div>
                 </div>
-                <div class="menu-sep" *ngIf="switchableRoles().length > 1"></div>
-                <a routerLink="/profile" (click)="menuOpen.set(false)">👤 پروفایل من</a>
-              </div>
-            </div>
+              </span>
+              <span class="user-role" *ngIf="switchableRoles().length <= 1">{{ roleLabel(auth.effectiveRole()) }}</span>
+            </span>
+          </div>
+          <div class="topbar-actions">
+            <button
+              class="topbar-btn"
+              type="button"
+              (click)="theme.toggle()"
+              [title]="theme.mode() === 'dark' ? 'روشن کردن صفحه' : 'تاریک کردن صفحه'"
+            >
+              {{ theme.mode() === 'dark' ? '☀️' : '🌙' }}
+            </button>
             <button class="btn btn-secondary btn-sm" type="button" (click)="logout()">خروج از برنامه</button>
           </div>
         </header>
@@ -289,11 +294,6 @@ interface GsGroup {
       align-items: center;
       gap: 10px;
       min-width: 0;
-      color: inherit;
-      text-decoration: none;
-    }
-    .user-chip:hover {
-      text-decoration: none;
     }
     .user-avatar {
       display: inline-flex;
@@ -315,16 +315,52 @@ interface GsGroup {
       min-width: 0;
     }
     .user-name {
+      display: block;
       color: var(--lp-text);
       font-size: 13px;
       font-weight: 600;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
+      text-decoration: none;
+    }
+    .user-name:hover {
+      color: var(--lp-primary);
     }
     .user-role {
       color: var(--lp-muted);
       font-size: 11px;
+    }
+    /* پیل نقش: چندنقشی‌ها نقش را مستقیم از تاپ‌بار عوض می‌کنند (بدون منوی رمزآلود ⋮) */
+    .role-menu-wrap {
+      position: relative;
+      display: inline-block;
+    }
+    .role-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 9px;
+      border-radius: 999px;
+      border: 1px solid var(--lp-border);
+      background: transparent;
+      color: var(--lp-muted);
+      font-size: 11px;
+      font-family: inherit;
+      line-height: 1.6;
+      cursor: pointer;
+    }
+    .role-pill:hover {
+      border-color: var(--lp-primary);
+      color: var(--lp-primary);
+    }
+    .role-pill.open {
+      border-color: var(--lp-primary);
+      background: var(--lp-surface-2);
+      color: var(--lp-primary);
+    }
+    .role-pill .chev {
+      font-size: 8px;
     }
     .topbar-actions {
       display: flex;
@@ -348,14 +384,11 @@ interface GsGroup {
     .topbar-btn:hover {
       background: var(--lp-surface-2);
     }
-    .menu-wrap {
-      position: relative;
-    }
     .menu-pop {
       position: absolute;
       top: calc(100% + 6px);
-      left: 0;
-      right: auto;
+      right: 0;
+      left: auto;
       z-index: 80;
       min-width: 220px;
       background: var(--lp-surface);
@@ -381,16 +414,10 @@ interface GsGroup {
       background: var(--lp-border);
       margin: 5px 4px;
     }
-    .menu-role {
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-      padding: 4px 6px 6px;
-    }
-    .menu-role label {
+    .menu-pop label {
       font-size: 11px;
       color: var(--lp-muted);
-      padding: 0 10px 4px;
+      padding: 2px 10px 6px;
     }
     .menu-role-row {
       display: flex;
@@ -423,9 +450,6 @@ interface GsGroup {
       text-align: center;
       color: var(--lp-primary);
       font-size: 12px;
-    }
-    .topbar-btn.menu-open {
-      background: var(--lp-surface-2);
     }
     .menu-role-error {
       font-size: 11px;
@@ -656,7 +680,7 @@ export class AppComponent {
   readonly roleLabel = roleLabelFn;
   readonly roleSwitching = signal(false);
   readonly roleSwitchError = signal<string | null>(null);
-  /** منوی سه‌نقطهٔ تاپ‌بار (#۱۲). */
+  /** منوی سوییچ نقش روی پیلِ تاپ‌بار (باز/بسته). */
   readonly menuOpen = signal(false);
 
   /** حرف اول نام کاربر — آواتار تاپ‌بار. */
@@ -665,12 +689,12 @@ export class AppComponent {
     return name ? name.charAt(0) : '؟';
   }
 
-  /** کلیک بیرون از منو ⇒ بسته می‌شود (#۱۲). */
+  /** کلیک بیرون از منوی نقش ⇒ بسته می‌شود. */
   @HostListener('document:click', ['$event'])
   onDocumentClick(event: Event): void {
     if (!this.menuOpen()) return;
     const target = event.target as HTMLElement | null;
-    if (!target?.closest('.menu-wrap')) this.menuOpen.set(false);
+    if (!target?.closest('.role-menu-wrap')) this.menuOpen.set(false);
   }
 
   /** کلید Escape ⇒ منو بسته می‌شود (الگوهای رایج دسکتاپ). */
