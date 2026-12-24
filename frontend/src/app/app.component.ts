@@ -139,24 +139,37 @@ interface GsGroup {
             >
               {{ theme.mode() === 'dark' ? '☀️' : '🌙' }}
             </button>
-            <div class="menu-wrap" *ngIf="switchableRoles().length > 1">
-              <button class="topbar-btn" type="button" title="گزینه‌ها" (click)="menuOpen.set(!menuOpen())">⋮</button>
+            <div class="menu-wrap">
+              <button class="topbar-btn" type="button" title="گزینه‌ها" [class.menu-open]="menuOpen()" (click)="menuOpen.set(!menuOpen())">⋮</button>
               <div class="menu-pop" *ngIf="menuOpen()">
-                <a routerLink="/profile" (click)="menuOpen.set(false)">👤 پروفایل من</a>
-                <div class="menu-sep"></div>
-                <div class="menu-role">
-                  <label for="role-switch">تغییر نقش (بدون خروج)</label>
-                  <select
-                    id="role-switch"
-                    [ngModel]="auth.scopedRole() ?? ''"
-                    (ngModelChange)="onRoleSwitch($event)"
+                <!-- سوییچ نقش: ۱ تپ، بدون select نیتیو (الگوی موبایل) — فقط برای کاربران چندنقشی -->
+                <div class="menu-role" *ngIf="switchableRoles().length > 1">
+                  <label>تغییر نقش (بدون خروج)</label>
+                  <button
+                    type="button"
+                    class="menu-role-row"
+                    [class.active]="!auth.scopedRole()"
                     [disabled]="roleSwitching()"
+                    (click)="switchToRole(null)"
                   >
-                    <option value="">— نشست کامل (همه نقش‌ها) —</option>
-                    <option *ngFor="let r of switchableRoles()" [value]="r">{{ roleLabel(r) }}</option>
-                  </select>
+                    <span class="tick" aria-hidden="true">{{ !auth.scopedRole() ? '✓' : '' }}</span>
+                    <span>نشست کامل (همه نقش‌ها)</span>
+                  </button>
+                  <button
+                    type="button"
+                    class="menu-role-row"
+                    *ngFor="let r of switchableRoles()"
+                    [class.active]="auth.scopedRole() === r"
+                    [disabled]="roleSwitching()"
+                    (click)="switchToRole(r)"
+                  >
+                    <span class="tick" aria-hidden="true">{{ auth.scopedRole() === r ? '✓' : '' }}</span>
+                    <span>{{ roleLabel(r) }}</span>
+                  </button>
                   <div class="menu-role-error" *ngIf="roleSwitchError()">{{ roleSwitchError() }}</div>
                 </div>
+                <div class="menu-sep" *ngIf="switchableRoles().length > 1"></div>
+                <a routerLink="/profile" (click)="menuOpen.set(false)">👤 پروفایل من</a>
               </div>
             </div>
             <button class="btn btn-secondary btn-sm" type="button" (click)="logout()">خروج از برنامه</button>
@@ -342,6 +355,7 @@ interface GsGroup {
       position: absolute;
       top: calc(100% + 6px);
       left: 0;
+      right: auto;
       z-index: 80;
       min-width: 220px;
       background: var(--lp-surface);
@@ -370,21 +384,53 @@ interface GsGroup {
     .menu-role {
       display: flex;
       flex-direction: column;
-      gap: 5px;
+      gap: 2px;
       padding: 4px 6px 6px;
     }
     .menu-role label {
       font-size: 11px;
       color: var(--lp-muted);
+      padding: 0 10px 4px;
     }
-    .menu-role select {
+    .menu-role-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
       width: 100%;
+      padding: 8px 10px;
+      border: none;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--lp-text);
+      font-size: 13px;
+      text-align: right;
+      cursor: pointer;
+    }
+    .menu-role-row:hover:not(:disabled) {
+      background: var(--lp-surface-2);
+    }
+    .menu-role-row.active {
+      font-weight: 700;
+      color: var(--lp-primary);
+    }
+    .menu-role-row:disabled {
+      opacity: 0.6;
+      cursor: wait;
+    }
+    .menu-role-row .tick {
+      width: 16px;
+      flex-shrink: 0;
+      text-align: center;
+      color: var(--lp-primary);
       font-size: 12px;
-      padding: 6px 8px;
+    }
+    .topbar-btn.menu-open {
+      background: var(--lp-surface-2);
     }
     .menu-role-error {
       font-size: 11px;
       color: var(--lp-danger);
+      padding: 4px 10px 2px;
     }
     .notif-area {
       position: relative;
@@ -627,9 +673,21 @@ export class AppComponent {
     if (!target?.closest('.menu-wrap')) this.menuOpen.set(false);
   }
 
+  /** کلید Escape ⇒ منو بسته می‌شود (الگوهای رایج دسکتاپ). */
+  @HostListener('document:keydown.escape')
+  onEscape(): void {
+    if (this.menuOpen()) this.menuOpen.set(false);
+  }
+
   /** نقش‌های فعال (تأییدشده) کاربر — فقط اگر بیش از یک باشد، انتخابگر سوییچ نمایش داده می‌شود. */
   switchableRoles(): string[] {
     return this.auth.activeRoles();
+  }
+
+  /** سوییچ ۱-تپی از منوی تاپ‌بار: اگر همان حالت فعلی است، درخواست اضافی نمی‌رود. */
+  switchToRole(role: string | null): void {
+    if (this.auth.scopedRole() === role) return;
+    this.onRoleSwitch(role ?? '');
   }
 
   /** سوییچ واقعی نقش: توکن تازهٔ تک‌claimی از سرور می‌آید و گاردهای سرور اجرا می‌شوند. */
