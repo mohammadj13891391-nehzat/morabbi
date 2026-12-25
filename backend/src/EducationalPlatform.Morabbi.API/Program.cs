@@ -146,7 +146,6 @@ builder.Services.AddScoped<IBookService, BookService>();
 builder.Services.AddScoped<SampleDataSeeder>();
 
 builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddOpenApi();
 
 builder.Services.AddCors(options =>
 {
@@ -181,7 +180,6 @@ app.UseAuthentication();
 app.UseMiddleware<MorabbiSyncMiddleware>();
 app.UseAuthorization();
 app.MapControllers();
-app.MapOpenApi("/openapi/v1.json");
 
 using (var scope = app.Services.CreateScope())
 {
@@ -225,7 +223,14 @@ using (var scope = app.Services.CreateScope())
     }
 
     var seeder = scope.ServiceProvider.GetRequiredService<SampleDataSeeder>();
-    await seeder.SeedAsync();
+    try
+    {
+        await seeder.SeedAsync();
+    }
+    catch (Exception ex)
+    {
+        logger.LogError(ex, "Seeding failed - app will start anyway: {msg}", ex.Message);
+    }
 }
 
 app.Run();
