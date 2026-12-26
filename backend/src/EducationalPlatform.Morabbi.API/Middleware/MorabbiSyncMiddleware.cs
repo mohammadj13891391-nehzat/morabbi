@@ -32,7 +32,7 @@ public class MorabbiSyncMiddleware
                     {
                         var role = context.User.FindAll("role").FirstOrDefault()?.Value ?? "coach";
                         user = await userService.CreateFromOidcAsync(sub, role);
-                        _logger.LogInformation("👤 کاربر جدید از OTUH2 ایجاد شد: {Subject}", sub);
+                        _logger.LogInformation("👤 کاربر جدید از OAUTH2 ایجاد شد: {Subject}", sub);
                     }
 
                     var tokenRole = context.User.FindAll("role").FirstOrDefault()?.Value;
