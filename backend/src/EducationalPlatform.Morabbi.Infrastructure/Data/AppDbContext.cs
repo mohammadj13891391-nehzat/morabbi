@@ -33,6 +33,10 @@ public class AppDbContext : DbContext
     {
         base.OnModelCreating(modelBuilder);
 
+        // This database hosts several apps, each in its own schema (auth, nehzat, personality, ...).
+        // The Morabbi tables live in the "morabbi" schema.
+        modelBuilder.HasDefaultSchema("morabbi");
+
         modelBuilder.Entity<Maktab>(entity =>
         {
             entity.HasIndex(e => e.Name).IsUnique();

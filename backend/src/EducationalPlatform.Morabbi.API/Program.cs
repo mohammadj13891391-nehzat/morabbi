@@ -24,7 +24,8 @@ builder.Services.AddControllers()
     });
 
 builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
+    options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection"),
+        sql => sql.MigrationsHistoryTable("__MorabbiMigrations", "morabbi")));
 
 var oidcConfig = builder.Configuration.GetSection("Oidc");
 var localAuthConfig = builder.Configuration.GetSection("LocalAuth");
