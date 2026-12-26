@@ -169,6 +169,13 @@ builder.Services.AddCors(options =>
 
 var app = builder.Build();
 
+// The API is published under a sub-path (e.g. /morabi) behind IIS.
+var pathBase = app.Configuration["PathBase"];
+if (!string.IsNullOrEmpty(pathBase))
+{
+    app.UsePathBase(pathBase);
+}
+
 app.UseMiddleware<GlobalExceptionMiddleware>();
 
 if (!app.Environment.IsDevelopment())
