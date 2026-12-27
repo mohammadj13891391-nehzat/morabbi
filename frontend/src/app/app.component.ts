@@ -1,7 +1,7 @@
 import { Component, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthService } from './core/services/api.service';
 import { GlobalSearchResult, SearchHit } from './core/models/morabbi.models';
 import { roleLabel as roleLabelFn } from './core/utils/labels';
@@ -274,7 +274,6 @@ interface GsGroup {
 export class AppComponent {
   readonly auth = inject(AuthService);
   readonly roleLabel = roleLabelFn;
-  private readonly router = inject(Router);
 
   gq = '';
   readonly gsFocus = signal(false);
@@ -356,7 +355,6 @@ export class AppComponent {
   }
 
   logout(): void {
-    this.auth.logout();
-    this.router.navigate(['/login']);
+    this.auth.ssoLogout();
   }
 }

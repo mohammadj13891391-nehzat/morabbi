@@ -35,7 +35,6 @@ import {
   EvaluationCriteria,
   GlobalSearchResult,
   LessonPlan,
-  LoginResponse,
   Maktab,
   Methodology,
   MorabbiHadith,
@@ -46,7 +45,6 @@ import {
   PointTransaction,
   QuranVerse,
   Recognition,
-  RegisterPayload,
   SearchResults,
   SetAttendancePayload,
   UpdateBranchPayload,
@@ -78,21 +76,17 @@ export class AuthService {
     return localStorage.getItem(TOKEN_KEY);
   }
 
-  login(phone: string, password: string): Observable<LoginResponse> {
-    return this.http
-      .post<LoginResponse>(`${this.base}/api/auth/local`, { phone, password })
-      .pipe(
-        tap((res) => {
-          localStorage.setItem(TOKEN_KEY, res.token);
-          localStorage.setItem(USER_KEY, JSON.stringify(res.user));
-          this.user.set(res.user);
-          this.isAuthenticated.set(true);
-        })
-      );
-  }
-
-  register(payload: RegisterPayload): Observable<{ message: string; user: AuthUserDto }> {
-    return this.http.post<{ message: string; user: AuthUserDto }>(`${this.base}/api/auth/register`, payload);
+  // Called by the OAuth2 callback route: persists the token handed over by the
+  // backend, then loads the current user before the SPA continues.
+  completeSsoLogin(token: string): Observable<AuthUserDto> {
+    localStorage.setItem(TOKEN_KEY, token);
+    this.isAuthenticated.set(true);
+    return this.me().pipe(
+      tap((user) => {
+        localStorage.setItem(USER_KEY, JSON.stringify(user));
+        this.user.set(user);
+      })
+    );
   }
 
   me(): Observable<AuthUserDto> {
@@ -442,6 +436,13 @@ export class AuthService {
     localStorage.removeItem(USER_KEY);
     this.user.set(null);
     this.isAuthenticated.set(false);
+  }
+
+  // Clears the local session and ends the OAuth2 session as well, otherwise
+  // the SSO provider would silently log the user back in.
+  ssoLogout(): void {
+    this.logout();
+    window.location.href = `${this.base}/api/auth/otuh2/logout`;
   }
 
   hasRole(...roles: string[]): boolean {

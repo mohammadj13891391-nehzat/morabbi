@@ -4,7 +4,11 @@ import { authGuard, roleGuard } from './core/guards/auth.guard';
 export const appRoutes: Routes = [
   {
     path: 'login',
-    loadComponent: () => import('./features/auth/login.component').then((m) => m.LoginComponent)
+    loadComponent: () => import('./features/auth/sso-login.component').then((m) => m.SsoLoginComponent)
+  },
+  {
+    path: 'auth/callback',
+    loadComponent: () => import('./features/auth/auth-callback.component').then((m) => m.AuthCallbackComponent)
   },
   {
     path: '',
