@@ -21,7 +21,8 @@ public abstract class MorabbiControllerBase : ControllerBase
         var sub = User.FindFirst("sub")?.Value;
         if (string.IsNullOrEmpty(sub)) return null;
         return await _userService.FindByPhoneAsync(sub)
-            ?? await _userService.FindByOidcSubjectAsync(sub);
+            ?? await _userService.FindByOidcSubjectAsync(sub)
+            ?? await _userService.FindByNationalIdAsync(sub);
     }
 
     protected string CurrentRole => User.FindFirst("role")?.Value ?? string.Empty;

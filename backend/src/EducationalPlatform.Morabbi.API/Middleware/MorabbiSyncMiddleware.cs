@@ -26,7 +26,8 @@ public class MorabbiSyncMiddleware
                 {
                     var userService = scope.ServiceProvider.GetRequiredService<IMorabbiUserService>();
                     var user = await userService.FindByPhoneAsync(sub)
-                        ?? await userService.FindByOidcSubjectAsync(sub);
+                        ?? await userService.FindByOidcSubjectAsync(sub)
+                        ?? await userService.FindByNationalIdAsync(sub);
 
                     if (user is null)
                     {

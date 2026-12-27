@@ -120,6 +120,11 @@ public class MorabbiUserService : IMorabbiUserService
         return await _db.Users.FirstOrDefaultAsync(u => u.OidcSubject == subject);
     }
 
+    public async Task<MorabbiUser?> FindByNationalIdAsync(string nationalId)
+    {
+        return await _db.Users.FirstOrDefaultAsync(u => u.NationalId == nationalId);
+    }
+
     public async Task<List<AuthUserDto>> GetAllAsync()
     {
         var users = await _db.Users.Include(u => u.Branch).OrderBy(u => u.Name).ToListAsync();
