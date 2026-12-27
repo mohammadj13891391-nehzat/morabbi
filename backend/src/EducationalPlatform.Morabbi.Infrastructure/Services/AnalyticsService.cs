@@ -1,3 +1,5 @@
+using EducationalPlatform.Morabbi.Application.Constants;
+using EducationalPlatform.Morabbi.Application.Filters;
 using System.Linq.Expressions;
 using System.Globalization;
 using System.Text.Json.Nodes;
@@ -20,9 +22,9 @@ public class AnalyticsService : IAnalyticsService
         _db = db;
     }
 
-    public async Task<AnalyticsResult> GetAnalysisAsync(int userId, string role, int? branchId, string? scope, int? maktabId)
+    public async Task<AnalyticsResult> GetAnalysisAsync(int userId, string role, int[]? branchIds, string? scope, int? maktabId)
     {
-        var (reportWhere, planWhere, scopeLabel) = ResolveScope(userId, role, branchId, scope, maktabId);
+        var (reportWhere, planWhere, scopeLabel) = ResolveScope(userId, role, branchIds, scope, maktabId);
 
         var reportIds = await _db.DailyReports
             .Where(reportWhere)
@@ -70,9 +72,9 @@ public class AnalyticsService : IAnalyticsService
         return new AnalyticsResult(scopeLabel, totalEvaluations, analysis, weaknesses, null);
     }
 
-    public async Task<ChartsResult> GetChartsAsync(int userId, string role, int? branchId)
+    public async Task<ChartsResult> GetChartsAsync(int userId, string role, int[]? branchIds)
     {
-        var (reportWhere, planWhere, _) = ResolveScope(userId, role, branchId, "all", null);
+        var (reportWhere, planWhere, _) = ResolveScope(userId, role, branchIds, "all", null);
 
         var sixMonthsAgo = DateTime.UtcNow.AddMonths(-6);
         var reports = await _db.DailyReports
@@ -114,25 +116,29 @@ public class AnalyticsService : IAnalyticsService
             allPlanRows.Count(p => branchToMaktab.GetValueOrDefault(p.BranchId) == m.Id)))
             .ToList();
 
-        var canSeePerformers = role is "admin" or "manager" or "branch_manager"
-            or "brothers_skills_supervisor" or "sisters_skills_supervisor";
+        var canSeePerformers = role is "admin" or "manager" or "branch_manager" or "branch_exec_manager"
+            or "brothers_skills_supervisor" or "sisters_skills_supervisor"
+            or "quran_officer" or "quran_officer_brothers" or "quran_officer_sisters";
         List<TopPerformerDto> performers = new();
         if (canSeePerformers)
         {
             var query = _db.Users
                 .Include(u => u.Branch)
-                .Where(u => u.Role == "coach" && u.Active && u.ApprovalStatus == "approved")
+                .Where(u => (u.Role == "coach" || u.SecondRole == "coach" && u.SecondRoleStatus == "approved" || u.Roles.Any(r => r.Role == "coach" && r.Status == "approved")) && u.Active && u.ApprovalStatus == "approved")
                 .AsQueryable();
-            if (role == "branch_manager" && branchId is not null)
+            if (RoleNames.BranchAdmins.Contains(role))
             {
-                query = query.Where(u => u.BranchId == branchId);
+                // Empty-safe: مدیران شعبهٔ بی‌شعبه هیچ داده‌ای نمی‌بینند (دادهٔ سراسری نه).
+                query = branchIds is { Length: > 0 }
+                    ? query.Where(UserFilters.InBranches(branchIds))
+                    : query.Where(u => false);
             }
-            else if (role == "brothers_skills_supervisor")
+            else if (role is "brothers_skills_supervisor" or "quran_officer_brothers")
             {
                 var boysBranchIds = await _db.Branches.Where(b => b.IsBoys).Select(b => b.Id).ToListAsync();
                 query = query.Where(u => u.BranchId != null && boysBranchIds.Contains(u.BranchId.Value));
             }
-            else if (role == "sisters_skills_supervisor")
+            else if (role is "sisters_skills_supervisor" or "quran_officer_sisters")
             {
                 var girlsBranchIds = await _db.Branches.Where(b => !b.IsBoys).Select(b => b.Id).ToListAsync();
                 query = query.Where(u => u.BranchId != null && girlsBranchIds.Contains(u.BranchId.Value));
@@ -149,27 +155,33 @@ public class AnalyticsService : IAnalyticsService
         return new ChartsResult(trend, distribution, comparison, performers);
     }
 
-    public async Task<List<InstructorStatDto>> GetInstructorsAsync(int? branchId, int? maktabId)
+    public async Task<List<InstructorStatDto>> GetInstructorsAsync(int[]? branchIds, int? maktabId)
     {
-        var branchIds = new List<int>();
-        if (branchId is not null)
+        var ids = new List<int>();
+        if (branchIds is { Length: > 0 })
         {
-            branchIds.Add(branchId.Value);
+            ids.AddRange(branchIds);
         }
         else if (maktabId is not null)
         {
-            branchIds = await _db.Branches.Where(b => b.MaktabId == maktabId).Select(b => b.Id).ToListAsync();
+            ids = await _db.Branches.Where(b => b.MaktabId == maktabId).Select(b => b.Id).ToListAsync();
         }
+
+        // چندشعبگی: مربی در شعبۀ اصلی یا یکی از شعبه‌های اضافی‌اش شمرده می‌شود.
+        var instructorIds = await _db.Users
+            .Where(u => (u.Role == "coach" || u.SecondRole == "coach" && u.SecondRoleStatus == "approved" || u.Roles.Any(r => r.Role == "coach" && r.Status == "approved")) && u.Active && u.ApprovalStatus == "approved"
+                && (ids.Count == 0 || (u.BranchId != null && ids.Contains(u.BranchId.Value)) || u.UserBranches.Any(ub => ids.Contains(ub.BranchId))))
+            .Select(u => u.Id)
+            .ToListAsync();
 
         var instructors = await _db.Users
             .Include(u => u.Branch)
-            .Where(u => u.Role == "coach" && u.Active && u.ApprovalStatus == "approved"
-                && (branchIds.Count == 0 || (u.BranchId != null && branchIds.Contains(u.BranchId.Value))))
+            .Where(u => instructorIds.Contains(u.Id))
             .OrderBy(u => u.Name)
             .ToListAsync();
 
         var reportStats = await _db.DailyReports
-            .Where(r => branchIds.Count == 0 || branchIds.Contains(r.BranchId))
+            .Where(r => ids.Count == 0 || ids.Contains(r.BranchId))
             .GroupBy(r => r.InstructorId)
             .Select(g => new
             {
@@ -180,7 +192,7 @@ public class AnalyticsService : IAnalyticsService
             .ToDictionaryAsync(s => s.InstructorId, s => s);
 
         var planStats = await _db.LessonPlans
-            .Where(p => branchIds.Count == 0 || branchIds.Contains(p.BranchId))
+            .Where(p => ids.Count == 0 || ids.Contains(p.BranchId))
             .GroupBy(p => p.InstructorId)
             .Select(g => new
             {
@@ -231,23 +243,30 @@ public class AnalyticsService : IAnalyticsService
     }
 
     private (Expression<Func<DailyReport, bool>>, Expression<Func<LessonPlan, bool>>, string) ResolveScope(
-        int userId, string role, int? branchId, string? scope, int? maktabId)
+        int userId, string role, int[]? branchIds, string? scope, int? maktabId)
     {
-        var isStaff = role is "admin" or "manager" or "branch_manager" or "evaluator"
-            or "brothers_skills_supervisor" or "sisters_skills_supervisor";
+        var isStaff = role is "admin" or "manager" or "branch_manager" or "branch_exec_manager" or "evaluator"
+            or "brothers_skills_supervisor" or "sisters_skills_supervisor"
+            or "quran_officer" or "quran_officer_brothers" or "quran_officer_sisters";
+
+        // Empty-safe: مدیران شعبهٔ بی‌شعبه هیچ دامنه‌ای ندارند (بازخورد #16) — نه دادهٔ سراسری.
+        if (RoleNames.BranchAdmins.Contains(role) && branchIds is not { Length: > 0 })
+        {
+            return (r => false, p => false, "بدون شعبه");
+        }
 
         Expression<Func<DailyReport, bool>> reportWhere = r => true;
         Expression<Func<LessonPlan, bool>> planWhere = p => true;
         var label = scope ?? "all";
 
-        if (role == "brothers_skills_supervisor")
+        if (role is "brothers_skills_supervisor" or "quran_officer_brothers")
         {
             var boys = _db.Branches.Where(b => b.IsBoys).Select(b => b.Id).ToList();
             reportWhere = r => boys.Contains(r.BranchId);
             planWhere = p => boys.Contains(p.BranchId);
             label = "پسرانه (کل)";
         }
-        else if (role == "sisters_skills_supervisor")
+        else if (role is "sisters_skills_supervisor" or "quran_officer_sisters")
         {
             var girls = _db.Branches.Where(b => !b.IsBoys).Select(b => b.Id).ToList();
             reportWhere = r => girls.Contains(r.BranchId);
@@ -267,17 +286,17 @@ public class AnalyticsService : IAnalyticsService
             planWhere = p => ids.Contains(p.BranchId);
             label = $"مکتب {maktabId}";
         }
-        else if (scope == "branch" && branchId is not null)
+        else if (scope == "branch" && branchIds is { Length: > 0 })
         {
-            reportWhere = r => r.BranchId == branchId;
-            planWhere = p => p.BranchId == branchId;
-            label = $"شعبه {branchId}";
+            reportWhere = r => branchIds.Contains(r.BranchId);
+            planWhere = p => branchIds.Contains(p.BranchId);
+            label = branchIds.Length == 1 ? $"شعبه {branchIds[0]}" : $"شعبه‌ها {string.Join("، ", branchIds)}";
         }
-        else if (role == "branch_manager" && branchId is not null)
+        else if (RoleNames.BranchAdmins.Contains(role) && branchIds is { Length: > 0 })
         {
-            reportWhere = r => r.BranchId == branchId;
-            planWhere = p => p.BranchId == branchId;
-            label = $"شعبه {branchId}";
+            reportWhere = r => branchIds.Contains(r.BranchId);
+            planWhere = p => branchIds.Contains(p.BranchId);
+            label = branchIds.Length == 1 ? $"شعبه {branchIds[0]}" : $"شعبه‌ها {string.Join("، ", branchIds)}";
         }
 
         return (reportWhere, planWhere, label);

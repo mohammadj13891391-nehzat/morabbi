@@ -4,19 +4,89 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AuthService } from '../../core/services/api.service';
 import { AiEvaluateResult, DailyReport, Evaluation, EvaluationCriteria } from '../../core/models/morabbi.models';
-import { formatDate as formatDateFn, parseJsonList, parseJsonRecord, statusLabel as statusLabelFn } from '../../core/utils/labels';
+import {
+  formatDate as formatDateFn,
+  parseJsonList,
+  parseJsonRecord,
+  planTypeLabel as planTypeLabelFn,
+  reportPatternLabel as reportPatternLabelFn,
+  reportStyleLabel as reportStyleLabelFn,
+  statusLabel as statusLabelFn
+} from '../../core/utils/labels';
+import { putStructureSeed } from '../../core/utils/report-structure';
+import {
+  CHECKLIST_TEXT_MAX,
+  describeEvalChecklist,
+  emptyEvalChecklist,
+  evalChecklistProgress,
+  EVAL_SECTIONS,
+  parseEvalChecklist,
+  serializeEvalChecklist,
+  suggestSections,
+  type EvalChecklist,
+  type EvalSectionKey
+} from '../../core/utils/eval-review';
 
 @Component({
   selector: 'app-report-detail',
   imports: [CommonModule, FormsModule],
+  styles: [
+    `
+      .eval-checklist {
+        background: var(--lp-surface-2);
+        border: 1px solid var(--lp-border, #e2e8f0);
+        border-right: 3px solid #2e7d32;
+        margin: 14px 0;
+        padding: 12px 14px;
+      }
+      .eval-checklist .ec-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        flex-wrap: wrap;
+        margin-bottom: 4px;
+      }
+      .eval-checklist .ec-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+        gap: 6px 12px;
+        margin-bottom: 10px;
+      }
+      .eval-checklist .ec-item {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 13px;
+        cursor: pointer;
+      }
+      .eval-checklist .ec-item input {
+        width: auto;
+        accent-color: #2e7d32;
+      }
+    `,
+  ],
   template: `
     <div class="page-header">
       <h1 class="page-title">گزارش: {{ report()?.subject ?? '...' }}</h1>
       <div class="toolbar">
         <span class="badge badge-{{ report()?.status || 'draft' }}">{{ statusLabel(report()?.status) }}</span>
-        <button *ngIf="canEdit()" class="btn btn-secondary btn-sm" (click)="router.navigate(['/reports', id(), 'edit'])">ویرایش</button>
+        <span class="badge" *ngIf="report()?.isModel" title="گزارش الگو">⭐ الگو</span>
+        <button
+          *ngIf="canEdit()"
+          class="btn btn-secondary btn-sm"
+          (click)="router.navigate(['/reports', id(), 'edit'])"
+        >
+          ویرایش
+        </button>
         <button *ngIf="canReturn()" class="btn btn-danger btn-sm" (click)="returnMode.set(!returnMode())">
           {{ returnMode() ? 'انصراف' : 'بازگردانی' }}
+        </button>
+        <button *ngIf="report()?.isModel" class="btn btn-secondary btn-sm" (click)="takeStructure()">
+          🧱 برداشت ساختار
+        </button>
+        <button *ngIf="canManage() && report()" class="btn btn-secondary btn-sm" (click)="toggleModel()">
+          {{ report()!.isModel ? 'برداشتن نشان الگو' : '⭐ گزارش الگو کن' }}
         </button>
       </div>
     </div>
@@ -33,37 +103,85 @@ import { formatDate as formatDateFn, parseJsonList, parseJsonRecord, statusLabel
       <button class="btn btn-danger btn-sm" [disabled]="busy()" (click)="doReturn()">تأیید بازموردانی</button>
     </div>
 
+    <div class="card" *ngIf="markMode()">
+      <h3 class="card-title">⭐ افزودن به گنجینۀ الگوها</h3>
+      <div class="field">
+        <label>این گزارش چرا الگو است؟ (یک خط — در گنجینه و اعلان نویسنده نمایش داده می‌شود)</label>
+        <textarea [(ngModel)]="modelNote" name="modelNote" rows="2"></textarea>
+      </div>
+      <div style="display: flex; gap: 8px">
+        <button class="btn btn-sm" [disabled]="busy()" (click)="confirmMark()">ثبت در گنجینه</button>
+        <button class="btn btn-secondary btn-sm" (click)="markMode.set(false)">انصراف</button>
+      </div>
+      <p class="hint">گنجینۀ گزارش‌ها فقط برای مدیران است؛ مربی‌ها آن را نمی‌بینند.</p>
+    </div>
+
     <div class="card" *ngIf="report()">
       <dl class="kv">
-        <dt>تاریخ</dt><dd>{{ formatDate(report()!.date) }}</dd>
-        <dt>مربی</dt><dd>{{ report()!.instructor?.name ?? '—' }}</dd>
-        <dt>شعبه</dt><dd>{{ report()!.branch?.name ?? '—' }}</dd>
-        <dt>مخاطبان</dt><dd>{{ report()!.audience || '—' }}</dd>
-        <dt>تعداد حاضرین</dt><dd>{{ report()!.attendeesCount }}</dd>
-        <dt>خلاصه</dt><dd>{{ report()!.summary || '—' }}</dd>
-        <dt>متن گزارش</dt><dd>{{ report()!.content || '—' }}</dd>
-        <dt>توصیه‌ها</dt><dd>{{ report()!.recommendations || '—' }}</dd>
-        <dt>چالش‌ها</dt><dd>{{ report()!.challenges || '—' }}</dd>
-        <dt>راه‌حل‌ها</dt><dd>{{ report()!.solutions || '—' }}</dd>
-        <dt>یادداشت‌های تربیتی</dt><dd>{{ report()!.pedagogicalNotes || '—' }}</dd>
-        <dt>ارجاعات قرآنی</dt><dd>{{ quranRefs().length ? quranRefs().join('، ') : '—' }}</dd>
-        <dt>ارجاعات حدیثی</dt><dd>{{ hadithRefs().length ? hadithRefs().join('، ') : '—' }}</dd>
-        <dt>نتیجه ارزیابی</dt><dd>{{ report()!.evaluationResult || '—' }}</dd>
-        <dt>تاریخ ارزیابی</dt><dd>{{ formatDate(report()!.evaluatedAt) }}</dd>
+        <dt>تاریخ</dt>
+        <dd>{{ formatDate(report()!.date) }}</dd>
+        <dt>مربی</dt>
+        <dd>{{ report()!.instructor?.name ?? '—' }}</dd>
+        <dt>شعبه</dt>
+        <dd>{{ report()!.branch?.name ?? '—' }}</dd>
+        <dt>مخاطبان</dt>
+        <dd>{{ report()!.audience || '—' }}</dd>
+        <dt>نوع طرح</dt>
+        <dd>{{ planTypeLabel(report()!.planType) }}</dd>
+        <dt>رویکرد</dt>
+        <dd>{{ report()!.approach || '—' }}</dd>
+        <dt>الگوی گزارش</dt>
+        <dd>{{ reportPatternLabel(report()!.reportPattern) }}</dd>
+        <dt>سبک گزارش</dt>
+        <dd>{{ reportStyleLabel(report()!.reportStyle) }}</dd>
+        <dt>تعداد حاضرین</dt>
+        <dd>{{ report()!.attendeesCount }}</dd>
+        <dt>خلاصه</dt>
+        <dd>{{ report()!.summary || '—' }}</dd>
+        <dt>متن گزارش</dt>
+        <dd>{{ report()!.content || '—' }}</dd>
+        <dt>توصیه‌ها</dt>
+        <dd>{{ report()!.recommendations || '—' }}</dd>
+        <dt>چالش‌ها</dt>
+        <dd>{{ report()!.challenges || '—' }}</dd>
+        <dt>راه‌حل‌ها</dt>
+        <dd>{{ report()!.solutions || '—' }}</dd>
+        <dt>یادداشت‌های تربیتی</dt>
+        <dd>{{ report()!.pedagogicalNotes || '—' }}</dd>
+        <dt>ارجاعات قرآنی</dt>
+        <dd>{{ quranRefs().length ? quranRefs().join('، ') : '—' }}</dd>
+        <dt>ارجاعات حدیثی</dt>
+        <dd>{{ hadithRefs().length ? hadithRefs().join('، ') : '—' }}</dd>
+        <dt>نتیجه ارزیابی</dt>
+        <dd>{{ report()!.evaluationResult || '—' }}</dd>
+        <dt>تاریخ ارزیابی</dt>
+        <dd>{{ formatDate(report()!.evaluatedAt) }}</dd>
+        <ng-container *ngIf="report()!.isModel">
+          <dt>چرا الگو است؟</dt>
+          <dd>⭐ {{ report()!.modelNote || 'به تشخیص مدیر' }}</dd>
+        </ng-container>
       </dl>
     </div>
 
     <div class="card" style="margin-top: 16px" *ngIf="report()">
       <div class="section-title">مراحل اجرا</div>
       <dl class="kv">
-        <dt>ارائه</dt><dd>{{ report()!.stagePresentation || '—' }}</dd>
-        <dt>تفکر</dt><dd>{{ report()!.stageThinking || '—' }}</dd>
-        <dt>بحث و گفت‌وگو</dt><dd>{{ report()!.stageDiscussion || '—' }}</dd>
-        <dt>گزارش‌گیری</dt><dd>{{ report()!.stageReporting || '—' }}</dd>
-        <dt>گروهی — استقامت</dt><dd>{{ report()!.groupEndurance || '—' }}</dd>
-        <dt>گروهی — نیم‌سریع</dt><dd>{{ report()!.groupSemiSpeed || '—' }}</dd>
-        <dt>گروهی — سریع</dt><dd>{{ report()!.groupSpeed || '—' }}</dd>
-        <dt>ارزیابی خود</dt><dd>{{ report()!.evaluationSelf || '—' }}</dd>
+        <dt>ارائه</dt>
+        <dd>{{ report()!.stagePresentation || '—' }}</dd>
+        <dt>تفکر</dt>
+        <dd>{{ report()!.stageThinking || '—' }}</dd>
+        <dt>بحث و گفت‌وگو</dt>
+        <dd>{{ report()!.stageDiscussion || '—' }}</dd>
+        <dt>گزارش‌گیری</dt>
+        <dd>{{ report()!.stageReporting || '—' }}</dd>
+        <dt>گروهی — استقامت</dt>
+        <dd>{{ report()!.groupEndurance || '—' }}</dd>
+        <dt>گروهی — نیم‌سریع</dt>
+        <dd>{{ report()!.groupSemiSpeed || '—' }}</dd>
+        <dt>گروهی — سریع</dt>
+        <dd>{{ report()!.groupSpeed || '—' }}</dd>
+        <dt>ارزیابی خود</dt>
+        <dd>{{ report()!.evaluationSelf || '—' }}</dd>
       </dl>
     </div>
 
@@ -79,7 +197,7 @@ import { formatDate as formatDateFn, parseJsonList, parseJsonRecord, statusLabel
           درصد پیشنهادی AI: <strong>{{ aiResult()!.suggestedPercent }}٪</strong>
         </div>
         <div *ngIf="aiResult()!.suggestedComment" class="ai-comment">{{ aiResult()!.suggestedComment }}</div>
-        <ul *ngIf="aiResult()!.suggestions?.length" class="ai-suggestions">
+        <ul *ngIf="aiResult()!.suggestions.length" class="ai-suggestions">
           <li *ngFor="let s of aiResult()!.suggestions">{{ s }}</li>
         </ul>
       </div>
@@ -88,7 +206,9 @@ import { formatDate as formatDateFn, parseJsonList, parseJsonRecord, statusLabel
         نمره هر معیار: ۰ تا ۱۰۰ (۱۰۰ = عالی، ۰ = بسیار ضعیف)
       </small>
       <div *ngFor="let c of criteria()" class="field" style="display: flex; align-items: center; gap: 10px">
-        <label style="flex: 1; margin: 0">{{ c.title }} <small>({{ c.weight }})</small></label>
+        <label style="flex: 1; margin: 0"
+          >{{ c.title }} <small>({{ c.weight }})</small></label
+        >
         <input
           style="width: 90px"
           type="number"
@@ -102,6 +222,48 @@ import { formatDate as formatDateFn, parseJsonList, parseJsonRecord, statusLabel
         <label>دیدگاه کلی</label>
         <textarea [(ngModel)]="overallComment" name="overallComment"></textarea>
       </div>
+      <div class="card eval-checklist">
+        <div class="ec-head">
+          <h4 class="card-title" style="margin: 0">چک‌لیست بازبین</h4>
+          <button class="btn btn-secondary btn-sm" type="button" (click)="autoFillChecklist()">
+            پیشنهاد خودکار از متن
+          </button>
+        </div>
+        <small class="hint" style="display: block; margin-bottom: 8px">
+          کتاب: گزارش کامل = عنوان + خلاصه + بدنه + توصیه‌ها. این چهار تیک، دیدۀ خودِ توست، نه ماشین.
+        </small>
+        <div class="ec-grid">
+          <label *ngFor="let s of evalSections" class="ec-item" [title]="s.hint">
+            <input
+              type="checkbox"
+              [checked]="checklist().sections[s.key]"
+              (change)="setSection(s.key, $event)"
+            />
+            {{ s.label }}
+          </label>
+        </div>
+        <div class="field">
+          <label>نقطۀ قوت — چه چیزی خوب بود؟</label>
+          <textarea
+            rows="2"
+            [maxlength]="checklistTextMax"
+            [ngModel]="checklist().strengths"
+            (ngModelChange)="setChecklistText('strengths', $event)"
+            name="ecStrengths"
+          ></textarea>
+        </div>
+        <div class="field">
+          <label>قابل بهبود — یک پیشنهاد عملی برای مربی</label>
+          <textarea
+            rows="2"
+            [maxlength]="checklistTextMax"
+            [ngModel]="checklist().improvements"
+            (ngModelChange)="setChecklistText('improvements', $event)"
+            name="ecImprovements"
+          ></textarea>
+        </div>
+        <small class="hint">{{ checklistProgressText() }}</small>
+      </div>
       <div class="field">
         <label>وضعیت ارزیابی</label>
         <select [(ngModel)]="evalStatus" name="evalStatus">
@@ -114,7 +276,9 @@ import { formatDate as formatDateFn, parseJsonList, parseJsonRecord, statusLabel
         <button class="btn btn-sm" [disabled]="busy()" (click)="saveEvaluation()">
           {{ editingEvalId() ? 'ذخیره ارزیابی' : 'ثبت ارزیابی' }}
         </button>
-        <button *ngIf="editingEvalId()" class="btn btn-secondary btn-sm" (click)="resetEvalForm()">آغاز ارزیابی جدید</button>
+        <button *ngIf="editingEvalId()" class="btn btn-secondary btn-sm" (click)="resetEvalForm()">
+          آغاز ارزیابی جدید
+        </button>
       </div>
     </div>
 
@@ -127,6 +291,7 @@ import { formatDate as formatDateFn, parseJsonList, parseJsonRecord, statusLabel
             <th>تاریخ</th>
             <th>وضعیت</th>
             <th>دیدگاه کلی</th>
+            <th>بازبینی</th>
             <th></th>
           </tr>
         </thead>
@@ -134,8 +299,11 @@ import { formatDate as formatDateFn, parseJsonList, parseJsonRecord, statusLabel
           <tr *ngFor="let e of evaluations()">
             <td>{{ e.evaluator?.name ?? '—' }}</td>
             <td>{{ formatDate(e.updatedAt) }}</td>
-            <td><span class="badge">{{ e.status }}</span></td>
+            <td>
+              <span class="badge">{{ e.status }}</span>
+            </td>
             <td>{{ e.overallComment || '—' }}</td>
+            <td>{{ describeChecklist(e.checklist) || '—' }}</td>
             <td>
               <button *ngIf="canEvaluate()" class="btn btn-secondary btn-sm" (click)="editEvaluation(e)">ویرایش</button>
             </td>
@@ -150,13 +318,16 @@ export class ReportDetailComponent implements OnInit {
   readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   readonly statusLabel = statusLabelFn;
+  readonly planTypeLabel = planTypeLabelFn;
+  readonly reportPatternLabel = reportPatternLabelFn;
+  readonly reportStyleLabel = reportStyleLabelFn;
   readonly formatDate = formatDateFn;
 
   readonly id = signal<number>(0);
   readonly report = signal<DailyReport | null>(null);
   readonly criteria = signal<EvaluationCriteria[]>([]);
   readonly evaluations = signal<Evaluation[]>([]);
-  readonly scores = signal<Record<number, number>>({});
+  readonly scores = signal<Record<number, number | undefined>>({});
   readonly editingEvalId = signal<number | null>(null);
   readonly returnMode = signal(false);
   readonly busy = signal(false);
@@ -170,6 +341,48 @@ export class ReportDetailComponent implements OnInit {
   overallComment = '';
   evalStatus = 'DRAFT';
   returnComment = '';
+
+  /** چک‌لیست بازبین ارزیاب (قدم ۵ سند): چهار بخش + نقطۀ قوت + قابل بهبود */
+  readonly evalSections = EVAL_SECTIONS;
+  readonly checklistTextMax = CHECKLIST_TEXT_MAX;
+  readonly checklist = signal<EvalChecklist>(emptyEvalChecklist());
+
+  readonly describeChecklist = describeEvalChecklist;
+
+  setSection(key: EvalSectionKey, event: Event): void {
+    const checked = (event.target as HTMLInputElement | null)?.checked ?? false;
+    this.checklist.update((c) => ({ ...c, sections: { ...c.sections, [key]: checked } }));
+  }
+
+  setChecklistText(field: 'strengths' | 'improvements', value: string): void {
+    this.checklist.update((c) => ({ ...c, [field]: value ?? '' }));
+  }
+
+  /** تیک‌ها را از همان سنجش ماشینی قدم ۳ پیش‌پر می‌کند؛ متن‌های قوت/بهبود دست نمی‌خورد. */
+  autoFillChecklist(): void {
+    const r = this.report();
+    if (!r) return;
+    const sections = suggestSections({
+      subject: r.subject ?? '',
+      summary: r.summary ?? '',
+      content: r.content ?? '',
+      recommendations: r.recommendations ?? ''
+    });
+    this.checklist.update((c) => ({ ...c, sections }));
+    const { done, total } = evalChecklistProgress({ ...emptyEvalChecklist(), sections });
+    this.info.set(
+      done === total
+        ? 'چهار بخش پر به نظر می‌رسد؛ خودت هم تأیید کن و اگر جایی ایراد دارد تیک را بردار.'
+        : `${done} از ${total} بخش کامل دیده شد — بقیه را خودت قضاوت کن.`
+    );
+  }
+
+  checklistProgressText(): string {
+    const { done, total } = evalChecklistProgress(this.checklist());
+    return done === total
+      ? `✓ هر ${done} بخش بازبینی شد`
+      : `${done} از ${total} بخش بازبینی شد (نمره دادن به جای خواندنِ ساختار نباشد)`;
+  }
 
   ngOnInit(): void {
     const id = Number(this.route.snapshot.paramMap.get('id'));
@@ -192,6 +405,58 @@ export class ReportDetailComponent implements OnInit {
   canReturn(): boolean {
     const r = this.report();
     return !!r && this.auth.canEvaluate() && (r.status === 'SUBMITTED' || r.status === 'UNDER_REVIEW');
+  }
+
+  /** علامت «گزارش الگو» فقط با تأیید مدیران (branch_manager به بالا) */
+  canManage(): boolean {
+    return this.auth.canApprove();
+  }
+
+  readonly markMode = signal(false);
+  modelNote = '';
+
+  toggleModel(): void {
+    const r = this.report();
+    if (!r) return;
+    if (r.isModel) {
+      this.busy.set(true);
+      this.error.set(null);
+      this.auth.toggleReportModel(r.id, null).subscribe({
+        next: (res) => {
+          this.busy.set(false);
+          this.info.set(res.message);
+          this.load();
+        },
+        error: (err) => this.fail(err)
+      });
+      return;
+    }
+    this.modelNote = '';
+    this.markMode.set(true);
+  }
+
+  confirmMark(): void {
+    const r = this.report();
+    if (!r) return;
+    this.busy.set(true);
+    this.error.set(null);
+    this.auth.toggleReportModel(r.id, this.modelNote.trim() || null).subscribe({
+      next: (res) => {
+        this.busy.set(false);
+        this.markMode.set(false);
+        this.info.set(res.message + ' نویسنده با یک اعلان خبردار می‌شود.');
+        this.load();
+      },
+      error: (err) => this.fail(err)
+    });
+  }
+
+  /** ساختارِ الگو به فرم گزارش جدید؛ متن کپی نمی‌شود (نام متربی در بدنه است). */
+  takeStructure(): void {
+    const r = this.report();
+    if (!r) return;
+    putStructureSeed(r);
+    this.router.navigate(['/reports/new']);
   }
 
   load(): void {
@@ -261,6 +526,7 @@ export class ReportDetailComponent implements OnInit {
       Object.fromEntries(Object.entries(record).map(([k, v]) => [Number(k), typeof v === 'number' ? v : 0]))
     );
     this.overallComment = e.overallComment ?? '';
+    this.checklist.set(parseEvalChecklist(e.checklist) ?? emptyEvalChecklist());
     this.evalStatus = e.status;
     this.editingEvalId.set(e.id);
   }
@@ -268,6 +534,7 @@ export class ReportDetailComponent implements OnInit {
   resetEvalForm(): void {
     this.scores.set({});
     this.overallComment = '';
+    this.checklist.set(emptyEvalChecklist());
     this.evalStatus = 'DRAFT';
     this.editingEvalId.set(null);
   }
@@ -275,28 +542,35 @@ export class ReportDetailComponent implements OnInit {
   saveEvaluation(): void {
     const id = this.id();
     const scoresJson = JSON.stringify(this.scores());
+    const checklistJson = serializeEvalChecklist(this.checklist());
     this.busy.set(true);
     this.error.set(null);
     if (this.editingEvalId()) {
-      this.auth.updateEvaluation(this.editingEvalId()!, {
-        scores: scoresJson,
-        overallComment: this.overallComment || null,
-        status: this.evalStatus as 'DRAFT' | 'FINAL' | 'REVISED'
-      }).subscribe({
-        next: () => this.onSaved(),
-        error: (err) => this.fail(err)
-      });
+      this.auth
+        .updateEvaluation(this.editingEvalId()!, {
+          scores: scoresJson,
+          overallComment: this.overallComment || null,
+          checklist: checklistJson,
+          status: this.evalStatus as 'DRAFT' | 'FINAL' | 'REVISED'
+        })
+        .subscribe({
+          next: () => this.onSaved(),
+          error: (err) => this.fail(err)
+        });
     } else {
-      this.auth.createEvaluation({
-        targetType: 'report',
-        targetId: id,
-        scores: scoresJson,
-        overallComment: this.overallComment || null,
-        status: this.evalStatus
-      }).subscribe({
-        next: () => this.onSaved(),
-        error: (err) => this.fail(err)
-      });
+      this.auth
+        .createEvaluation({
+          targetType: 'report',
+          targetId: id,
+          scores: scoresJson,
+          overallComment: this.overallComment || null,
+          checklist: checklistJson,
+          status: this.evalStatus
+        })
+        .subscribe({
+          next: () => this.onSaved(),
+          error: (err) => this.fail(err)
+        });
     }
   }
 

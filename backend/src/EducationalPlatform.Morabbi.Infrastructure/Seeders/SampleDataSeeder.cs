@@ -20,6 +20,7 @@ public class SampleDataSeeder
     public async Task SeedAsync()
     {
         await SeedReferenceCatalogsAsync();
+        await SeedHadithChunksAsync();
         if (await _db.Branches.AnyAsync()) return;
 
         var maktabs = new[]
@@ -107,19 +108,52 @@ public class SampleDataSeeder
         }
         await _db.SaveChangesAsync();
 
-        var hash = PasswordHasher.Hash("password123");
-        var users = new[]
-        {
-            new MorabbiUser { Name = "مدیر سامانه", Phone = "09120000001", PasswordHash = hash, Role = "admin", ApprovalStatus = "approved" },
-            new MorabbiUser { Name = "مسئول مرکزی", Phone = "09120000002", PasswordHash = hash, Role = "manager", ApprovalStatus = "approved" },
-            new MorabbiUser { Name = "مسئول شعبه", Phone = "09120000003", PasswordHash = hash, Role = "branch_manager", BranchId = 1, ApprovalStatus = "approved" },
-            new MorabbiUser { Name = "ارزیاب", Phone = "09120000004", PasswordHash = hash, Role = "evaluator", ApprovalStatus = "approved" },
-            new MorabbiUser { Name = "مربی نمونه", Phone = "09120000005", PasswordHash = hash, Role = "coach", BranchId = 1, ApprovalStatus = "approved" }
-        };
-        _db.Users.AddRange(users);
-        await _db.SaveChangesAsync();
+        _logger.LogInformation("✅ داده‌های اولیه Morabbi ایجاد شد (۴ مکتب، ۶ شعبه، ۳۱ معیار)");
+    }
 
-        _logger.LogInformation("✅ داده‌های اولیه Morabbi ایجاد شد (۴ مکتب، ۶ شعبه، ۳۱ معیار، ۵ کاربر توسعه)");
+    private async Task EnsureDemoUsersAsync()
+    {
+        var hash = PasswordHasher.Hash("password123");
+        var defaultBranchId = await _db.Branches.OrderBy(b => b.Id).Select(b => (int?)b.Id).FirstOrDefaultAsync();
+        var demos = new[]
+        {
+            new { Name = "مدیر سامانه", Phone = "09120000001", Role = "admin", BranchId = (int?)null, Gender = "male" },
+            new { Name = "مسئول مرکزی", Phone = "09120000002", Role = "manager", BranchId = (int?)null, Gender = "male" },
+            new { Name = "مسئول شعبه", Phone = "09120000003", Role = "branch_manager", BranchId = defaultBranchId, Gender = "male" },
+            new { Name = "ارزیاب", Phone = "09120000004", Role = "evaluator", BranchId = (int?)null, Gender = "female" },
+            new { Name = "مربی نمونه", Phone = "09120000005", Role = "coach", BranchId = defaultBranchId, Gender = "male" }
+        };
+
+        foreach (var demo in demos)
+        {
+            var user = await _db.Users.FirstOrDefaultAsync(u => u.Phone == demo.Phone);
+            if (user is null)
+            {
+                _db.Users.Add(new MorabbiUser
+                {
+                    Name = demo.Name,
+                    Phone = demo.Phone,
+                    PasswordHash = hash,
+                    Role = demo.Role,
+                    BranchId = demo.BranchId,
+                    Gender = demo.Gender,
+                    ApprovalStatus = "approved",
+                    Active = true
+                });
+                continue;
+            }
+
+            user.Name = demo.Name;
+            user.PasswordHash = hash;
+            user.Role = demo.Role;
+            if (demo.BranchId.HasValue) user.BranchId = demo.BranchId;
+            if (user.Gender is null) user.Gender = demo.Gender;
+            user.ApprovalStatus = "approved";
+            user.Active = true;
+        }
+
+        await _db.SaveChangesAsync();
+        _logger.LogInformation("✅ حساب‌های دمو Morabbi فعال/به‌روزرسانی شد (۵ کاربر)");
     }
 
     private async Task SeedReferenceCatalogsAsync()
@@ -142,7 +176,13 @@ public class SampleDataSeeder
 
         if (!await _db.QuranVerses.AnyAsync())
         {
-            _db.QuranVerses.AddRange(
+            if (await SeedQuranFromResourceAsync())
+            {
+                _logger.LogInformation("📕 {Count} آیهٔ قرآن از ریسورس تعبیه‌شده seed شد", await _db.QuranVerses.CountAsync());
+            }
+            else
+            {
+                _db.QuranVerses.AddRange(
                 new QuranVerse { Surah = "بقره", VerseNo = 153, TextAr = "يَا أَيُّهَا الَّذِينَ آمَنُوا اسْتَعِينُوا بِالصَّبْرِ وَالصَّلَاةِ ۚ إِنَّ اللَّهَ مَعَ الصَّابِرِينَ", Topic = "صبر و استقامت" },
                 new QuranVerse { Surah = "عصر", VerseNo = 1, TextAr = "وَالْعَصْرِ ۝ إِنَّ الْإِنسَانَ لَفِي خُسْرٍ", Topic = "زمان و سرمایه" },
                 new QuranVerse { Surah = "فاتحه", VerseNo = 5, TextAr = "إِيَّاكَ نَعْبُدُ وَإِيَّاكَ نَسْتَعِينُ", Topic = "عبادت و استعانت" },
@@ -173,7 +213,8 @@ public class SampleDataSeeder
                 new QuranVerse { Surah = "تغابن", VerseNo = 15, TextAr = "إِنَّمَا أَمْوَالُكُمْ وَأَوْلَادُكُمْ فِتْنَةٌ ۚ وَاللَّهُ عِندَهُ أَجْرٌ عَظِيمٌ", Topic = "آزمایش مال و فرزند" },
                 new QuranVerse { Surah = "بقره", VerseNo = 286, TextAr = "لَا يُكَلِّفُ اللَّهُ نَفْسًا إِلَّا وُسْعَهَا", Topic = "تکلیف به اندازه توان" },
                 new QuranVerse { Surah = "رعد", VerseNo = 28, TextAr = "الَّذِينَ آمَنُوا وَتَطْمَئِنُّ قُلُوبُهُم بِذِكْرِ اللَّهِ", Topic = "آرامش با ذکر خدا" });
-            await _db.SaveChangesAsync();
+                await _db.SaveChangesAsync();
+            }
         }
 
         if (!await _db.Hadiths.AnyAsync())
@@ -203,5 +244,120 @@ public class SampleDataSeeder
         }
 
         _logger.LogInformation("📚 کاتالوگ‌های مرجعی (روش‌ها، آیات، احادیث) seed شد");
+    }
+
+    private async Task<bool> SeedQuranFromResourceAsync()
+    {
+        var asm = typeof(SampleDataSeeder).Assembly;
+        var resourceName = "EducationalPlatform.Morabbi.Infrastructure.Resources.quran-verses.json";
+        using var stream = asm.GetManifestResourceStream(resourceName);
+        if (stream == null)
+        {
+            _logger.LogWarning("ریسورس قرآن ({ResourceName}) یافت نشد؛ آیات نمونه جایگزین می‌شوند", resourceName);
+            return false;
+        }
+
+        using var reader = new StreamReader(stream);
+        var json = await reader.ReadToEndAsync();
+        var verses = System.Text.Json.JsonSerializer.Deserialize<List<QuranVerse>>(json,
+            new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+        if (verses == null || verses.Count == 0) return false;
+
+        _db.QuranVerses.AddRange(verses);
+        await _db.SaveChangesAsync();
+        return true;
+    }
+
+    private async Task SeedHadithChunksAsync()
+    {
+        if (await _db.Hadiths.AnyAsync() && !await _db.HadithChunks.AnyAsync())
+        {
+            var longRecords = await _db.Hadiths.AsNoTracking()
+                .Where(h => h.TextAr.Length > 500)
+                .Select(h => new { h.Id, h.TextAr })
+                .ToListAsync();
+            int total = 0;
+            foreach (var rec in longRecords)
+            {
+                var chunks = ChunkText(rec.TextAr);
+                for (int i = 0; i < chunks.Count; i++)
+                {
+                    _db.HadithChunks.Add(new HadithChunk
+                    {
+                        HadithId = rec.Id,
+                        ChunkIndex = i,
+                        Reference = string.IsNullOrEmpty(chunks[i].Ref) ? null : chunks[i].Ref,
+                        TextAr = chunks[i].Body
+                    });
+                    total++;
+                }
+            }
+            if (total > 0) await _db.SaveChangesAsync();
+            _logger.LogInformation("🧩 {Count} chunk برای جستجوی عمیق احادیث ساخته شد", total);
+        }
+    }
+
+    private static readonly System.Text.RegularExpressions.Regex _chunkMarkerRe = new(
+        @"(?:ح\s*)?[\u0660-\u0669\d]{1,7}\s*(?:/\s*[\u0660-\u0669\d]{1,4})?\s*[.):．]",
+        System.Text.RegularExpressions.RegexOptions.Compiled);
+
+    private const int ChunkMin = 200;
+    private const int ChunkMax = 6000;
+
+    private static List<(string Ref, string Body)> ChunkText(string text)
+    {
+        var raw = _chunkMarkerRe.Split(text);
+        var refs = _chunkMarkerRe.Matches(text).Select(m => m.Value.Trim()).ToList();
+        var chunks = new List<(string Ref, string Body)>();
+        for (int i = 0; i < raw.Length; i++)
+        {
+            var body = raw[i].Trim();
+            if (body.Length < ChunkMin)
+            {
+                if (chunks.Count > 0)
+                {
+                    var (pr, pb) = chunks[^1];
+                    chunks[^1] = (pr, pb + " " + body);
+                }
+                continue;
+            }
+            var refNo = i - 1 >= 0 && i - 1 < refs.Count ? refs[i - 1] : null;
+            if (body.Length <= ChunkMax)
+            {
+                chunks.Add((refNo ?? "", body));
+            }
+            else
+            {
+                var parts = SplitLong(body);
+                int partIdx = 0;
+                foreach (var p in parts)
+                {
+                    if (p.Trim().Length < ChunkMin) continue;
+                    var label = refNo ?? "";
+                    if (parts.Count > 1) label += $" (جزء {partIdx + 1})";
+                    chunks.Add((label, p.Trim()));
+                    partIdx++;
+                }
+            }
+        }
+        return chunks;
+    }
+
+    private static List<string> SplitLong(string s)
+    {
+        var parts = new List<string>();
+        var sentences = System.Text.RegularExpressions.Regex.Split(s, @"(?<=[.؟!؟۔])\s+");
+        var sb = new System.Text.StringBuilder();
+        foreach (var sen in sentences)
+        {
+            if (sb.Length + sen.Length > ChunkMax && sb.Length > 0)
+            {
+                parts.Add(sb.ToString());
+                sb.Clear();
+            }
+            sb.Append(sen).Append(' ');
+        }
+        if (sb.Length > 0) parts.Add(sb.ToString());
+        return parts;
     }
 }

@@ -1,4 +1,6 @@
 using EducationalPlatform.Morabbi.Application.Interfaces;
+using EducationalPlatform.Morabbi.Application.Constants;
+using EducationalPlatform.Morabbi.Application.Extensions;
 using EducationalPlatform.Morabbi.Domain.Entities;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -25,13 +27,30 @@ public abstract class MorabbiControllerBase : ControllerBase
             ?? await _userService.FindByNationalIdAsync(sub);
     }
 
-    protected string CurrentRole => User.FindFirst("role")?.Value ?? string.Empty;
+    /// <summary>همۀ نقش‌های توکن (نقش اصلی + نقش دوم تأییدشده). JWT می‌تواند چند claim «role» داشته باشد.</summary>
+    protected string[] CurrentRoles => User.FindAll("role").Select(c => c.Value)
+        .Where(r => !string.IsNullOrWhiteSpace(r)).Distinct().ToArray();
 
-    protected bool IsStaff => CurrentRole is "admin" or "manager" or "branch_manager" or "evaluator"
-        or "brothers_skills_supervisor" or "sisters_skills_supervisor";
+    /// <summary>نقش مؤثر = بالاترین دسترسی؛ برای لاگ، فیلتر و رفتارهای تک‌نقشی.</summary>
+    protected string CurrentRole
+    {
+        get
+        {
+            var roles = CurrentRoles;
+            if (roles.Length == 0) return string.Empty;
+            if (roles.Length == 1) return roles[0];
+            return RoleNames.Highest(CurrentRoles);
+        }
+    }
+
+    /// <summary>آیا کاربر حداقل یکی از نقش‌های خواسته‌شده را دارد (چندنقشی‌آگاه).</summary>
+    protected bool HasRole(params string[] roles) => roles.Any(r => CurrentRoles.Contains(r));
+
+    protected bool IsStaff => HasRole(RoleNames.Staff);
 
     // نقش‌های مجاز به تغییر وضعیت تأیید/ارزیابی (همان canEvaluate در فرانت و Roles مسیر return)
-    protected bool CanEvaluate => CurrentRole is "evaluator" or "branch_manager" or "manager" or "admin";
+    protected bool CanEvaluate => HasRole(RoleNames.Evaluator, RoleNames.BranchManager,
+        RoleNames.BranchExecManager, RoleNames.Manager, RoleNames.Admin);
 
     // «ب» — جلوگیری از خودتأییدی مربی: غیرارزیاب فقط می‌تواند وضعیت را DRAFT/SUBMITTED بگذارد
     // یا بدون تغییر (no-op) بفرستد؛ تغییر به APPROVED/UNDER_REVIEW/RETURNED مجاز نیست.
@@ -55,4 +74,54 @@ public abstract class MorabbiControllerBase : ControllerBase
             return null;
         }
     }
+
+    /// <summary>
+    /// دامنۀ شعبه‌ای مؤثرِ کاربر جاری — ورودیِ واحدِ همهٔ فیلترهای شعبه‌ای.
+    /// نقش‌های سراسری (مدیر کل/مدیر/مسئول قرآن) = سراسری (null)؛
+    /// مدیران شعبه = یک یا چند شعبهٔ خودشان؛ بی‌شعبه = خالی («هیچ»).
+    /// </summary>
+    protected async Task<BranchScope> CurrentBranchScopeAsync()
+    {
+        var current = await GetCurrentUserAsync();
+        if (current is null) return BranchScope.None;
+        return UserBranchScope.Resolve(current, SessionRole(current));
+    }
+
+    /// <summary>
+    /// نشست تک‌نقشی (سوییچ نقش). در این حالت توکن فقط یک claim «role» دارد، پس
+    /// گاردها و فیلترهای سرویس باید همان نقش را مبنا بگیرند — محدودیت واقعی، نه ظاهری.
+    /// </summary>
+    protected bool IsScopedSession => User.HasClaim("scoped", "1");
+
+    /// <summary>
+    /// نقشِ مبنا برای دامنهٔ دسترسی: در نشست سوییچ‌شده همان نقشِ انتخابی؛
+    /// در نشست کامل، بالاترین نقشِ دیتابیس (توکن ممکن است کهنه باشد).
+    /// </summary>
+    protected string SessionRole(MorabbiUser current) => IsScopedSession ? CurrentRole : current.EffectiveRole();
+
+    /// <summary>شعبۀ ناممکن — «هیچ ردیفی» (مسئول شعبۀ بی‌شعبه).</summary>
+    protected const int NoBranch = AccessScope.NoBranch;
+
+    /// <summary>
+    /// مؤثر branchIds برای فیلترهای شعبه‌ای: کادر سراسری (admin/manager) فقط فیلترِ
+    /// اختیاری <c>branchFilter</c> را می‌بیند (null = سراسری)؛ سایر نقش‌ها از
+    /// resolver متمرکز (مدیران شعبه چندشعبه، بی‌شعبه = «هیچ»).
+    /// بازنگرد: null = سراسری، خالی = هیچ، وگرنه فهرست شعبه‌ها.
+    /// </summary>
+    protected async Task<int[]?> EffectiveBranchIdsAsync(int? branchFilter = null)
+    {
+        if (HasRole(RoleNames.Admin, RoleNames.Manager))
+            return branchFilter is { } b ? new[] { b } : null;
+        var current = await GetCurrentUserAsync();
+        if (current is null) return null;
+        var scope = UserBranchScope.Resolve(current, SessionRole(current));
+        if (scope.IsNone) return Array.Empty<int>();
+        return scope.IsGlobal ? null : scope.BranchIds.ToArray();
+    }
+
+    /// <summary>پیام راهنما وقتی دامنهٔ کاربر «هیچ» است.</summary>
+    protected IActionResult NoBranchScope() => StatusCode(StatusCodes.Status403Forbidden, new
+    {
+        message = "شعبۀ شما در سامانه ثبت نشده است؛ تا تعیین شعبه از سوی مدیر، داده‌ای نمایش داده نمی‌شود."
+    });
 }

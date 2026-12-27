@@ -1,6 +1,7 @@
 using EducationalPlatform.Morabbi.Application.Constants;
 using EducationalPlatform.Morabbi.Application.DTOs;
 using EducationalPlatform.Morabbi.Application.Interfaces;
+using EducationalPlatform.Morabbi.Application.Serialization;
 using EducationalPlatform.Morabbi.Domain.Entities;
 using EducationalPlatform.Morabbi.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
@@ -37,7 +38,7 @@ public class LessonPlanService : ILessonPlanService
             Grade = request.Grade,
             SessionCount = request.SessionCount ?? 1,
             GeneralObjective = request.GeneralObjective,
-            Objectives = request.Objectives ?? "[]",
+            Objectives = JsonList.Normalize(request.Objectives),
             BehavioralObjectives = request.BehavioralObjectives,
             SubHeadings = request.SubHeadings,
             Prerequisites = request.Prerequisites,
@@ -53,9 +54,9 @@ public class LessonPlanService : ILessonPlanService
             EvaluationQuestions = request.EvaluationQuestions,
             ContentOutline = request.ContentOutline,
             EvaluationMethod = request.EvaluationMethod,
-            QuranRefs = request.QuranRefs ?? "[]",
-            HadithRefs = request.HadithRefs ?? "[]",
-            Sources = request.Sources ?? "[]",
+            QuranRefs = JsonList.Normalize(request.QuranRefs),
+            HadithRefs = JsonList.Normalize(request.HadithRefs),
+            Sources = JsonList.Normalize(request.Sources),
             PlanType = request.PlanType ?? "biweekly",
             Approach = request.Approach,
             TraineeCount = request.TraineeCount ?? 0,
@@ -67,7 +68,7 @@ public class LessonPlanService : ILessonPlanService
             GroupSemiSpeed = request.GroupSemiSpeed,
             GroupSpeed = request.GroupSpeed,
             EvaluationSelf = request.EvaluationSelf,
-            Status = ValidStatus(request.Status)
+            Status = ValidStatus(request.Status) ?? "draft"
         };
         _db.LessonPlans.Add(plan);
         await _db.SaveChangesAsync();
@@ -87,6 +88,9 @@ public class LessonPlanService : ILessonPlanService
         if (!wasApproved && plan.Status == "APPROVED")
         {
             await _pointsService.AwardIfNewAsync(plan.InstructorId, PointRules.LessonApproved, PointRules.LessonApprovedAmount, $"تأیید طرح درس: {plan.Title}", "lesson_plan", plan.Id);
+            // حلقۀ بسته: مربی از تأیید باخبر می‌شود (نه فقط امتیاز در سکوت)
+            await _notificationService.CreateAsync(plan.InstructorId, "evaluation_done",
+                "طرح درس شما تأیید شد", $"«{plan.Title}» مورد تأیید قرار گرفت. کارت در «روند امتیازهای من» به‌روز می‌شود.");
         }
         return plan;
     }
@@ -147,6 +151,40 @@ public class LessonPlanService : ILessonPlanService
             .FirstOrDefaultAsync(p => p.Id == id);
     }
 
+    /// <summary>
+    /// علامت «طرح الگو» را می‌زند یا برمی‌دارند؛ با الگو شدن، نویسنده اعلان می‌گیرد.
+    /// </summary>
+    public async Task<LessonPlan> ToggleModelAsync(int id, string? note, int actorId)
+    {
+        var plan = await _db.LessonPlans
+            .Include(p => p.Instructor)
+            .FirstOrDefaultAsync(p => p.Id == id)
+            ?? throw new KeyNotFoundException("Lesson plan not found");
+
+        plan.IsModel = !plan.IsModel;
+        plan.ModelNote = plan.IsModel ? (string.IsNullOrWhiteSpace(note) ? null : note.Trim()) : null;
+        plan.UpdatedAt = DateTime.UtcNow;
+        await _db.SaveChangesAsync();
+
+        if (plan.IsModel)
+        {
+            await _notificationService.CreateAsync(plan.InstructorId, "plan_model",
+                "طرح شما به گنجینهٔ الگوها پیوست",
+                $"«{plan.Title}» به‌عنوان الگو علامت خورد{(!string.IsNullOrEmpty(plan.ModelNote) ? $" — {plan.ModelNote}" : "")}. تجربهٔ شما الآن به دیگر مربیان هم منتقل می‌شود.");
+        }
+        return plan;
+    }
+
+    public async Task<List<LessonPlan>> GetModelsAsync()
+    {
+        return await _db.LessonPlans
+            .Include(p => p.Branch)
+            .Include(p => p.Instructor)
+            .Where(p => p.IsModel)
+            .OrderByDescending(p => p.CreatedAt)
+            .ToListAsync();
+    }
+
     private static void ApplyUpdate(LessonPlan plan, UpdateLessonPlanRequest r)
     {
         if (r.Title is not null) plan.Title = r.Title;
@@ -154,7 +192,7 @@ public class LessonPlanService : ILessonPlanService
         if (r.Grade is not null) plan.Grade = r.Grade;
         if (r.SessionCount.HasValue) plan.SessionCount = r.SessionCount.Value;
         if (r.GeneralObjective is not null) plan.GeneralObjective = r.GeneralObjective;
-        if (r.Objectives is not null) plan.Objectives = r.Objectives;
+        if (r.Objectives is not null) plan.Objectives = JsonList.Normalize(r.Objectives);
         if (r.BehavioralObjectives is not null) plan.BehavioralObjectives = r.BehavioralObjectives;
         if (r.SubHeadings is not null) plan.SubHeadings = r.SubHeadings;
         if (r.Prerequisites is not null) plan.Prerequisites = r.Prerequisites;
@@ -170,9 +208,9 @@ public class LessonPlanService : ILessonPlanService
         if (r.EvaluationQuestions is not null) plan.EvaluationQuestions = r.EvaluationQuestions;
         if (r.ContentOutline is not null) plan.ContentOutline = r.ContentOutline;
         if (r.EvaluationMethod is not null) plan.EvaluationMethod = r.EvaluationMethod;
-        if (r.QuranRefs is not null) plan.QuranRefs = r.QuranRefs;
-        if (r.HadithRefs is not null) plan.HadithRefs = r.HadithRefs;
-        if (r.Sources is not null) plan.Sources = r.Sources;
+        if (r.QuranRefs is not null) plan.QuranRefs = JsonList.Normalize(r.QuranRefs);
+        if (r.HadithRefs is not null) plan.HadithRefs = JsonList.Normalize(r.HadithRefs);
+        if (r.Sources is not null) plan.Sources = JsonList.Normalize(r.Sources);
         if (r.PlanType is not null) plan.PlanType = r.PlanType;
         if (r.Approach is not null) plan.Approach = r.Approach;
         if (r.TraineeCount.HasValue) plan.TraineeCount = r.TraineeCount.Value;

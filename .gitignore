@@ -15,6 +15,8 @@ dist/
 .env.local
 .env.*.local
 .z-ai-config
+# دسترسی‌های محلی (پنل/هاست/سرور) — هرگز کامیت نشود
+.secrets/
 
 # Logs
 *.log
@@ -31,6 +33,53 @@ api-*.out
 *.log.err
 logs/
 
+# Test artifacts
+TestResults/
+coverage/
+
 # Session dumps
 ses_*.json
 
+# Legacy / local-only (not part of the repo)
+unified/
+books/
+ChatGPT Installer.exe
+install-chatgpt.vbs
+scripts/download-classical-books.ps1
+docs/BOOK_DOWNLOAD_GUIDE.md
+docs/arabic-books-translated.csv
+docs/math-books-classified.csv
+
+# Guardian system
+backups/
+
+# Database backups
+*.bak
+
+# Publish output
+backend/publish/
+backend/publish_tmp/
+
+# Ad-hoc API response dumps (debug only)
+resp*.json
+
+# Opencode config
+opencode.json
+
+# Meilisearch service (local binary + data, not in repo)
+/services/
+
+# FTP scripts (local only)
+scripts/ftp-*.ps1
+
+# Deploy artifacts
+deploy/
+
+/publish/
+
+# Lesson-plan sensors: local build output (book PDF + extracted text + reports)
+docs/lesson-plan/tools/_build/
+
+# Python bytecode
+__pycache__/
+*.pyc

@@ -3,6 +3,7 @@ import { Component, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/services/api.service';
+import { FeedbackUiService } from '../../core/services/feedback-ui.service';
 import { QuranVerse } from '../../core/models/morabbi.models';
 
 @Component({
@@ -12,7 +13,12 @@ import { QuranVerse } from '../../core/models/morabbi.models';
     <div class="page-header">
       <h1 class="page-title">آیات قرآن</h1>
       <div class="toolbar">
-        <input type="search" placeholder="جستجو در متن، سوره یا موضوع..." [(ngModel)]="search" (ngModelChange)="onSearch()" />
+        <input
+          type="search"
+          placeholder="جستجو در متن، سوره یا موضوع..."
+          [(ngModel)]="search"
+          (ngModelChange)="onSearch()"
+        />
         <select [(ngModel)]="surahFilter" (ngModelChange)="onSurahFilter()">
           <option value="">همهٔ سوره‌ها</option>
           <option *ngFor="let s of surahs()">{{ s }}</option>
@@ -24,21 +30,28 @@ import { QuranVerse } from '../../core/models/morabbi.models';
     <div class="alert alert-error" *ngIf="error()">{{ error() }}</div>
     <div class="hint" *ngIf="searching()">در حال جستجو...</div>
 
-    <div class="hint" *ngIf="!search.trim()">نمایش: {{ shown() }} از {{ displayed().length }} آیه{{ surahFilter ? ' (سورهٔ ' + surahFilter + ')' : '' }}</div>
+    <div class="hint" *ngIf="!search.trim()">
+      نمایش: {{ shown() }} از {{ displayed().length }} آیه{{ surahFilter ? ' (سورهٔ ' + surahFilter + ')' : '' }}
+    </div>
 
     <div class="card" *ngFor="let v of displayed().slice(0, shown())">
       <div class="v-head">
         <span class="badge">{{ v.surah }} — آیه {{ v.verseNo }}</span>
         <span class="badge" *ngIf="v.topic">{{ v.topic }}</span>
         <div class="actions">
-          <a [routerLink]="'/quran-verses/' + v.id" class="btn btn-secondary btn-sm" *ngIf="auth.isAdminManager()">ویرایش</a>
+          <a [routerLink]="'/quran-verses/' + v.id" class="btn btn-secondary btn-sm" *ngIf="auth.isAdminManager()"
+            >ویرایش</a
+          >
           <button class="btn btn-danger btn-sm" (click)="remove(v)" *ngIf="auth.isAdminManager()">حذف</button>
         </div>
       </div>
       <p class="verse" dir="rtl">{{ v.textAr }}</p>
       <p class="verse-fa" *ngIf="v.textFa">{{ v.textFa }}</p>
     </div>
-    <div class="empty" *ngIf="!searching() && displayed().length === 0">آیه‌ای یافت نشد.</div>
+    <div class="empty" *ngIf="!searching() && displayed().length === 0">
+      آیه‌ای یافت نشد.
+      <button class="btn btn-secondary btn-sm" type="button" (click)="reportEmptySearch()">گزارش کمبود محتوا</button>
+    </div>
     <button class="btn btn-sm" (click)="showMore()" *ngIf="displayed().length > shown()">نمایش ۲۰۰ آیهٔ بعدی</button>
   `,
   styles: `
@@ -75,6 +88,7 @@ import { QuranVerse } from '../../core/models/morabbi.models';
 })
 export class QuranVersesComponent implements OnInit {
   readonly auth = inject(AuthService);
+  private readonly feedbackUi = inject(FeedbackUiService);
   private readonly router = inject(Router);
   private timer: ReturnType<typeof setTimeout> | null = null;
 
@@ -87,8 +101,24 @@ export class QuranVersesComponent implements OnInit {
   search = '';
   surahFilter = '';
 
+  reportEmptySearch(): void {
+    const q = this.search.trim();
+    this.feedbackUi.openWith({
+      message: q
+        ? `در جستجوی آیات قرآن برای «${q}» آیه‌ای پیدا نشد.`
+        : 'در فهرست آیات قرآن، موردی که دنبالش بودم نبود.',
+      category: 'content'
+    });
+  }
+
   surahs(): string[] {
-    return Array.from(new Set(this.results().map((v) => v.surah).filter((s) => s.length > 0))).sort((a, b) => a.localeCompare(b, 'fa'));
+    return Array.from(
+      new Set(
+        this.results()
+          .map((v) => v.surah)
+          .filter((s) => s.length > 0)
+      )
+    ).sort((a, b) => a.localeCompare(b, 'fa'));
   }
 
   displayed(): QuranVerse[] {

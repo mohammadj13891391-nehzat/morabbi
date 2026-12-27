@@ -1,6 +1,7 @@
 using EducationalPlatform.Morabbi.Application.Constants;
 using EducationalPlatform.Morabbi.Application.DTOs;
 using EducationalPlatform.Morabbi.Application.Interfaces;
+using EducationalPlatform.Morabbi.Application.Serialization;
 using EducationalPlatform.Morabbi.Domain.Entities;
 using EducationalPlatform.Morabbi.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
@@ -43,8 +44,8 @@ public class DailyReportService : IDailyReportService
             Recommendations = request.Recommendations,
             Audience = request.Audience,
             AttendeesCount = request.AttendeesCount ?? 0,
-            QuranRefs = request.QuranRefs ?? "[]",
-            HadithRefs = request.HadithRefs ?? "[]",
+            QuranRefs = JsonList.Normalize(request.QuranRefs),
+            HadithRefs = JsonList.Normalize(request.HadithRefs),
             Challenges = request.Challenges,
             Solutions = request.Solutions,
             PedagogicalNotes = request.PedagogicalNotes,
@@ -61,7 +62,7 @@ public class DailyReportService : IDailyReportService
             GroupSemiSpeed = request.GroupSemiSpeed,
             GroupSpeed = request.GroupSpeed,
             EvaluationSelf = request.EvaluationSelf,
-            Status = ValidStatus(request.Status)
+            Status = ValidStatus(request.Status) ?? "draft"
         };
         _db.DailyReports.Add(report);
         await _db.SaveChangesAsync();
@@ -147,6 +148,40 @@ public class DailyReportService : IDailyReportService
             .FirstOrDefaultAsync(r => r.Id == id);
     }
 
+    /// <summary>
+    /// علامت «گزارش الگو» را می‌زند یا برمی‌دارند؛ با الگو شدن، نویسنده اعلان می‌گیرد.
+    /// </summary>
+    public async Task<DailyReport> ToggleModelAsync(int id, string? note, int actorId)
+    {
+        var report = await _db.DailyReports
+            .Include(r => r.Instructor)
+            .FirstOrDefaultAsync(r => r.Id == id)
+            ?? throw new KeyNotFoundException("Report not found");
+
+        report.IsModel = !report.IsModel;
+        report.ModelNote = report.IsModel ? (string.IsNullOrWhiteSpace(note) ? null : note.Trim()) : null;
+        report.UpdatedAt = DateTime.UtcNow;
+        await _db.SaveChangesAsync();
+
+        if (report.IsModel)
+        {
+            await _notificationService.CreateAsync(report.InstructorId, "report_model",
+                "گزارش شما به گنجینۀ الگوها پیوست",
+                $"«{report.Subject}» به‌عنوان الگوی گزارش‌نویسی علامت خورد{(!string.IsNullOrEmpty(report.ModelNote) ? $" — {report.ModelNote}" : "")}. این الگو را فقط مدیران می‌بینند.");
+        }
+        return report;
+    }
+
+    public async Task<List<DailyReport>> GetModelsAsync()
+    {
+        return await _db.DailyReports
+            .Include(r => r.Branch)
+            .Include(r => r.Instructor)
+            .Where(r => r.IsModel)
+            .OrderByDescending(r => r.CreatedAt)
+            .ToListAsync();
+    }
+
     private static void ApplyUpdate(DailyReport report, UpdateDailyReportRequest r)
     {
         if (r.Subject is not null) report.Subject = r.Subject;
@@ -157,8 +192,8 @@ public class DailyReportService : IDailyReportService
         if (r.Recommendations is not null) report.Recommendations = r.Recommendations;
         if (r.Audience is not null) report.Audience = r.Audience;
         if (r.AttendeesCount.HasValue) report.AttendeesCount = r.AttendeesCount.Value;
-        if (r.QuranRefs is not null) report.QuranRefs = r.QuranRefs;
-        if (r.HadithRefs is not null) report.HadithRefs = r.HadithRefs;
+        if (r.QuranRefs is not null) report.QuranRefs = JsonList.Normalize(r.QuranRefs);
+        if (r.HadithRefs is not null) report.HadithRefs = JsonList.Normalize(r.HadithRefs);
         if (r.Challenges is not null) report.Challenges = r.Challenges;
         if (r.Solutions is not null) report.Solutions = r.Solutions;
         if (r.PedagogicalNotes is not null) report.PedagogicalNotes = r.PedagogicalNotes;

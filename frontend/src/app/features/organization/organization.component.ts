@@ -2,8 +2,15 @@ import { CommonModule } from '@angular/common';
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AuthService } from '../../core/services/api.service';
-import { AuthUserDto, Branch, CreateBranchPayload, CreateMaktabPayload, Maktab } from '../../core/models/morabbi.models';
+import {
+  AuthUserDto,
+  Branch,
+  CreateBranchPayload,
+  CreateMaktabPayload,
+  Maktab
+} from '../../core/models/morabbi.models';
 import { roleLabel as roleLabelFn } from '../../core/utils/labels';
+import { normalizePhone } from '../../core/utils/phone';
 
 interface MaktabForm {
   name: string;
@@ -74,7 +81,11 @@ interface BranchForm {
             <tr *ngFor="let m of maktabs()">
               <td>{{ m.name }}</td>
               <td>{{ m.code }}</td>
-              <td><span class="badge" [class]="m.active ? 'badge-approved' : 'badge-returned'">{{ m.active ? 'فعال' : 'غیرفعال' }}</span></td>
+              <td>
+                <span class="badge" [class]="m.active ? 'badge-approved' : 'badge-returned'">{{
+                  m.active ? 'فعال' : 'غیرفعال'
+                }}</span>
+              </td>
               <td>
                 <button class="btn btn-secondary btn-sm" (click)="startMaktab(m)">ویرایش</button>
                 <button class="btn btn-danger btn-sm" (click)="deleteMaktab(m.id)">حذف</button>
@@ -104,7 +115,7 @@ interface BranchForm {
             </div>
             <div class="field">
               <label>تلفن</label>
-              <input name="bPhone" [(ngModel)]="branchForm.phone" dir="ltr" />
+              <input name="bPhone" [(ngModel)]="branchForm.phone" dir="ltr" (blur)="normalizeBranchPhone()" />
             </div>
           </div>
           <div class="grid-2">
@@ -176,11 +187,7 @@ interface BranchForm {
             <td dir="ltr">{{ u.phone }}</td>
             <td>{{ roleLabel(u.role) }}</td>
             <td>
-              <select
-                style="width: 160px"
-                [ngModel]="u.trainingLoop ?? ''"
-                (ngModelChange)="setLoop(u, $event)"
-              >
+              <select style="width: 160px" [ngModel]="u.trainingLoop ?? ''" (ngModelChange)="setLoop(u, $event)">
                 <option value="">— بدون حلقه —</option>
                 <option value="مبانی">مبانی</option>
                 <option value="تأسیس">تأسیس</option>
@@ -316,12 +323,17 @@ export class OrganizationComponent implements OnInit {
     this.branchEditing.set(false);
   }
 
+  /** یکدست‌سازی تلفن شعبه هنگام ترک فیلد (بازخورد #34). */
+  normalizeBranchPhone(): void {
+    this.branchForm.phone = normalizePhone(this.branchForm.phone);
+  }
+
   saveBranch(): void {
     const payload: CreateBranchPayload = {
       name: this.branchForm.name.trim(),
       code: this.branchForm.code.trim(),
       address: this.branchForm.address || null,
-      phone: this.branchForm.phone || null,
+      phone: normalizePhone(this.branchForm.phone) || null,
       maktabId: this.branchForm.maktabId,
       isBoys: this.branchForm.isBoys
     };

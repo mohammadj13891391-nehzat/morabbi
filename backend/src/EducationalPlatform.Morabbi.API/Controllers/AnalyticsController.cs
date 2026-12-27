@@ -1,5 +1,7 @@
 ﻿using EducationalPlatform.Morabbi.Application.Constants;
+using EducationalPlatform.Morabbi.Application.Extensions;
 using EducationalPlatform.Morabbi.Application.Interfaces;
+using EducationalPlatform.Morabbi.Domain.Entities;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -22,7 +24,8 @@ public class AnalyticsController : MorabbiControllerBase
     {
         var current = await GetCurrentUserAsync();
         if (current is null) return Unauthorized(GenericErrorMessages.Unauthorized);
-        return Ok(await _analyticsService.GetAnalysisAsync(current.Id, current.Role, CurrentBranchId, scope, maktabId));
+        return Ok(await _analyticsService.GetAnalysisAsync(current.Id, SessionRole(current),
+            EffectiveBranchIds(current), scope, maktabId));
     }
 
     [HttpGet("charts")]
@@ -30,19 +33,35 @@ public class AnalyticsController : MorabbiControllerBase
     {
         var current = await GetCurrentUserAsync();
         if (current is null) return Unauthorized(GenericErrorMessages.Unauthorized);
-        return Ok(await _analyticsService.GetChartsAsync(current.Id, current.Role, CurrentBranchId));
+        return Ok(await _analyticsService.GetChartsAsync(current.Id, SessionRole(current),
+            EffectiveBranchIds(current)));
     }
 
     [HttpGet("instructors")]
-    [Authorize(Roles = "admin,manager,branch_manager,brothers_skills_supervisor,sisters_skills_supervisor")]
+    [Authorize(Roles = "admin,manager,branch_manager,branch_exec_manager,brothers_skills_supervisor,sisters_skills_supervisor,quran_officer,quran_officer_brothers,quran_officer_sisters")]
     public async Task<IActionResult> GetInstructors([FromQuery] int? branchId, [FromQuery] int? maktabId)
     {
         var current = await GetCurrentUserAsync();
         if (current is null) return Unauthorized(GenericErrorMessages.Unauthorized);
-        if (current.Role == "branch_manager")
+        if (RoleNames.BranchAdmins.Contains(SessionRole(current)))
         {
-            return Ok(await _analyticsService.GetInstructorsAsync(CurrentBranchId, null));
+            var ids = UserBranchScope.Resolve(current, SessionRole(current)).Ids;
+            // Empty-safe: مدیران شعبهٔ بی‌شعبه فهرست سراسری نمی‌بینند.
+            if (ids is null or { Length: 0 }) return Ok(Array.Empty<object>());
+            return Ok(await _analyticsService.GetInstructorsAsync(ids, null));
         }
-        return Ok(await _analyticsService.GetInstructorsAsync(branchId, maktabId));
+        return Ok(await _analyticsService.GetInstructorsAsync(
+            branchId is { } bid ? new[] { bid } : null, maktabId));
+    }
+
+    /// <summary>مدیران شعبه: شعبه‌های خودشان (چندشعبگی). بقیه: همان رفتار پیشین (دیتابیس/claim).</summary>
+    private int[]? EffectiveBranchIds(MorabbiUser current)
+    {
+        var role = SessionRole(current);
+        if (RoleNames.BranchAdmins.Contains(role))
+        {
+            return UserBranchScope.Resolve(current, role).Ids;
+        }
+        return (current.BranchId ?? CurrentBranchId) is { } bid ? new[] { bid } : null;
     }
 }

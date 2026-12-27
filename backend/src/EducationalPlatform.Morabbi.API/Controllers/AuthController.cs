@@ -63,12 +63,20 @@ public class AuthController : MorabbiControllerBase
     [AllowAnonymous]
     public async Task<IActionResult> LocalLogin([FromBody] LocalLoginRequest request)
     {
-        var result = await _userService.LocalLoginAsync(request.Phone, request.Password);
-        if (result is null)
+        try
         {
-            return Unauthorized(GenericErrorMessages.LoginFailed);
+            var result = await _userService.LocalLoginAsync(request.Phone, request.Password);
+            if (result is null)
+            {
+                return Unauthorized(GenericErrorMessages.LoginFailed);
+            }
+            return Ok(result);
         }
-        return Ok(result);
+        catch (InvalidOperationException ex)
+        {
+            // حساب غیرفعال/ردشده/در انتظار تأیید — پیام دقیق به کاربر نشان داده می‌شود (۴۰۳، نه ۴۰۱).
+            return StatusCode(StatusCodes.Status403Forbidden, new { message = ex.Message });
+        }
     }
 
     [HttpPost("register")]
@@ -98,14 +106,14 @@ public class AuthController : MorabbiControllerBase
     }
 
     [HttpGet("pending-approvals")]
-    [Authorize(Roles = "admin,manager,branch_manager")]
+    [Authorize(Roles = "admin,manager,branch_manager,branch_exec_manager")]
     public async Task<IActionResult> PendingApprovals()
     {
         return Ok(await _userService.GetPendingApprovalsAsync());
     }
 
     [HttpPost("approve")]
-    [Authorize(Roles = "admin,manager,branch_manager")]
+    [Authorize(Roles = "admin,manager,branch_manager,branch_exec_manager")]
     public async Task<IActionResult> Approve([FromBody] ApproveUserRequest request)
     {
         var current = await GetCurrentUserAsync();
@@ -136,6 +144,80 @@ public class AuthController : MorabbiControllerBase
         catch (InvalidOperationException ex)
         {
             return BadRequest(new { message = ex.Message });
+        }
+    }
+
+    /// <summary>
+    /// سوییچ نقش در همان نشست (بدون خروج). بدنه: {"role":"evaluator"} یا {"role":""} برای نشست کامل.
+    /// پاسخ مثل پاسخ ورود است: توکن تازه (تک‌claimی) + اطلاعات کاربر.
+    /// </summary>
+    [HttpPost("switch-role")]
+    public async Task<IActionResult> SwitchRole([FromBody] SwitchRoleRequest request)
+    {
+        var current = await GetCurrentUserAsync();
+        if (current is null)
+        {
+            return Unauthorized(GenericErrorMessages.Unauthorized);
+        }
+        try
+        {
+            var result = await _userService.SwitchRoleAsync(
+                current.Id, request.Role, current.Name, CurrentRole);
+            return Ok(result);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+        catch (KeyNotFoundException)
+        {
+            return NotFound(GenericErrorMessages.NotFound);
+        }
+    }
+
+    /// <summary>درخواست نقش دوم از سوی خود کاربر (مدیر تأیید می‌کند).</summary>
+    [HttpPost("second-role")]
+    public async Task<IActionResult> RequestSecondRole([FromBody] RequestSecondRoleRequest request)
+    {
+        var current = await GetCurrentUserAsync();
+        if (current is null)
+        {
+            return Unauthorized(GenericErrorMessages.Unauthorized);
+        }
+        try
+        {
+            var updated = await _userService.RequestSecondRoleAsync(current.Id, request);
+            return Ok(new { message = "درخواست نقش ثبت شد و در انتظار تأیید مدیر است.", user = updated });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+        catch (KeyNotFoundException)
+        {
+            return NotFound(GenericErrorMessages.NotFound);
+        }
+    }
+
+    /// <summary>تأیید یا رد نقش دوم (فقط مدیر).</summary>
+    [HttpPost("second-role/review")]
+    [Authorize(Roles = RoleNames.AdminManager)]
+    public async Task<IActionResult> ReviewSecondRole([FromBody] ReviewSecondRoleRequest request)
+    {
+        var current = await GetCurrentUserAsync();
+        try
+        {
+            var updated = await _userService.ReviewSecondRoleAsync(
+                request.UserId, request.Approved, current?.Name ?? "system", request.Role);
+            return Ok(updated);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+        catch (KeyNotFoundException)
+        {
+            return NotFound(GenericErrorMessages.NotFound);
         }
     }
 }

@@ -41,7 +41,7 @@ public sealed class NehzatHubClient : INehzatHubClient
         {
             var client = _httpFactory.CreateClient();
             client.Timeout = TimeSpan.FromSeconds(10);
-            var url = $"{_config["NehzatHub:BaseUrl"].TrimEnd('/')}/api/internal/notifications";
+            var url = $"{_config["NehzatHub:BaseUrl"]?.TrimEnd('/')}/api/internal/notifications";
             var payload = new { phone, type, title, body, link };
 
             using var request = new HttpRequestMessage(HttpMethod.Post, url)

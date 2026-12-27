@@ -93,8 +93,20 @@ public class EvaluationController : MorabbiControllerBase
         return Ok(new { evaluations = await _evaluationService.GetByEvaluatorAsync(current.Id) });
     }
 
+    [HttpGet("evaluations/my-trend")]
+    public async Task<IActionResult> GetMyTrend([FromQuery] string? targetType, [FromQuery] int take = 30)
+    {
+        var current = await GetCurrentUserAsync();
+        if (current is null)
+        {
+            return Unauthorized(GenericErrorMessages.Unauthorized);
+        }
+        var points = await _evaluationService.GetMyTrendAsync(current.Id, targetType, take);
+        return Ok(new { points, average = points.Count == 0 ? (double?)null : Math.Round(points.Average(p => p.Percent!.Value), 1) });
+    }
+
     [HttpPost("evaluations")]
-    [Authorize(Roles = "evaluator,branch_manager,manager,admin")]
+    [Authorize(Roles = "evaluator,branch_manager,branch_exec_manager,manager,admin")]
     public async Task<IActionResult> Create([FromBody] CreateEvaluationRequest request)
     {
         var current = await GetCurrentUserAsync();
@@ -111,10 +123,14 @@ public class EvaluationController : MorabbiControllerBase
         {
             return NotFound(GenericErrorMessages.NotFound);
         }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
     }
 
     [HttpPut("evaluations/{id}")]
-    [Authorize(Roles = "evaluator,branch_manager,manager,admin")]
+    [Authorize(Roles = "evaluator,branch_manager,branch_exec_manager,manager,admin")]
     public async Task<IActionResult> Update(int id, [FromBody] UpdateEvaluationRequest request)
     {
         try
@@ -125,6 +141,10 @@ public class EvaluationController : MorabbiControllerBase
         catch (KeyNotFoundException)
         {
             return NotFound(GenericErrorMessages.NotFound);
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
         }
     }
 }

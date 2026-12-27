@@ -26,15 +26,29 @@ public class AppDbContext : DbContext
     public DbSet<Methodology> Methodologies => Set<Methodology>();
     public DbSet<QuranVerse> QuranVerses => Set<QuranVerse>();
     public DbSet<Hadith> Hadiths => Set<Hadith>();
+    public DbSet<HadithChunk> HadithChunks => Set<HadithChunk>();
     public DbSet<Comment> Comments => Set<Comment>();
     public DbSet<Book> Books => Set<Book>();
+    public DbSet<Policy> Policies => Set<Policy>();
+    public DbSet<PolicyBranch> PolicyBranches => Set<PolicyBranch>();
+    public DbSet<UserFeedback> UserFeedbacks => Set<UserFeedback>();
+    public DbSet<UserRole> UserRoles => Set<UserRole>();
+    public DbSet<UserBranch> UserBranches => Set<UserBranch>();
+    public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
+    public DbSet<FeedbackVote> FeedbackVotes => Set<FeedbackVote>();
+    public DbSet<RefBook> RefBooks => Set<RefBook>();
+    public DbSet<TrainingCourse> TrainingCourses => Set<TrainingCourse>();
+    public DbSet<TrainingLesson> TrainingLessons => Set<TrainingLesson>();
+    public DbSet<TrainingEnrollment> TrainingEnrollments => Set<TrainingEnrollment>();
+    public DbSet<TrainingSubmission> TrainingSubmissions => Set<TrainingSubmission>();
+    public DbSet<TrainingCertification> TrainingCertifications => Set<TrainingCertification>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
 
-        // This database hosts several apps, each in its own schema (auth, nehzat, personality, ...).
-        // The Morabbi tables live in the "morabbi" schema.
+        // All Morabbi tables live in the "morabbi" schema so several apps can share
+        // one SQL Server database (auth, nehzat, personality, ...).
         modelBuilder.HasDefaultSchema("morabbi");
 
         modelBuilder.Entity<Maktab>(entity =>
@@ -56,6 +70,9 @@ public class AppDbContext : DbContext
         {
             entity.HasIndex(e => e.Phone).IsUnique();
             entity.HasIndex(e => e.NationalId).IsUnique();
+            // صف‌های مدیریتی: تأیید حساب‌ها و تأیید نقش دوم
+            entity.HasIndex(e => e.ApprovalStatus);
+            entity.HasIndex(e => e.SecondRoleStatus);
             entity.HasOne(e => e.Branch)
                 .WithMany()
                 .HasForeignKey(e => e.BranchId)
@@ -63,6 +80,44 @@ public class AppDbContext : DbContext
             entity.HasOne(e => e.Maktab)
                 .WithMany()
                 .HasForeignKey(e => e.MaktabId)
+                .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        // چند-نقشی: هر نقش تکمیلی، یک‌بار برای هر کاربر.
+        modelBuilder.Entity<UserRole>(entity =>
+        {
+            entity.HasIndex(e => new { e.UserId, e.Role }).IsUnique();
+            entity.HasIndex(e => new { e.Role, e.Status });
+            entity.HasOne(e => e.User)
+                .WithMany(u => u.Roles)
+                .HasForeignKey(e => e.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // چند-شعبگی: شعبه‌های اضافی (غیر از BranchId اصلی). حذف کاربر → حذف ردیف‌ها؛
+        // حذف شعبه درحالی‌که کاربری آن را مسئولیتی دارد، مسدود می‌شود (Restrict).
+        modelBuilder.Entity<UserBranch>(entity =>
+        {
+            entity.HasKey(e => new { e.UserId, e.BranchId });
+            entity.HasIndex(e => e.BranchId);
+            entity.HasOne(e => e.User)
+                .WithMany(u => u.UserBranches)
+                .HasForeignKey(e => e.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(e => e.Branch)
+                .WithMany()
+                .HasForeignKey(e => e.BranchId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // دفتر ممیزی: رد‌گیری «چه کسی، کی، چه کرد».
+        modelBuilder.Entity<AuditLog>(entity =>
+        {
+            entity.HasIndex(e => e.TargetUserId);
+            entity.HasIndex(e => new { e.Action, e.CreatedAt });
+            entity.HasOne(e => e.TargetUser)
+                .WithMany()
+                .HasForeignKey(e => e.TargetUserId)
                 .OnDelete(DeleteBehavior.SetNull);
         });
 
@@ -151,6 +206,12 @@ public class AppDbContext : DbContext
         modelBuilder.Entity<Person>(entity =>
         {
             entity.HasIndex(e => e.Name);
+            entity.HasIndex(e => e.BranchId);
+            // فرد به شعبه تعلق دارد؛ حذف شعبه، افراد را یتیم نمی‌کند (بدون تخصیص می‌شوند).
+            entity.HasOne(e => e.Branch)
+                .WithMany()
+                .HasForeignKey(e => e.BranchId)
+                .OnDelete(DeleteBehavior.SetNull);
         });
 
         modelBuilder.Entity<Attendance>(entity =>
@@ -202,6 +263,15 @@ public class AppDbContext : DbContext
             entity.HasIndex(e => e.Source);
         });
 
+        modelBuilder.Entity<HadithChunk>(entity =>
+        {
+            entity.HasIndex(e => new { e.HadithId, e.ChunkIndex }).IsUnique();
+            entity.HasOne(e => e.Hadith)
+                .WithMany()
+                .HasForeignKey(e => e.HadithId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
         modelBuilder.Entity<Comment>(entity =>
         {
             entity.HasIndex(e => new { e.TargetType, e.TargetId });
@@ -213,6 +283,147 @@ public class AppDbContext : DbContext
                 .WithMany()
                 .HasForeignKey(e => e.ParentId)
                 .OnDelete(DeleteBehavior.NoAction);
+        });
+
+        modelBuilder.Entity<Policy>(entity =>
+        {
+            entity.HasIndex(e => e.Status);
+            entity.HasOne(e => e.Owner)
+                .WithMany()
+                .HasForeignKey(e => e.OwnerId)
+                .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<PolicyBranch>(entity =>
+        {
+            entity.HasIndex(e => new { e.PolicyId, e.BranchId }).IsUnique();
+            entity.HasOne(e => e.Policy)
+                .WithMany(p => p.Branches)
+                .HasForeignKey(e => e.PolicyId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(e => e.Branch)
+                .WithMany()
+                .HasForeignKey(e => e.BranchId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // بازخورد کاربران: صف تریاژ، رأی‌گیری و گزارش آماری.
+        modelBuilder.Entity<UserFeedback>(entity =>
+        {
+            entity.HasIndex(e => e.Status);
+            entity.HasIndex(e => e.Category);
+            entity.HasIndex(e => e.CreatedAt);
+            entity.HasOne(e => e.User)
+                .WithMany()
+                .HasForeignKey(e => e.UserId)
+                .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<RefBook>(entity =>
+        {
+            entity.HasIndex(e => e.ExternalRef).IsUnique();
+            entity.HasIndex(e => e.Title);
+        });
+
+        modelBuilder.Entity<FeedbackVote>(entity =>
+        {
+            entity.HasIndex(e => new { e.FeedbackId, e.UserId }).IsUnique();
+            entity.HasOne(e => e.Feedback)
+                .WithMany(f => f.Votes)
+                .HasForeignKey(e => e.FeedbackId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(e => e.User)
+                .WithMany()
+                .HasForeignKey(e => e.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // آکادمی مربی: دوره → هفته → ثبت‌نام → تمرین → مدرک
+        modelBuilder.Entity<TrainingCourse>(entity =>
+        {
+            entity.HasIndex(e => e.Status);
+        });
+
+        modelBuilder.Entity<TrainingEnrollment>(entity =>
+        {
+            entity.Property(e => e.FinalScore).HasPrecision(9, 2);
+        });
+
+        modelBuilder.Entity<TrainingSubmission>(entity =>
+        {
+            entity.Property(e => e.Score).HasPrecision(9, 2);
+        });
+
+        modelBuilder.Entity<TrainingCertification>(entity =>
+        {
+            entity.Property(e => e.BaseScore).HasPrecision(9, 2);
+            entity.Property(e => e.FinalScore).HasPrecision(9, 2);
+        });
+
+        modelBuilder.Entity<TrainingLesson>(entity =>
+        {
+            entity.HasIndex(e => new { e.CourseId, e.WeekNo }).IsUnique();
+            entity.HasOne(e => e.Course)
+                .WithMany()
+                .HasForeignKey(e => e.CourseId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<TrainingEnrollment>(entity =>
+        {
+            entity.HasIndex(e => new { e.CourseId, e.UserId }).IsUnique();
+            entity.HasIndex(e => e.Status);
+            entity.HasOne(e => e.Course)
+                .WithMany()
+                .HasForeignKey(e => e.CourseId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(e => e.User)
+                .WithMany()
+                .HasForeignKey(e => e.UserId)
+                .OnDelete(DeleteBehavior.ClientCascade);
+            entity.HasOne(e => e.Branch)
+                .WithMany()
+                .HasForeignKey(e => e.BranchId)
+                .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<TrainingSubmission>(entity =>
+        {
+            entity.HasIndex(e => new { e.EnrollmentId, e.LessonId });
+            entity.HasIndex(e => new { e.UserId, e.Status });
+            entity.HasOne(e => e.Enrollment)
+                .WithMany()
+                .HasForeignKey(e => e.EnrollmentId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(e => e.Lesson)
+                .WithMany()
+                .HasForeignKey(e => e.LessonId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(e => e.User)
+                .WithMany()
+                .HasForeignKey(e => e.UserId)
+                .OnDelete(DeleteBehavior.ClientCascade);
+        });
+
+        modelBuilder.Entity<TrainingCertification>(entity =>
+        {
+            entity.HasIndex(e => e.CertificateNo).IsUnique();
+            entity.HasOne(e => e.Enrollment)
+                .WithMany()
+                .HasForeignKey(e => e.EnrollmentId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(e => e.User)
+                .WithMany()
+                .HasForeignKey(e => e.UserId)
+                .OnDelete(DeleteBehavior.ClientCascade);
+            entity.HasOne(e => e.Course)
+                .WithMany()
+                .HasForeignKey(e => e.CourseId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(e => e.IssuedBy)
+                .WithMany()
+                .HasForeignKey(e => e.IssuedById)
+                .OnDelete(DeleteBehavior.Restrict);
         });
     }
 }

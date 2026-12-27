@@ -2,11 +2,12 @@ import { CommonModule } from '@angular/common';
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/services/api.service';
+import { SkeletonRowsComponent } from '../../shared/skeleton-rows.component';
 import { MorabbiSession } from '../../core/models/morabbi.models';
 
 @Component({
   selector: 'app-sessions',
-  imports: [CommonModule, RouterLink],
+  imports: [CommonModule, RouterLink, SkeletonRowsComponent],
   template: `
     <div class="page-header">
       <h1 class="page-title">جلسات</h1>
@@ -18,8 +19,9 @@ import { MorabbiSession } from '../../core/models/morabbi.models';
     <div class="alert alert-error" *ngIf="error()">{{ error() }}</div>
 
     <div class="card">
-      <div class="empty" *ngIf="sessions().length === 0">جلسه‌ای ثبت نشده است.</div>
-      <table class="lp-table" *ngIf="sessions().length > 0">
+      <app-skeleton-rows *ngIf="loading()" [rows]="5"></app-skeleton-rows>
+      <div class="empty" *ngIf="!loading() && sessions().length === 0">جلسه‌ای ثبت نشده است.</div>
+      <table class="lp-table" *ngIf="!loading() && sessions().length > 0">
         <thead>
           <tr>
             <th>عنوان</th>
@@ -32,7 +34,10 @@ import { MorabbiSession } from '../../core/models/morabbi.models';
         </thead>
         <tbody>
           <tr *ngFor="let s of sessions()">
-            <td><strong>{{ s.title }}</strong><div class="note" *ngIf="s.agenda">{{ s.agenda | slice:0:80 }}</div></td>
+            <td>
+              <strong>{{ s.title }}</strong>
+              <div class="note" *ngIf="s.agenda">{{ s.agenda | slice: 0 : 80 }}</div>
+            </td>
             <td>{{ s.date || '—' }}</td>
             <td>{{ s.place || '—' }}</td>
             <td>{{ s.instructor?.name ?? '—' }}</td>
@@ -63,6 +68,7 @@ export class SessionsComponent implements OnInit {
   readonly auth = inject(AuthService);
 
   readonly sessions = signal<MorabbiSession[]>([]);
+  readonly loading = signal(true);
   readonly error = signal<string | null>(null);
   readonly info = signal<string | null>(null);
 
@@ -71,9 +77,16 @@ export class SessionsComponent implements OnInit {
   }
 
   load(): void {
+    this.loading.set(true);
     this.auth.getSessions().subscribe({
-      next: (list) => this.sessions.set(list),
-      error: (err) => this.error.set(err?.error?.message ?? 'خطا در دریافت جلسات')
+      next: (list) => {
+        this.sessions.set(list);
+        this.loading.set(false);
+      },
+      error: (err) => {
+        this.error.set(err?.error?.message ?? 'خطا در دریافت جلسات');
+        this.loading.set(false);
+      }
     });
   }
 

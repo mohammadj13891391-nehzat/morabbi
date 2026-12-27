@@ -41,9 +41,7 @@ export class PushService {
     this.error.set(null);
     (async () => {
       const reg = await navigator.serviceWorker.register('/sw.js');
-      const key = await firstValueFrom(
-        this.http.get<{ publicKey: string }>(`${this.base}/api/push/public-key`)
-      );
+      const key = await firstValueFrom(this.http.get<{ publicKey: string }>(`${this.base}/api/push/public-key`));
       if (!key?.publicKey) {
         throw new Error('سرور اعلان‌های فوری را فعال نکرده است.');
       }

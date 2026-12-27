@@ -11,6 +11,10 @@ import { Methodology } from '../../core/models/morabbi.models';
   template: `
     <div class="page-header">
       <h1 class="page-title">روش‌های تربیتی</h1>
+      <p class="page-sub">
+        در معنای اعمِ تربیت، شامل روش‌های تدریس و آموزش هم می‌شود؛ روش‌هایی که در معنای اخص
+        تربیت ظهور دارند.
+      </p>
       <div class="toolbar">
         <input type="search" placeholder="جستجو..." [(ngModel)]="search" (ngModelChange)="applyFilter()" />
         <button routerLink="/methodologies/new" class="btn" *ngIf="auth.isAdminManager()">افزودن روش</button>
@@ -23,7 +27,9 @@ import { Methodology } from '../../core/models/morabbi.models';
       <div class="m-head">
         <h3 class="card-title" style="margin: 0">{{ m.name }}</h3>
         <div class="actions">
-          <a [routerLink]="'/methodologies/' + m.id" class="btn btn-secondary btn-sm" *ngIf="auth.isAdminManager()">ویرایش</a>
+          <a [routerLink]="'/methodologies/' + m.id" class="btn btn-secondary btn-sm" *ngIf="auth.isAdminManager()"
+            >ویرایش</a
+          >
           <button class="btn btn-danger btn-sm" (click)="remove(m)" *ngIf="auth.isAdminManager()">حذف</button>
         </div>
       </div>
