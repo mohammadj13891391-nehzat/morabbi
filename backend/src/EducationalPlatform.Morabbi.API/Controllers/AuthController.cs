@@ -40,8 +40,8 @@ public class AuthController : MorabbiControllerBase
     [AllowAnonymous]
     public IActionResult SsoCallback([FromQuery(Name = "access_token")] string? accessToken, [FromQuery] string? returnTo, [FromQuery] string? id_token)
     {
-        var frontendCallback = _configuration["Otuh2Bff:FrontendCallbackUrl"] ?? "https://app.nehzat128.ir/morabi/#/auth/callback";
-        var frontendLogin = _configuration["Otuh2Bff:FrontendLoginUrl"] ?? "https://app.nehzat128.ir/morabi/#/login";
+        var frontendCallback = _configuration["Otuh2Bff:FrontendCallbackUrl"] ?? "https://morabbi.nehzat128.ir/#/auth/callback";
+        var frontendLogin = _configuration["Otuh2Bff:FrontendLoginUrl"] ?? "https://morabbi.nehzat128.ir/#/login";
         if (string.IsNullOrEmpty(accessToken))
             return Redirect(frontendLogin);
 
@@ -55,7 +55,7 @@ public class AuthController : MorabbiControllerBase
     [AllowAnonymous]
     public IActionResult SsoLogout()
     {
-        var frontendLogin = _configuration["Otuh2Bff:FrontendLoginUrl"] ?? "https://app.nehzat128.ir/morabi/#/login";
+        var frontendLogin = _configuration["Otuh2Bff:FrontendLoginUrl"] ?? "https://morabbi.nehzat128.ir/#/login";
         return Redirect($"{Authority}/connect/logout?post_logout_redirect_uri={Uri.EscapeDataString(frontendLogin)}");
     }
 
