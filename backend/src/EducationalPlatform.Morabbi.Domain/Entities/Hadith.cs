@@ -25,5 +25,8 @@ public class Hadith
     [Column(TypeName = "nvarchar(200)")]
     public string? Topic { get; set; }
 
+    [NotMapped]
+    public string? Reference { get; set; }
+
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }

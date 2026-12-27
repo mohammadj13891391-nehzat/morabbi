@@ -30,16 +30,46 @@ public class MorabbiUser
     [Column(TypeName = "nvarchar(50)")]
     public string Role { get; set; } = "coach";
 
+    /// <summary>
+    /// سطح آکادمی مربی: trainee (کارآموز) ← instructor_assistant (مربی یار) ← coach (مربی).
+    /// null = تربیت‌یافتۀ پیشین (هم‌راستا با «مربی» رفتار می‌کند).
+    /// </summary>
+    [Column(TypeName = "nvarchar(30)")]
+    public string? CoachLevel { get; set; }
+
     [Column(TypeName = "nvarchar(50)")]
     public string? TrainingLoop { get; set; }
 
     [Column(TypeName = "nvarchar(50)")]
     public string? RequestedRole { get; set; }
 
+    /// <summary>نقش دوم (با تأیید مدیر فعال می‌شود).</summary>
+    [Column(TypeName = "nvarchar(50)")]
+    public string? SecondRole { get; set; }
+
+    /// <summary>pending | approved | rejected — وضعیت همان نقش دوم.</summary>
+    [Column(TypeName = "nvarchar(20)")]
+    public string? SecondRoleStatus { get; set; }
+
+    public DateTime? SecondRoleRequestedAt { get; set; }
+
+    [Column(TypeName = "nvarchar(200)")]
+    public string? SecondRoleApprovedBy { get; set; }
+
     public int? BranchId { get; set; }
 
     [ForeignKey(nameof(BranchId))]
     public Branch? Branch { get; set; }
+
+    /// <summary>
+    /// شعبه‌های اضافی (غیر از <see cref="BranchId"/>). برای مسئول شعبه / مدیر اجرایی شعبه
+    /// که همزمان مسئول بیش از یک شعبه است.
+    /// </summary>
+    public List<UserBranch> UserBranches { get; set; } = new();
+
+    /// <summary>جنسیت: male | female — برای نمایش «آقای/خانم + نام خانوادگی».</summary>
+    [Column(TypeName = "nvarchar(10)")]
+    public string? Gender { get; set; }
 
     public int? MaktabId { get; set; }
 
@@ -58,4 +88,10 @@ public class MorabbiUser
     public int RecognitionsCount { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
+
+    /// <summary>
+    /// نقش‌های تکمیلی (چندنقشی واقعی). نقش اصلی در <see cref="Role"/> می‌ماند تا
+    /// منطق موجود (فهرست‌ها/گزارش‌ها) نشکند؛ مجموعهٔ مؤثر = Role + اینها (approved).
+    /// </summary>
+    public List<UserRole> Roles { get; set; } = new();
 }

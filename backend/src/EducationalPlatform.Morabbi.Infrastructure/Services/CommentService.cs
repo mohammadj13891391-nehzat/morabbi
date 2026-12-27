@@ -61,7 +61,7 @@ public class CommentService : ICommentService
     {
         var comment = await _db.Comments.FindAsync(id)
             ?? throw new KeyNotFoundException("Comment not found");
-        var isStaff = actorRole is "admin" or "manager" or "branch_manager";
+        var isStaff = actorRole is "admin" or "manager" or "branch_manager" or "branch_exec_manager";
         if (comment.AuthorId != actorId && !isStaff)
         {
             throw new UnauthorizedAccessException("دسترسی برای حذف کامنت ندارید.");

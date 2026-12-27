@@ -1,0 +1,242 @@
+using EducationalPlatform.Morabbi.Application.Constants;
+using EducationalPlatform.Morabbi.Application.DTOs;
+using EducationalPlatform.Morabbi.Application.Interfaces;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace EducationalPlatform.Morabbi.API.Controllers;
+
+/// <summary>
+/// بازخورد کاربران: ثبت و پیگیری شخصی، رأی‌گیری «من هم این را می‌خواهم»،
+/// صف تریاژ مدیر و گزارش آماری.
+/// </summary>
+[ApiController]
+[Route("api/feedback")]
+public class FeedbackController : MorabbiControllerBase
+{
+    private const string Managers = "admin,manager";
+
+    private readonly IFeedbackService _feedback;
+
+    public FeedbackController(IMorabbiUserService userService, IFeedbackService feedback)
+        : base(userService)
+    {
+        _feedback = feedback;
+    }
+
+    /// <summary>ثبت بازخورد؛ در صفحهٔ ورود بدون احراز هویت هم پذیرفته می‌شود.</summary>
+    [AllowAnonymous]
+    [HttpPost]
+    public async Task<IActionResult> Create([FromBody] CreateFeedbackRequest request)
+    {
+        var current = await GetCurrentUserAsync();
+        try
+        {
+            return Ok(await _feedback.CreateAsync(current?.Id, request));
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
+
+    /// <summary>بازخوردهای خودم + وضعیت رسیدگی و یادداشت مدیر.</summary>
+    [HttpGet("mine")]
+    public async Task<IActionResult> Mine()
+    {
+        var current = await GetCurrentUserAsync();
+        if (current is null) return Unauthorized(GenericErrorMessages.Unauthorized);
+        return Ok(await _feedback.GetMineAsync(current.Id));
+    }
+
+    /// <summary>بازخوردهای در جریان برای رأی دادن (بدون نمایش هویت فرستنده).</summary>
+    [HttpGet("community")]
+    public async Task<IActionResult> Community()
+    {
+        var current = await GetCurrentUserAsync();
+        if (current is null) return Unauthorized(GenericErrorMessages.Unauthorized);
+        return Ok(await _feedback.GetCommunityAsync(current.Id));
+    }
+
+    /// <summary>رأی دادن / پس گرفتن رأی.</summary>
+    [HttpPost("{id:int}/vote")]
+    public async Task<IActionResult> Vote(int id)
+    {
+        var current = await GetCurrentUserAsync();
+        if (current is null) return Unauthorized(GenericErrorMessages.Unauthorized);
+        try
+        {
+            return Ok(await _feedback.ToggleVoteAsync(id, current.Id));
+        }
+        catch (KeyNotFoundException)
+        {
+            return NotFound(GenericErrorMessages.NotFound);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
+
+    /// <summary>تعداد پاسخ‌های دیده‌نشدهٔ مدیر روی بازخوردهای من (نشان روی دکمهٔ بازخورد).</summary>
+    [HttpGet("mine/unread-count")]
+    public async Task<IActionResult> UnreadCount()
+    {
+        var current = await GetCurrentUserAsync();
+        if (current is null) return Unauthorized(GenericErrorMessages.Unauthorized);
+        return Ok(new { unread = await _feedback.GetUnreadCountAsync(current.Id) });
+    }
+
+    /// <summary>دیده‌شدن پاسخ‌های مدیر (صفر شدن نشان).</summary>
+    [HttpPost("mine/seen")]
+    public async Task<IActionResult> MarkSeen()
+    {
+        var current = await GetCurrentUserAsync();
+        if (current is null) return Unauthorized(GenericErrorMessages.Unauthorized);
+        return Ok(new { marked = await _feedback.MarkSeenAsync(current.Id) });
+    }
+
+    /// <summary>ویرایش متن توسط صاحب بازخورد (تا زمانی که بسته نشده باشد).</summary>
+    [HttpPatch("{id:int}/edit")]
+    public async Task<IActionResult> EditMy(int id, [FromBody] EditFeedbackRequest request)
+    {
+        var current = await GetCurrentUserAsync();
+        if (current is null) return Unauthorized(GenericErrorMessages.Unauthorized);
+        try
+        {
+            return Ok(await _feedback.EditMyAsync(id, current.Id, request.Message ?? string.Empty));
+        }
+        catch (KeyNotFoundException)
+        {
+            return NotFound(GenericErrorMessages.NotFound);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
+
+    /// <summary>پیوست تصویر (png/jpg/webp، حداکثر ۲ مگابایت) به بازخورد خودم.</summary>
+    [HttpPost("{id:int}/screenshot")]
+    [RequestSizeLimit(3 * 1024 * 1024)]
+    public async Task<IActionResult> UploadScreenshot(int id, [FromForm] IFormFile file)
+    {
+        var current = await GetCurrentUserAsync();
+        if (current is null) return Unauthorized(GenericErrorMessages.Unauthorized);
+        if (file is null || file.Length == 0)
+        {
+            return BadRequest(new { message = "فایل تصویری ارسال نشده است." });
+        }
+        if (file.Length > 2 * 1024 * 1024)
+        {
+            return BadRequest(new { message = "حداکثر اندازهٔ تصویر ۲ مگابایت است." });
+        }
+        var ext = Path.GetExtension(file.FileName)?.ToLowerInvariant();
+        if (ext is not (".png" or ".jpg" or ".jpeg" or ".webp"))
+        {
+            return BadRequest(new { message = "فقط تصویر png، jpg یا webp مجاز است." });
+        }
+
+        try
+        {
+            var dir = Path.Combine(AppContext.BaseDirectory, "App_Data", "feedback-uploads");
+            Directory.CreateDirectory(dir);
+            var name = $"{id}-{Guid.NewGuid():N}{ext}";
+            await using (var stream = System.IO.File.Create(Path.Combine(dir, name)))
+            {
+                await file.CopyToAsync(stream);
+            }
+            return Ok(await _feedback.SetScreenshotAsync(id, current.Id, name));
+        }
+        catch (KeyNotFoundException)
+        {
+            return NotFound(GenericErrorMessages.NotFound);
+        }
+    }
+
+    /// <summary>دریافت تصویر پیوست (صاحب بازخورد یا manager/admin).</summary>
+    [HttpGet("{id:int}/screenshot")]
+    public async Task<IActionResult> GetScreenshot(int id)
+    {
+        var current = await GetCurrentUserAsync();
+        if (current is null) return Unauthorized(GenericErrorMessages.Unauthorized);
+        var isAdmin = HasRole(RoleNames.Admin, RoleNames.Manager);
+        var name = await _feedback.GetScreenshotPathAsync(id, current.Id, isAdmin);
+        if (name is null)
+        {
+            return NotFound(GenericErrorMessages.NotFound);
+        }
+        var full = Path.Combine(AppContext.BaseDirectory, "App_Data", "feedback-uploads", name);
+        if (!System.IO.File.Exists(full))
+        {
+            return NotFound(GenericErrorMessages.NotFound);
+        }
+        var contentType = Path.GetExtension(name).ToLowerInvariant() switch
+        {
+            ".png" => "image/png",
+            ".webp" => "image/webp",
+            _ => "image/jpeg"
+        };
+        return PhysicalFile(full, contentType);
+    }
+
+    /// <summary>صف تریاژ مدیر با فیلتر و شمارنده.</summary>
+    [HttpGet]
+    [Authorize(Roles = Managers)]
+    public async Task<IActionResult> List(
+        [FromQuery] string? status,
+        [FromQuery] string? category,
+        [FromQuery] string? search,
+        [FromQuery] string? sort = "newest",
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 25)
+    {
+        var current = await GetCurrentUserAsync();
+        return Ok(await _feedback.ListAsync(
+            new FeedbackListQuery(status, category, search, sort, page, pageSize),
+            current?.Id ?? 0));
+    }
+
+    [HttpGet("stats")]
+    [Authorize(Roles = Managers)]
+    public async Task<IActionResult> Stats()
+    {
+        return Ok(await _feedback.StatsAsync());
+    }
+
+    /// <summary>خلاصهٔ هفتگی (۷ روز اخیر) برای کارت مدیر.</summary>
+    [HttpGet("digest")]
+    [Authorize(Roles = Managers)]
+    public async Task<IActionResult> Digest()
+    {
+        return Ok(await _feedback.DigestAsync());
+    }
+
+    /// <summary>ارسال دستی خلاصهٔ هفتگی به مدیران/مسئولین.</summary>
+    [HttpPost("digest/send")]
+    [Authorize(Roles = Managers)]
+    public async Task<IActionResult> SendDigest()
+    {
+        return Ok(await _feedback.SendDigestAsync());
+    }
+
+    /// <summary>تریج: تغییر وضعیت/اولویت/یادداشت مدیر (حلقۀ بستن اعلان می‌فرستد).</summary>
+    [HttpPatch("{id:int}")]
+    [Authorize(Roles = Managers)]
+    public async Task<IActionResult> Update(int id, [FromBody] UpdateFeedbackRequest request)
+    {
+        var current = await GetCurrentUserAsync();
+        try
+        {
+            return Ok(await _feedback.UpdateAsync(id, request, current?.Name ?? "system"));
+        }
+        catch (KeyNotFoundException)
+        {
+            return NotFound(GenericErrorMessages.NotFound);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
+}

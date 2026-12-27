@@ -9,9 +9,12 @@ public record CreatePersonRequest(
     int? Age,
     string? Phone,
     string? Grade,
-    string Group,
+    // «گروه» در فرم اختیاری است (بدون گروه = '')؛ null هم پذیرفته می‌شود تا
+    // ثبت سریعِ فقط-نام از صفحۀ حضور‌غیاب (بازخورد #29) به ۴۰۰ «Group field is required» نخورد.
+    string? Group,
     string? JoinDate,
-    string? Note
+    string? Note,
+    int? BranchId = null
 );
 
 public record UpdatePersonRequest(
@@ -22,7 +25,8 @@ public record UpdatePersonRequest(
     string? Grade,
     string? Group,
     string? JoinDate,
-    string? Note
+    string? Note,
+    int? BranchId = null
 );
 
 // ===== Session =====

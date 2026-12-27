@@ -1,6 +1,6 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Observable, map, of, tap } from 'rxjs';
+import { Observable, catchError, map, of, tap } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import {
   AiAssistantResult,
@@ -9,16 +9,20 @@ import {
   ApproveUserPayload,
   Attendance,
   AuthUserDto,
+  LoginResponse,
+  RegisterPayload,
   BookDetail,
   BookSummary,
   CreateBookPayload,
   AwardRecognitionPayload,
   BoardEntry,
   Branch,
+  BranchManagerInfo,
   ChangePasswordPayload,
   UpdateBookPayload,
   CreateBranchPayload,
   CreateEvaluationPayload,
+  CreateFeedbackPayload,
   CreateHadithPayload,
   CreateLessonPlanPayload,
   CreateMaktabPayload,
@@ -29,10 +33,31 @@ import {
   CreateSessionPayload,
   CreateTaskPayload,
   DashboardData,
+  BranchTeamSummary,
+  WeeklyKpis,
+  EvaluationMetrics,
+  BranchComparison,
+  SmartReminderItem,
+  SmartReminderResult,
+  StrategicOverview,
+  PolicyItem,
+  PolicyListResult,
+  CreatePolicyPayload,
+  UpdatePolicyPayload,
   DailyReport,
   DailyTracker,
+  DeleteUserResult,
   Evaluation,
   EvaluationCriteria,
+  EvaluationTrendPoint,
+  FeedbackItem,
+  FeedbackDigest,
+  FeedbackDigestSendResult,
+  TrainingReportDigest,
+  TrainingReportSendResult,
+  FeedbackListResult,
+  FeedbackStats,
+  FeedbackVoteResult,
   GlobalSearchResult,
   LessonPlan,
   Maktab,
@@ -49,6 +74,7 @@ import {
   SetAttendancePayload,
   UpdateBranchPayload,
   UpdateEvaluationPayload,
+  UpdateFeedbackPayload,
   UpdateHadithPayload,
   UpdateLessonPlanPayload,
   UpdateMaktabPayload,
@@ -58,11 +84,24 @@ import {
   UpdateReportPayload,
   UpdateSessionPayload,
   UpdateTaskPayload,
-  UpsertTrackerPayload
+  UpdateUserPayload,
+  UpsertTrackerPayload,
+  UserListItem,
+  UserListResult,
+  UserRoleItem,
+  UserRolesResult,
+  RoleMatrixResult,
+  AcademyCertification,
+  AcademyCourseDetail,
+  AcademyCourseSummary,
+  AcademyEnrollmentRow,
+  AcademyPendingSubmission,
+  MyAcademyResult
 } from '../models/morabbi.models';
 
 const TOKEN_KEY = 'morabbi_token';
 const USER_KEY = 'morabbi_user';
+const SCOPED_ROLE_KEY = 'morabbi_scoped_role';
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
@@ -71,6 +110,79 @@ export class AuthService {
 
   readonly user = signal<AuthUserDto | null>(this.restoreUser());
   readonly isAuthenticated = signal<boolean>(!!localStorage.getItem(TOKEN_KEY));
+  /**
+   * نقشِ نشستِ سوییچ‌شده (scoped session). در این حالت توکنِ ذخیره‌شده فقط یک claim «role»
+   * دارد و گاردهای **سرور** دسترسی نقش‌های دیگر را قفل کرده‌اند — نه فقط UI.
+   * null = نشست کامل (همۀ نقش‌های فعال).
+   */
+  readonly scopedRole = signal<string | null>(this.restoreScopedRole());
+  /** آخرین پاسخ sso-status؛ برای بستن هم‌زمان نشست SSO هنگام خروج استفاده می‌شود. */
+  private ssoEnabledFlag = false;
+
+  /** نقش اصلی (واقعی) کاربرِ لاگین‌شده. */
+  realRole(): string | null {
+    return this.user()?.role ?? null;
+  }
+
+  /** نقش مؤثر برای نمایش/دسترسی UI: در نشست سوییچ‌شده، همان نقشِ انتخابی. */
+  effectiveRole(): string | null {
+    const scoped = this.scopedRole();
+    if (scoped) return scoped;
+    return this.realRole();
+  }
+
+  /** آیا نشست فعلی تک‌نقشی (سوییچ‌شده) است؟ */
+  isScopedSession(): boolean {
+    return this.scopedRole() !== null;
+  }
+
+  /** نقش‌های فعال (تأییدشده) کاربر — مبنا برای انتخابگر سوییچ نقش. */
+  activeRoles(): string[] {
+    const u = this.user();
+    if (!u) return [];
+    if (u.allRoles && u.allRoles.length > 0) return u.allRoles;
+    const set = new Set<string>([u.role]);
+    if (u.secondRole && u.secondRoleStatus === 'approved') set.add(u.secondRole);
+    return Array.from(set);
+  }
+
+  /**
+   * سوییچ نقش در همان نشست: توکن تازهٔ تک‌claimی از سرور می‌آید و ذخیره می‌شود؛
+   * نقش خالی = بازگشت به نشست کامل (همۀ نقش‌ها).
+   */
+  switchRole(role: string | null): Observable<LoginResponse> {
+    return this.http.post<LoginResponse>(`${this.base}/api/auth/switch-role`, { role: role ?? '' }).pipe(
+      tap((res) => {
+        localStorage.setItem(TOKEN_KEY, res.token);
+        localStorage.setItem(USER_KEY, JSON.stringify(res.user));
+        this.user.set(res.user);
+        this.setScopedLocal(role);
+      })
+    );
+  }
+
+  private setScopedLocal(role: string | null): void {
+    if (role) {
+      localStorage.setItem(SCOPED_ROLE_KEY, role);
+      this.scopedRole.set(role);
+    } else {
+      this.clearScoped();
+    }
+  }
+
+  /** پاک‌کردن حالت سوییچ (ورود/خروج تازه = نشست کامل). */
+  private clearScoped(): void {
+    localStorage.removeItem(SCOPED_ROLE_KEY);
+    this.scopedRole.set(null);
+  }
+
+  private restoreScopedRole(): string | null {
+    try {
+      return localStorage.getItem(SCOPED_ROLE_KEY) || null;
+    } catch {
+      return null;
+    }
+  }
 
   get token(): string | null {
     return localStorage.getItem(TOKEN_KEY);
@@ -89,8 +201,104 @@ export class AuthService {
     );
   }
 
+  /** ذخیره نشست پس از بازگشت از ورود SSO (توکن محلی صادرشده توسط BFF). */
+  storeSession(token: string, user: AuthUserDto): void {
+    localStorage.setItem(TOKEN_KEY, token);
+    localStorage.setItem(USER_KEY, JSON.stringify(user));
+    this.user.set(user);
+    this.isAuthenticated.set(true);
+    this.clearScoped();
+  }
+
+  /** توکن محلی را می‌گیرد تا interceptor (مثلاً در me()) از آن استفاده کند. */
+  adoptLocalToken(token: string): void {
+    localStorage.setItem(TOKEN_KEY, token);
+    this.isAuthenticated.set(true);
+    this.clearScoped();
+  }
+
+  /** حذف توکن محلی بدون پاک‌کردن cache کاربر (برای مسیر خطای callback). */
+  dropLocalToken(): void {
+    localStorage.removeItem(TOKEN_KEY);
+    this.isAuthenticated.set(false);
+  }
+
+  /** آدرس callback که BFF پس از موفقیت به آن ریدایرکت می‌کند (با hash-routing). */
+  ssoCallbackPath(): string {
+    return '/auth/callback';
+  }
+
+  /** ورود با حساب نهضت (otuh2): ناوبری کامل مرورگر به BFF بک‌اند. */
+  ssoLogin(returnTo?: string): void {
+    const target = returnTo || this.currentHashRoute() || '/dashboard';
+    window.location.href = `${this.base}/api/auth/login?returnTo=${encodeURIComponent(target)}`;
+  }
+
+  /** آیا SSO روی این سرور پیکربندی شده؟ (برای نمایش/عدم نمایش دکمه) */
+  ssoStatus(): Observable<{ enabled: boolean }> {
+    return this.http.get<{ enabled: boolean }>(`${this.base}/api/auth/sso-status`).pipe(
+      tap((s) => (this.ssoEnabledFlag = !!s.enabled)),
+      catchError(() => of({ enabled: false }))
+    );
+  }
+
+  /**
+   * بستن نشست SSO نهضت (end-session). فقط با ناوبری top-level ممکن است، نه fetch/iframe؛
+   * پس در یک پنجرهٔ کوچک باز می‌شود و بعد از اتمام، بسته می‌شود.
+   * اگر SSO فعال نباشد کاری نمی‌کند. توکن محلی جداگانه در logout() پاک می‌شود.
+   */
+  endSsoSession(): void {
+    if (!this.ssoEnabledFlag) return;
+    const w = window.open(
+      `${this.base}/api/auth/otuh2/logout`,
+      'morabbi-sso-logout',
+      'popup,width=64,height=64,left=0,top=0'
+    );
+    if (!w) return;
+    setTimeout(() => {
+      try {
+        w.close();
+      } catch {
+        /* پنجرهٔ cross-origin؛ close همیشه مجاز است ولی خطا را نادیده می‌گیریم */
+      }
+    }, 4000);
+  }
+
+  /** مسیر فعلی داخل hash (با hash-location، pathname همیشه پایه است). */
+  private currentHashRoute(): string {
+    const hash = window.location.hash || '';
+    const path = hash.replace(/^#/, '').split('?')[0];
+    return path.startsWith('/') ? path : '';
+  }
+
+  login(phone: string, password: string): Observable<LoginResponse> {
+    return this.http.post<LoginResponse>(`${this.base}/api/auth/local`, { phone, password }).pipe(
+      tap((res) => {
+        localStorage.setItem(TOKEN_KEY, res.token);
+        localStorage.setItem(USER_KEY, JSON.stringify(res.user));
+        this.user.set(res.user);
+        this.isAuthenticated.set(true);
+        this.clearScoped();
+      })
+    );
+  }
+
+  register(payload: RegisterPayload): Observable<{ message: string; user: AuthUserDto }> {
+    return this.http.post<{ message: string; user: AuthUserDto }>(`${this.base}/api/auth/register`, payload);
+  }
+
   me(): Observable<AuthUserDto> {
     return this.http.get<AuthUserDto>(`${this.base}/api/auth/me`);
+  }
+
+  /** تازه‌سازی نقش‌ها و شعبۀ کاربر از سرور (پس از تأیید نقش دوم یا ویرایش مدیر). */
+  refreshUser(): Observable<AuthUserDto> {
+    return this.http.get<AuthUserDto>(`${this.base}/api/auth/me`).pipe(
+      tap((u) => {
+        localStorage.setItem(USER_KEY, JSON.stringify(u));
+        this.user.set(u);
+      })
+    );
   }
 
   changePassword(payload: ChangePasswordPayload): Observable<{ message: string }> {
@@ -101,12 +309,255 @@ export class AuthService {
     return this.http.get<AuthUserDto[]>(`${this.base}/api/auth/pending-approvals`);
   }
 
+  /** فهرست کوتاه شعب برای فرم‌ها (نیاز به لاگین ندارد). */
+  publicBranches(): Observable<{ id: number; name: string }[]> {
+    return this.http.get<{ id: number; name: string }[]>(`${this.base}/api/branches/public`);
+  }
+
+  /** مسئولین شعبۀ کاربر جاری — برای کارت «ارتباط با مسؤول شعبه» (بازخورد #۲۰). */
+  myBranchManagers(): Observable<BranchManagerInfo[]> {
+    return this.http.get<BranchManagerInfo[]>(`${this.base}/api/users/me/branch-managers`);
+  }
+
   approveUser(payload: ApproveUserPayload): Observable<AuthUserDto> {
     return this.http.post<AuthUserDto>(`${this.base}/api/auth/approve`, payload);
   }
 
+  /** درخواست نقش دوم از سوی خود کاربر (منتظر تأیید مدیر). */
+  requestSecondRole(payload: { role: string; branchId?: number | null; reason?: string | null }): Observable<{ message: string; user: AuthUserDto }> {
+    return this.http.post<{ message: string; user: AuthUserDto }>(`${this.base}/api/auth/second-role`, payload);
+  }
+
+  /** تأیید/رد نقش دوم توسط مدیر. */
+  reviewSecondRole(payload: { userId: number; approved: boolean; note?: string | null }): Observable<AuthUserDto> {
+    return this.http.post<AuthUserDto>(`${this.base}/api/auth/second-role/review`, payload);
+  }
+
+  /** فهرست درخواست‌های نقش دوم در انتظار تأیید. */
+  pendingSecondRoles(): Observable<AuthUserDto[]> {
+    return this.http.get<AuthUserDto[]>(`${this.base}/api/users/pending-second-roles`);
+  }
+
+  /** مدیریت کاربران: فهرست، ویرایش، غیرفعال‌سازی، حذف. */
+  adminListUsers(params: {
+    search?: string;
+    role?: string;
+    branchId?: number | null;
+    approvalStatus?: string;
+    onlyMissingBranch?: boolean;
+    includeInactive?: boolean;
+    page?: number;
+    pageSize?: number;
+  }): Observable<UserListResult> {
+    let http = new HttpParams();
+    if (params.search) http = http.set('search', params.search);
+    if (params.role) http = http.set('role', params.role);
+    if (params.branchId != null) http = http.set('branchId', params.branchId.toString());
+    if (params.approvalStatus) http = http.set('approvalStatus', params.approvalStatus);
+    if (params.onlyMissingBranch) http = http.set('onlyMissingBranch', 'true');
+    if (params.includeInactive === false) http = http.set('includeInactive', 'false');
+    if (params.page) http = http.set('page', params.page.toString());
+    if (params.pageSize) http = http.set('pageSize', params.pageSize.toString());
+    return this.http.get<UserListResult>(`${this.base}/api/users`, { params: http });
+  }
+
+  adminUpdateUser(id: number, payload: UpdateUserPayload): Observable<UserListItem> {
+    return this.http.put<UserListItem>(`${this.base}/api/users/${id}`, payload);
+  }
+
+  adminSetUserActive(id: number, active: boolean): Observable<UserListItem> {
+    return this.http.patch<UserListItem>(`${this.base}/api/users/${id}/active`, { active });
+  }
+
+  adminSetSecondRole(id: number, payload: { role: string | null; status?: string | null }): Observable<UserListItem> {
+    return this.http.patch<UserListItem>(`${this.base}/api/users/${id}/second-role`, payload);
+  }
+
+  /** همۀ نقش‌های یک کاربر با وضعیت (GET /api/users/{id}/roles). */
+  adminListUserRoles(id: number): Observable<UserRolesResult> {
+    return this.http.get<UserRolesResult>(`${this.base}/api/users/${id}/roles`);
+  }
+
+  /** اعطای نقش تکمیلی (POST /api/users/{id}/roles). */
+  adminGrantRole(id: number, role: string, status?: string): Observable<UserRolesResult> {
+    return this.http.post<UserRolesResult>(`${this.base}/api/users/${id}/roles`, { role, status: status ?? 'approved' });
+  }
+
+  /** عزلی نقش تکمیلی (DELETE /api/users/{id}/roles/{role}). */
+  adminRevokeRole(id: number, role: string): Observable<UserRolesResult> {
+    return this.http.delete<UserRolesResult>(`${this.base}/api/users/${id}/roles/${encodeURIComponent(role)}`);
+  }
+
+  /**
+   * تغییر/حذف نقش درخواستیِ ثبت‌نام (PATCH /api/users/{id}/requested-role).
+   * رشتهٔ خالی = حذف نقش درخواستی؛ فقط admin/manager.
+   */
+  adminSetRequestedRole(id: number, role: string | null): Observable<UserListItem> {
+    return this.http.patch<UserListItem>(`${this.base}/api/users/${id}/requested-role`, { role: role ?? '' });
+  }
+
+  /** ماتریس رسمی نقش‌ها و دسترسی‌ها (GET /api/roles/matrix). */
+  getRoleMatrix(): Observable<RoleMatrixResult> {
+    return this.http.get<RoleMatrixResult>(`${this.base}/api/roles/matrix`);
+  }
+
+  adminDeleteUser(id: number): Observable<DeleteUserResult> {
+    return this.http.delete<DeleteUserResult>(`${this.base}/api/users/${id}`);
+  }
+
+  // ===== بازخورد کاربران =====
+
+  /** ثبت بازخورد؛ در صفحهٔ ورود (بدون لاگین) هم کار می‌کند. */
+  submitFeedback(payload: CreateFeedbackPayload): Observable<FeedbackItem> {
+    return this.http.post<FeedbackItem>(`${this.base}/api/feedback`, payload);
+  }
+
+  myFeedback(): Observable<FeedbackItem[]> {
+    return this.http.get<FeedbackItem[]>(`${this.base}/api/feedback/mine`);
+  }
+
+  /** بازخوردهای در جریان برای رأی دادن (هویت فرستنده نمایش داده نمی‌شود). */
+  communityFeedback(): Observable<FeedbackItem[]> {
+    return this.http.get<FeedbackItem[]>(`${this.base}/api/feedback/community`);
+  }
+
+  voteFeedback(id: number): Observable<FeedbackVoteResult> {
+    return this.http.post<FeedbackVoteResult>(`${this.base}/api/feedback/${id}/vote`, null);
+  }
+
+  /** ویرایش متن بازخورد توسط صاحب آن (تا زمانی که بسته نشده باشد). */
+  editMyFeedback(id: number, message: string): Observable<FeedbackItem> {
+    return this.http.patch<FeedbackItem>(`${this.base}/api/feedback/${id}/edit`, { message });
+  }
+
+  adminListFeedback(params: {
+    status?: string;
+    category?: string;
+    search?: string;
+    sort?: string;
+    page?: number;
+    pageSize?: number;
+  }): Observable<FeedbackListResult> {
+    let http = new HttpParams();
+    if (params.status) http = http.set('status', params.status);
+    if (params.category) http = http.set('category', params.category);
+    if (params.search) http = http.set('search', params.search);
+    if (params.sort) http = http.set('sort', params.sort);
+    if (params.page) http = http.set('page', params.page.toString());
+    if (params.pageSize) http = http.set('pageSize', params.pageSize.toString());
+    return this.http.get<FeedbackListResult>(`${this.base}/api/feedback`, { params: http });
+  }
+
+  feedbackStats(): Observable<FeedbackStats> {
+    return this.http.get<FeedbackStats>(`${this.base}/api/feedback/stats`);
+  }
+
+  adminUpdateFeedback(id: number, payload: UpdateFeedbackPayload): Observable<FeedbackItem> {
+    return this.http.patch<FeedbackItem>(`${this.base}/api/feedback/${id}`, payload);
+  }
+
+  /** تعداد پاسخ‌های دیده‌نشدهٔ مدیر (نشان روی دکمهٔ بازخورد). */
+  feedbackUnreadCount(): Observable<{ unread: number }> {
+    return this.http.get<{ unread: number }>(`${this.base}/api/feedback/mine/unread-count`);
+  }
+
+  markFeedbackSeen(): Observable<{ marked: number }> {
+    return this.http.post<{ marked: number }>(`${this.base}/api/feedback/mine/seen`, null);
+  }
+
+  /** پیوست تصویر به بازخورد خودم. */
+  uploadFeedbackScreenshot(id: number, file: File): Observable<FeedbackItem> {
+    const form = new FormData();
+    form.append('file', file);
+    return this.http.post<FeedbackItem>(`${this.base}/api/feedback/${id}/screenshot`, form);
+  }
+
+  /** دریافت تصویر پیوست به‌صورت blob (هدر احراز هویت لازم است، پس img مستقیم کار نمی‌کند). */
+  feedbackScreenshotBlob(id: number): Observable<Blob> {
+    return this.http.get(`${this.base}/api/feedback/${id}/screenshot`, { responseType: 'blob' });
+  }
+
+  /** خلاصهٔ هفتگی بازخورد (۷ روز اخیر + موارد باز پررأی). */
+  feedbackDigest(): Observable<FeedbackDigest> {
+    return this.http.get<FeedbackDigest>(`${this.base}/api/feedback/digest`);
+  }
+
+  /** ارسال خلاصهٔ هفتگی به مدیران/مسئولین. */
+  sendFeedbackDigest(): Observable<FeedbackDigestSendResult> {
+    return this.http.post<FeedbackDigestSendResult>(`${this.base}/api/feedback/digest/send`, null);
+  }
+
+  /** گزارش آماری تربیتی (هفتگی/دو هفتگی/ماهانه). */
+  trainingReport(period: 'week' | 'biweek' | 'month' = 'week', branchId?: number): Observable<TrainingReportDigest> {
+    let params = new HttpParams().set('period', period);
+    if (branchId != null) params = params.set('branchId', branchId.toString());
+    return this.http.get<TrainingReportDigest>(`${this.base}/api/training-report`, { params });
+  }
+
+  sendTrainingReport(period: 'week' | 'biweek' | 'month' = 'week'): Observable<TrainingReportSendResult> {
+    const params = new HttpParams().set('period', period);
+    return this.http.post<TrainingReportSendResult>(`${this.base}/api/training-report/send`, null, { params });
+  }
+
   getDashboard(): Observable<DashboardData> {
     return this.http.get<DashboardData>(`${this.base}/api/dashboard`);
+  }
+
+  getBranchTeam(branchId?: number): Observable<BranchTeamSummary> {
+    let params = new HttpParams();
+    if (branchId != null) params = params.set('branchId', branchId.toString());
+    return this.http.get<BranchTeamSummary>(`${this.base}/api/dashboard/branch-team`, { params });
+  }
+
+  getWeeklyKpis(branchId?: number): Observable<WeeklyKpis> {
+    let params = new HttpParams();
+    if (branchId != null) params = params.set('branchId', branchId.toString());
+    return this.http.get<WeeklyKpis>(`${this.base}/api/dashboard/weekly-kpis`, { params });
+  }
+
+  getEvaluationMetrics(branchId?: number): Observable<EvaluationMetrics> {
+    let params = new HttpParams();
+    if (branchId != null) params = params.set('branchId', branchId.toString());
+    return this.http.get<EvaluationMetrics>(`${this.base}/api/dashboard/evaluation-metrics`, { params });
+  }
+
+  getBranchComparison(): Observable<BranchComparison> {
+    return this.http.get<BranchComparison>(`${this.base}/api/dashboard/branch-comparison`);
+  }
+
+  sendSmartReminders(branchId?: number): Observable<SmartReminderResult> {
+    let params = new HttpParams();
+    if (branchId != null) params = params.set('branchId', branchId.toString());
+    return this.http.post<SmartReminderResult>(`${this.base}/api/dashboard/smart-reminders`, null, { params });
+  }
+
+  getStrategicOverview(): Observable<StrategicOverview> {
+    return this.http.get<StrategicOverview>(`${this.base}/api/dashboard/strategic-overview`);
+  }
+
+  getPolicies(status?: string): Observable<PolicyListResult> {
+    const params: Record<string, string> = status ? { status } : {};
+    return this.http.get<PolicyListResult>(`${this.base}/api/policies`, { params });
+  }
+
+  getPolicy(id: number): Observable<PolicyItem> {
+    return this.http.get<PolicyItem>(`${this.base}/api/policies/${id}`);
+  }
+
+  createPolicy(payload: CreatePolicyPayload): Observable<PolicyItem> {
+    return this.http.post<PolicyItem>(`${this.base}/api/policies`, payload);
+  }
+
+  updatePolicy(id: number, payload: UpdatePolicyPayload): Observable<PolicyItem> {
+    return this.http.patch<PolicyItem>(`${this.base}/api/policies/${id}`, payload);
+  }
+
+  deletePolicy(id: number): Observable<{ deleted: boolean }> {
+    return this.http.delete<{ deleted: boolean }>(`${this.base}/api/policies/${id}`);
+  }
+
+  setPolicyProgress(id: number, branchId: number, percent: number, notes?: string): Observable<PolicyItem> {
+    return this.http.put<PolicyItem>(`${this.base}/api/policies/${id}/progress`, { branchId, percent, notes });
   }
 
   getReports(branchId?: number): Observable<DailyReport[]> {
@@ -131,6 +582,16 @@ export class AuthService {
     return this.http.post<{ message: string }>(`${this.base}/api/reports/${id}/return`, { comment });
   }
 
+  /** گنجینۀ گزارش‌های الگو — برخلاف گنجینۀ طرح‌ها فقط مدیران می‌خوانند (نام متربی در گزارش است) */
+  getReportModels(): Observable<DailyReport[]> {
+    return this.http.get<DailyReport[]>(`${this.base}/api/reports/models`);
+  }
+
+  /** علامت «گزارش الگو» (فقط مدیران) */
+  toggleReportModel(id: number, note: string | null): Observable<{ report: DailyReport; message: string }> {
+    return this.http.put<{ report: DailyReport; message: string }>(`${this.base}/api/reports/${id}/model`, { note });
+  }
+
   getLessonPlans(branchId?: number): Observable<LessonPlan[]> {
     let params = new HttpParams();
     if (branchId) params = params.set('branchId', branchId.toString());
@@ -153,6 +614,19 @@ export class AuthService {
     return this.http.post<{ message: string }>(`${this.base}/api/lesson-plans/${id}/return`, { comment });
   }
 
+  /** گنجینۀ طرح‌های الگو — برای همه نقش‌ها خواندنی */
+  getPlanModels(): Observable<LessonPlan[]> {
+    return this.http.get<LessonPlan[]>(`${this.base}/api/lesson-plans/models`);
+  }
+
+  /** علامت «طرح الگو» (فقط مدیران) */
+  togglePlanModel(id: number, note: string | null): Observable<{ lessonPlan: LessonPlan; message: string }> {
+    return this.http.put<{ lessonPlan: LessonPlan; message: string }>(
+      `${this.base}/api/lesson-plans/${id}/model`,
+      { note }
+    );
+  }
+
   getCriteria(type: 'REPORT' | 'LESSON_PLAN'): Observable<EvaluationCriteria[]> {
     return this.http.get<EvaluationCriteria[]>(`${this.base}/api/evaluation-criteria`, {
       params: new HttpParams().set('type', type)
@@ -163,6 +637,16 @@ export class AuthService {
     return this.http.get<{ evaluations: Evaluation[] }>(`${this.base}/api/evaluations`, {
       params: new HttpParams().set('targetType', targetType).set('targetId', targetId.toString())
     });
+  }
+
+  /** روند امتیازهای خودِ مربی (یک نقطه به ازای هر طرح/گزارش ارزیابی‌شده). */
+  getMyEvaluationTrend(targetType?: string, take = 30): Observable<{ points: EvaluationTrendPoint[]; average: number | null }> {
+    let params = new HttpParams().set('take', take.toString());
+    if (targetType) params = params.set('targetType', targetType);
+    return this.http.get<{ points: EvaluationTrendPoint[]; average: number | null }>(
+      `${this.base}/api/evaluations/my-trend`,
+      { params }
+    );
   }
 
   createEvaluation(payload: CreateEvaluationPayload): Observable<{ evaluation: Evaluation }> {
@@ -236,8 +720,15 @@ export class AuthService {
   }
 
   // ===== Person =====
-  getPeople(): Observable<Person[]> {
-    return this.http.get<Person[]>(`${this.base}/api/people`);
+  /**
+   * فهرست افراد بر اساس دامنۀ کاربر.
+   * @param branchId فقط برای کادر مرکزی معنی دارد: null = همه، 0 = «بدون تخصیص»،
+   * وگرنه همان شعبه. کادر شعبه‌ای فیلتر نمی‌شود (همیشه شعبه‌های خودش).
+   */
+  getPeople(branchId?: number | null): Observable<Person[]> {
+    let params = new HttpParams();
+    if (branchId !== undefined && branchId !== null) params = params.set('branchId', branchId.toString());
+    return this.http.get<Person[]>(`${this.base}/api/people`, { params });
   }
   createPerson(payload: CreatePersonPayload): Observable<Person> {
     return this.http.post<Person>(`${this.base}/api/people`, payload);
@@ -396,7 +887,11 @@ export class AuthService {
   }
 
   aiLessonPlan(subject: string, grade?: string | null, sessionCount?: number): Observable<AiLessonPlanResult> {
-    return this.http.post<AiLessonPlanResult>(`${this.base}/api/ai/lesson-plan`, { subject, grade: grade ?? null, sessionCount: sessionCount ?? 1 });
+    return this.http.post<AiLessonPlanResult>(`${this.base}/api/ai/lesson-plan`, {
+      subject,
+      grade: grade ?? null,
+      sessionCount: sessionCount ?? 1
+    });
   }
 
   // ===== Book =====
@@ -431,9 +926,86 @@ export class AuthService {
     return this.http.get<AuthUserDto[]>(`${this.base}/api/books/users`);
   }
 
+  // ===== آکادمی مربی =====
+  academyCourses(): Observable<AcademyCourseSummary[]> {
+    return this.http.get<AcademyCourseSummary[]>(`${this.base}/api/academy/courses`);
+  }
+
+  academyCourse(id: number): Observable<AcademyCourseDetail> {
+    return this.http.get<AcademyCourseDetail>(`${this.base}/api/academy/courses/${id}`);
+  }
+
+  myAcademy(): Observable<MyAcademyResult | null> {
+    return this.http.get<MyAcademyResult | null>(`${this.base}/api/academy/me`);
+  }
+
+  /** اتصال تمرین (طرح درس/گزارش موجود) به هفتهٔ دوره. */
+  academySubmit(lessonId: number, payload: { targetType: string; targetId: number }): Observable<{ submission: unknown; message: string }> {
+    return this.http.post<{ submission: unknown; message: string }>(`${this.base}/api/academy/lessons/${lessonId}/submit`, payload);
+  }
+
+  academyPendingSubmissions(branchId?: number): Observable<AcademyPendingSubmission[]> {
+    let params = new HttpParams();
+    if (branchId != null) params = params.set('branchId', branchId.toString());
+    return this.http.get<AcademyPendingSubmission[]>(`${this.base}/api/academy/manage/submissions`, { params });
+  }
+
+  academyReview(id: number, payload: { decision: string; score?: number | null; note?: string | null }): Observable<{ submission: unknown; message: string }> {
+    return this.http.post<{ submission: unknown; message: string }>(`${this.base}/api/academy/submissions/${id}/review`, payload);
+  }
+
+  academyEnrollments(params: { branchId?: number; courseId?: number; status?: string } = {}): Observable<AcademyEnrollmentRow[]> {
+    let http = new HttpParams();
+    if (params.branchId != null) http = http.set('branchId', params.branchId.toString());
+    if (params.courseId != null) http = http.set('courseId', params.courseId.toString());
+    if (params.status) http = http.set('status', params.status);
+    return this.http.get<AcademyEnrollmentRow[]>(`${this.base}/api/academy/manage/enrollments`, { params: http });
+  }
+
+  createAcademyCourse(payload: {
+    title: string;
+    description?: string | null;
+    courseLevel: number;
+    passScore?: number | null;
+    startsAt?: string | null;
+    bonusNote?: string | null;
+  }): Observable<{ course: { id: number } }> {
+    return this.http.post<{ course: { id: number } }>(`${this.base}/api/academy/courses`, payload);
+  }
+
+  updateAcademyCourse(id: number, payload: Record<string, unknown>): Observable<{ course: unknown }> {
+    return this.http.put<{ course: unknown }>(`${this.base}/api/academy/courses/${id}`, payload);
+  }
+
+  addAcademyLesson(courseId: number, payload: {
+    weekNo: number;
+    title: string;
+    contentMd?: string | null;
+    exerciseType?: string;
+    taskNote?: string | null;
+  }): Observable<{ lesson: unknown }> {
+    return this.http.post<{ lesson: unknown }>(`${this.base}/api/academy/courses/${courseId}/lessons`, payload);
+  }
+
+  academyEnroll(payload: { courseId: number; userIds: number[]; branchId?: number | null }): Observable<{ created: unknown[]; message: string }> {
+    return this.http.post<{ created: unknown[]; message: string }>(`${this.base}/api/academy/enroll`, payload);
+  }
+
+  academyCertify(enrollmentId: number): Observable<{ certification: AcademyCertification; message: string }> {
+    return this.http.post<{ certification: AcademyCertification; message: string }>(
+      `${this.base}/api/academy/enrollments/${enrollmentId}/certify`,
+      null
+    );
+  }
+
+  academySetLevel(userId: number, level: string): Observable<{ id: number; name: string; coachLevel: string }> {
+    return this.http.patch<{ id: number; name: string; coachLevel: string }>(`${this.base}/api/academy/users/${userId}/level`, { level });
+  }
+
   logout(): void {
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(USER_KEY);
+    this.clearScoped();
     this.user.set(null);
     this.isAuthenticated.set(false);
   }
@@ -447,25 +1019,59 @@ export class AuthService {
 
   hasRole(...roles: string[]): boolean {
     const u = this.user();
-    if (!u || !u.role) return false;
-    const current = u.role.toLowerCase();
-    return roles.some((r) => r.toLowerCase() === current);
+    if (!u) return false;
+    // نشست سوییچ‌شده: فقط همان نقشِ فعالِ انتخابی (محدودیت واقعی، نه فقط نمایشی).
+    const scoped = this.scopedRole();
+    if (scoped) {
+      return roles.some((r) => r.toLowerCase() === scoped.toLowerCase());
+    }
+    const active = new Set<string>();
+    const list = u.allRoles && u.allRoles.length > 0 ? u.allRoles : [u.role];
+    for (const r of list) active.add(r.toLowerCase());
+    if (u.secondRole && u.secondRoleStatus === 'approved') active.add(u.secondRole.toLowerCase());
+    return roles.some((r) => active.has(r.toLowerCase()));
   }
 
   isStaff(): boolean {
-    return this.hasRole('admin', 'manager', 'branch_manager', 'evaluator', 'brothers_skills_supervisor', 'sisters_skills_supervisor');
+    return this.hasRole(
+      'admin',
+      'manager',
+      'branch_manager',
+      'branch_exec_manager',
+      'evaluator',
+      'brothers_skills_supervisor',
+      'sisters_skills_supervisor',
+      'quran_officer',
+      'quran_officer_brothers',
+      'quran_officer_sisters'
+    );
   }
 
   canEvaluate(): boolean {
-    return this.hasRole('evaluator', 'branch_manager', 'manager', 'admin');
+    return this.hasRole('evaluator', 'branch_manager', 'branch_exec_manager', 'manager', 'admin');
   }
 
   isAdminManager(): boolean {
     return this.hasRole('admin', 'manager');
   }
 
+  /**
+   * نقش‌های «سراسری» — قلمروی کل سامانه است و به شعبه متصل نیستند
+   * (همان RoleNames.GlobalScope در بکند). این کادر در صفحۀ «افراد» می‌تواند
+   * بین شعبه‌ها فیلتر کند و به متربیان شعبه تخصیص دهد.
+   */
+  isGlobalScope(): boolean {
+    return this.hasRole(
+      'admin',
+      'manager',
+      'quran_officer',
+      'quran_officer_brothers',
+      'quran_officer_sisters'
+    );
+  }
+
   canApprove(): boolean {
-    return this.hasRole('admin', 'manager', 'branch_manager');
+    return this.hasRole('admin', 'manager', 'branch_manager', 'branch_exec_manager');
   }
 
   private restoreUser(): AuthUserDto | null {

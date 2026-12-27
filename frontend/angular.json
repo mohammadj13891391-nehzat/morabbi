@@ -38,6 +38,14 @@
           },
           "configurations": {
             "production": {
+              "assets": [
+                {
+                  "glob": "**/*",
+                  "input": "public",
+                  "ignore": ["mob.html"]
+                }
+              ],
+              "baseHref": "/morabi/",
               "fileReplacements": [
                 {
                   "replace": "src/environments/environment.ts",
@@ -69,7 +77,8 @@
         "serve": {
           "builder": "@angular/build:dev-server",
           "options": {
-            "port": 4210
+            "port": 4210,
+            "host": "0.0.0.0"
           },
           "configurations": {
             "production": {

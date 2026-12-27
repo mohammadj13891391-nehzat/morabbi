@@ -3,12 +3,13 @@ import { Component, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/services/api.service';
+import { SkeletonRowsComponent } from '../../shared/skeleton-rows.component';
 import { Branch, LessonPlan } from '../../core/models/morabbi.models';
 import { formatDate as formatDateFn, statusLabel as statusLabelFn } from '../../core/utils/labels';
 
 @Component({
   selector: 'app-lesson-plans-list',
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [CommonModule, FormsModule, RouterLink, SkeletonRowsComponent],
   template: `
     <div class="page-header">
       <h1 class="page-title">طرح‌های درس</h1>
@@ -29,8 +30,9 @@ import { formatDate as formatDateFn, statusLabel as statusLabelFn } from '../../
     <div class="alert alert-error" *ngIf="error()">{{ error() }}</div>
 
     <div class="card">
-      <div class="empty" *ngIf="filtered().length === 0">طرح درسی یافت نشد.</div>
-      <table class="lp-table" *ngIf="filtered().length > 0">
+      <app-skeleton-rows *ngIf="loading()" [rows]="6"></app-skeleton-rows>
+      <div class="empty" *ngIf="!loading() && filtered().length === 0">طرح درسی یافت نشد.</div>
+      <table class="lp-table" *ngIf="!loading() && filtered().length > 0">
         <thead>
           <tr>
             <th>عنوان</th>
@@ -44,15 +46,23 @@ import { formatDate as formatDateFn, statusLabel as statusLabelFn } from '../../
         </thead>
         <tbody>
           <tr *ngFor="let p of filtered()" class="clickable" (click)="open(p.id)">
-            <td>{{ p.title }}</td>
+            <td>{{ p.title }} <span *ngIf="p.isModel" title="طرح الگو">⭐</span></td>
             <td>{{ p.subject || '—' }}</td>
             <td>{{ p.instructor?.name ?? '—' }}</td>
             <td>{{ p.branch?.name ?? '—' }}</td>
             <td>{{ p.sessionCount }}</td>
-            <td><span class="badge badge-{{ p.status || 'draft' }}">{{ statusLabel(p.status) }}</span></td>
+            <td>
+              <span class="badge badge-{{ p.status || 'draft' }}">{{ statusLabel(p.status) }}</span>
+            </td>
             <td (click)="$event.stopPropagation()">
               <button class="btn btn-secondary btn-sm" (click)="open(p.id)">مشاهده</button>
-              <button *ngIf="canEdit(p)" class="btn btn-secondary btn-sm" (click)="router.navigate(['/lesson-plans', p.id, 'edit'])">ویرایش</button>
+              <button
+                *ngIf="canEdit(p)"
+                class="btn btn-secondary btn-sm"
+                (click)="router.navigate(['/lesson-plans', p.id, 'edit'])"
+              >
+                ویرایش
+              </button>
             </td>
           </tr>
         </tbody>
@@ -78,6 +88,7 @@ export class LessonPlansListComponent implements OnInit {
   readonly plans = signal<LessonPlan[]>([]);
   readonly filtered = signal<LessonPlan[]>([]);
   readonly error = signal<string | null>(null);
+  readonly loading = signal(true);
   readonly statuses = ['DRAFT', 'SUBMITTED', 'UNDER_REVIEW', 'APPROVED', 'RETURNED'];
 
   branchFilter: number | null = null;
@@ -89,13 +100,17 @@ export class LessonPlansListComponent implements OnInit {
   }
 
   load(): void {
-    const branchId = this.auth.isStaff() ? this.branchFilter ?? undefined : undefined;
+    const branchId = this.auth.isStaff() ? (this.branchFilter ?? undefined) : undefined;
     this.auth.getLessonPlans(branchId).subscribe({
       next: (list) => {
         this.plans.set(list);
+        this.loading.set(false);
         this.applyStatusFilter();
       },
-      error: (err) => this.error.set(err?.error?.message ?? 'خطا در دریافت طرح‌ها')
+      error: (err) => {
+        this.error.set(err?.error?.message ?? 'خطا در دریافت طرح‌ها');
+        this.loading.set(false);
+      }
     });
   }
 

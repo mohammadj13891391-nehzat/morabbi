@@ -1,6 +1,7 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Text;
 using System.Text.Json.Serialization;
+using EducationalPlatform.Morabbi.API.Jobs;
 using EducationalPlatform.Morabbi.API.Middleware;
 using EducationalPlatform.Morabbi.Application.Interfaces;
 using EducationalPlatform.Morabbi.Infrastructure.Data;
@@ -21,6 +22,8 @@ builder.Services.AddControllers()
     {
         options.JsonSerializerOptions.ReferenceHandler = ReferenceHandler.IgnoreCycles;
         options.JsonSerializerOptions.Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping;
+        options.JsonSerializerOptions.PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase;
+        options.JsonSerializerOptions.PropertyNameCaseInsensitive = true;
     });
 
 builder.Services.AddDbContext<AppDbContext>(options =>
@@ -71,8 +74,18 @@ builder.Services.AddAuthentication(options =>
     }
     else
     {
-        options.Authority = oidcConfig["Authority"];
         options.RequireHttpsMetadata = oidcConfig.GetValue<bool>("RequireHttpsMetadata");
+        var authority = oidcConfig["Authority"];
+
+        if (string.IsNullOrWhiteSpace(authority))
+        {
+            // No external OIDC configured (standalone deployment): tokens are
+            // issued and validated locally with LocalAuth:Secret.
+            options.TokenValidationParameters = localValidationParams;
+        }
+        else
+        {
+            options.Authority = authority;
         options.TokenValidationParameters = new TokenValidationParameters
         {
             ValidateAudience = true,
@@ -84,12 +97,12 @@ builder.Services.AddAuthentication(options =>
 
         options.Events = new JwtBearerEvents
         {
-            OnAuthenticationFailed = context =>
+            OnAuthenticationFailed = async context =>
             {
                 var authHeader = context.Request.Headers.Authorization.ToString();
                 if (!authHeader.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
                 {
-                    return Task.CompletedTask;
+                    return;
                 }
                 var token = authHeader["Bearer ".Length..];
                 try
@@ -98,9 +111,9 @@ builder.Services.AddAuthentication(options =>
                     var payload = handler.ReadJsonWebToken(token);
                     if (payload.Issuer != localIssuer)
                     {
-                        return Task.CompletedTask;
+                        return;
                     }
-                    var result = handler.ValidateToken(token, localValidationParams);
+                    var result = await handler.ValidateTokenAsync(token, localValidationParams);
                     if (result.IsValid)
                     {
                         context.Success();
@@ -110,20 +123,20 @@ builder.Services.AddAuthentication(options =>
                 {
                     // keep the original failure
                 }
-                return Task.CompletedTask;
             }
         };
+        }
     }
 });
 
-builder.Services.AddAuthorization(options =>
-{
-    options.FallbackPolicy = new AuthorizationPolicyBuilder()
-        .RequireAuthenticatedUser()
-        .Build();
-});
+// No FallbackPolicy: MorabbiControllerBase carries [Authorize], which protects every
+// controller. A FallbackPolicy would also gate non-controller routes (Swagger UI,
+// /openapi/v1.json) and break the dev API browser.
+builder.Services.AddAuthorization();
 
 builder.Services.AddHttpClient();
+builder.Services.AddHttpClient("otuh2");
+builder.Services.AddSingleton<EducationalPlatform.Morabbi.API.Services.Otuh2BffService>();
 builder.Services.AddSingleton<ITokenService, TokenService>();
 builder.Services.AddScoped<INehzatHubClient, NehzatHubClient>();
 builder.Services.AddScoped<IMorabbiUserService, MorabbiUserService>();
@@ -139,14 +152,50 @@ builder.Services.AddScoped<IDashboardService, DashboardService>();
 builder.Services.AddScoped<ITarbiyatiService, TarbiyatiService>();
 builder.Services.AddScoped<IPointsService, PointsService>();
 builder.Services.AddScoped<IAnalyticsService, AnalyticsService>();
+builder.Services.AddScoped<ITrainingReportService, TrainingReportService>();
+builder.Services.AddScoped<IAcademyService, AcademyService>();
 builder.Services.AddScoped<IExportService, ExportService>();
 builder.Services.AddScoped<ISearchService, SearchService>();
+builder.Services.AddScoped<IFallbackSearchService, MeiliSearchService>();
 builder.Services.AddScoped<ICommentService, CommentService>();
 builder.Services.AddScoped<IAiService, AiService>();
 builder.Services.AddScoped<IBookService, BookService>();
+builder.Services.AddScoped<IPolicyService, PolicyService>();
+builder.Services.AddScoped<IUserAdminService, UserAdminService>();
+builder.Services.AddScoped<IAuditService, AuditService>();
+builder.Services.AddScoped<IFeedbackService, FeedbackService>();
+// خلاصهٔ هفتگی بازخورد: بررسی دوره‌ای در پس‌زمینه (حداکثر یک ارسال در ۷ روز).
+builder.Services.AddHostedService<FeedbackDigestJob>();
+builder.Services.AddHostedService<TrainingReportJob>();
 builder.Services.AddScoped<SampleDataSeeder>();
 
 builder.Services.AddEndpointsApiExplorer();
+
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.OnRejected = async (context, ct) =>
+    {
+        context.HttpContext.Response.ContentType = "application/json";
+        await context.HttpContext.Response.WriteAsync(
+            """{"message":"بازخواست‌های زیادی ارسال کردید. لطفاً چند لحظه صبر کنید."}""", ct);
+    };
+    options.GlobalLimiter = System.Threading.RateLimiting.PartitionedRateLimiter.Create<HttpContext, string>(
+        httpContext => System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter(
+            httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new System.Threading.RateLimiting.FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 120,
+                Window = TimeSpan.FromMinutes(1),
+                QueueProcessingOrder = System.Threading.RateLimiting.QueueProcessingOrder.OldestFirst,
+                AutoReplenishment = true
+            }));
+});
+
+if (isDev)
+{
+    builder.Services.AddSwaggerGen();
+}
 
 builder.Services.AddCors(options =>
 {
@@ -169,14 +218,17 @@ builder.Services.AddCors(options =>
 
 var app = builder.Build();
 
-// The API is published under a sub-path (e.g. /morabi) behind IIS.
-var pathBase = app.Configuration["PathBase"];
-if (!string.IsNullOrEmpty(pathBase))
+// Sub-path hosting (e.g. IIS sub-application under /morabi): strip the prefix so
+// controllers keep their /api/... routes. Configure via the PathBase config key or
+// the ASPNETCORE_PATHBASE env var; leave empty for root hosting (dev).
+var pathBase = builder.Configuration["PathBase"] ?? Environment.GetEnvironmentVariable("ASPNETCORE_PATHBASE");
+if (!string.IsNullOrWhiteSpace(pathBase))
 {
     app.UsePathBase(pathBase);
 }
 
 app.UseMiddleware<GlobalExceptionMiddleware>();
+app.UseRateLimiter();
 
 if (!app.Environment.IsDevelopment())
 {
@@ -184,6 +236,17 @@ if (!app.Environment.IsDevelopment())
 }
 
 app.UseCors();
+
+if (isDev)
+{
+    app.UseSwagger();
+    app.UseSwaggerUI(options =>
+    {
+        options.SwaggerEndpoint("/openapi/v1.json", "Morabbi API v1");
+        options.DocumentTitle = "Morabbi API";
+    });
+}
+
 app.UseAuthentication();
 app.UseMiddleware<MorabbiSyncMiddleware>();
 app.UseAuthorization();
@@ -216,9 +279,18 @@ using (var scope = app.Services.CreateScope())
 
     if (args.Contains("--seed"))
     {
-        db.Database.EnsureDeleted();
-        if (db.Database.GetMigrations().Any()) db.Database.Migrate();
-        else db.Database.EnsureCreated();
+        if (app.Environment.IsProduction())
+        {
+            // EnsureDeleted would DROP the whole database — on shared hosting the
+            // same database may contain other applications' tables. Never wipe in Production.
+            logger.LogError("--seed deletion is disabled in Production (it would drop the entire database). Run without --seed to migrate + seed.");
+        }
+        else
+        {
+            db.Database.EnsureDeleted();
+            if (db.Database.GetMigrations().Any()) db.Database.Migrate();
+            else db.Database.EnsureCreated();
+        }
     }
     else
     {
@@ -242,6 +314,12 @@ using (var scope = app.Services.CreateScope())
                 if (db.Database.GetMigrations().Any()) db.Database.Migrate();
                 else db.Database.EnsureCreated();
             }
+            else
+            {
+                // Shared database: other applications' tables exist but our isolated
+                // schema has no migration history yet — apply pending migrations.
+                if (db.Database.GetPendingMigrations().Any()) db.Database.Migrate();
+            }
         }
         catch (Microsoft.Data.SqlClient.SqlException ex) when (ex.Number is 918 or 4060)
         {
@@ -250,10 +328,19 @@ using (var scope = app.Services.CreateScope())
         }
     }
 
+    // بازتولید یکباری (idempotent): شعبهٔ اصلیِ کاربران موجود → جدول پیوت Morabbi_user_branches
+    // تا منطق چندشعبگی با داده‌های قدیمی هم‌ساز بماند.
     var seeder = scope.ServiceProvider.GetRequiredService<SampleDataSeeder>();
     try
     {
         await seeder.SeedAsync();
+    db.Database.ExecuteSqlRaw(
+        @"INSERT INTO morabbi.Morabbi_user_branches (UserId, BranchId, CreatedAt)
+          SELECT u.Id, u.BranchId, SYSUTCDATETIME()
+          FROM morabbi.Morabbi_users u
+          WHERE u.BranchId IS NOT NULL
+            AND NOT EXISTS (SELECT 1 FROM morabbi.Morabbi_user_branches ub
+                            WHERE ub.UserId = u.Id AND ub.BranchId = u.BranchId)");
     }
     catch (Exception ex)
     {

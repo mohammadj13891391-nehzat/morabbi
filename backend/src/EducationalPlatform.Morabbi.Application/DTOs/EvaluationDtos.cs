@@ -1,3 +1,6 @@
+using EducationalPlatform.Morabbi.Application.Serialization;
+using System.Text.Json.Serialization;
+
 namespace EducationalPlatform.Morabbi.Application.DTOs;
 
 public record CreateEvaluationRequest(
@@ -5,13 +8,15 @@ public record CreateEvaluationRequest(
     int TargetId,
     string? Scores,
     string? OverallComment,
-    string? Status
+    string? Status,
+    string? Checklist
 );
 
 public record UpdateEvaluationRequest(
     string? Scores,
     string? OverallComment,
-    string? Status
+    string? Status,
+    string? Checklist
 );
 
 public record CreateEvaluationCriterionRequest(
@@ -19,6 +24,7 @@ public record CreateEvaluationCriterionRequest(
     string Title,
     string? Description,
     int Weight,
+    [property: JsonConverter(typeof(JsonStringListConverter))]
     string? RubricLevels
 );
 
@@ -26,6 +32,7 @@ public record UpdateEvaluationCriterionRequest(
     string? Title,
     string? Description,
     int? Weight,
+    [property: JsonConverter(typeof(JsonStringListConverter))]
     string? RubricLevels,
     bool? Active
 );
@@ -46,6 +53,7 @@ public record EvaluationDto(
     string Status,
     string? Scores,
     string? OverallComment,
+    string? Checklist,
     int EvaluatorId,
     string? EvaluatorName,
     DateTime CreatedAt
@@ -58,4 +66,14 @@ public record EvaluationSummaryDto(
     int CriteriaCount,
     int ScoredCount,
     List<EvaluationDto> Evaluations
+);
+
+/// <summary>یک نقطه از روند امتیازهای یک مربی (بر هر طرح/گزارش یک نقطه).</summary>
+public record EvaluationTrendPointDto(
+    string TargetType,
+    int TargetId,
+    string Title,
+    DateTime EvaluatedAt,
+    double? Percent,
+    string Status
 );

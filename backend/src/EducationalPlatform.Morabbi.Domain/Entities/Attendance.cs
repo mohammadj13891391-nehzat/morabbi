@@ -21,5 +21,9 @@ public class Attendance
     [Column(TypeName = "nvarchar(50)")]
     public string Status { get; set; } = "PRESENT";
 
+    /// <summary>علت غیبت (اختیاری) — مثلاً «موجه: بیماری» یا «غیرموجه: بی‌عذر».</summary>
+    [Column(TypeName = "nvarchar(300)")]
+    public string? Note { get; set; }
+
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }

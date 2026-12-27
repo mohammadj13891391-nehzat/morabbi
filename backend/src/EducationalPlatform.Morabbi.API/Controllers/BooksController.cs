@@ -53,7 +53,7 @@ public class BooksController : MorabbiControllerBase
     }
 
     [HttpPost]
-    [Authorize(Roles = "admin,manager,branch_manager")]
+    [Authorize(Roles = "admin,manager,branch_manager,branch_exec_manager")]
     public async Task<IActionResult> Create([FromBody] CreateBookRequest request)
     {
         if (string.IsNullOrWhiteSpace(request.Title))
@@ -65,7 +65,7 @@ public class BooksController : MorabbiControllerBase
     }
 
     [HttpPut("{id:int}")]
-    [Authorize(Roles = "admin,manager,branch_manager")]
+    [Authorize(Roles = "admin,manager,branch_manager,branch_exec_manager")]
     public async Task<IActionResult> Update(int id, [FromBody] UpdateBookRequest request)
     {
         try

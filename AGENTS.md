@@ -6,6 +6,14 @@
 - **همیشه به فارسی پاسخ بده.** قبل از هر ابزار/اقدام، یک خط `💭 فکر: ...` به فارسی بنویس.
 - متن UI فارسی/RTL؛ شناسه‌های کد انگلیسی.
 
+## ترتیب تغییرات بین دو سامانه
+- هر قابلیت یا اصلاح ابتدا در **مورابی** (`D:\morabbi`) پیاده، تست و کامیت می‌شود.
+- ⛔ **آینه‌سازی/هرگونه تغییر در نهضت‌پلاس (`D:\nehzat-plus\nehzat-plus`) مطلقاً از دستور خارج است.**
+  - هیچ کد، commit، فایل، تنظیمات، یا دستکاری در آن repo انجام نشود — نه به‌صورت خودکار و نه به‌عنوان «ادامۀ همان کار».
+  - تنها راه: **درخواست صریحِ کاربر برای همان کارِ مشخص.** در غیر این صورت اصلاً دست نزن.
+  - (قید قدیمی «پس از تأیید صریح» حذف شد؛ این قاطعی‌تر از آن است.)
+- ترتیب ثابت: مربی → (تأیید کاربر فقط برای push مورابی) — **نهضت‌پلاس = ممنوع مگر درخواستِ صریحِ کاربر**.
+
 ## استک رسمی (مهم)
 | لایه | مسیر | پورت | توضیح |
 |---|---|---|---|
@@ -26,10 +34,19 @@ dotnet test tests/EducationalPlatform.Morabbi.Tests   # xUnit (بکند را ا�
 # فرانت رسمی
 cd frontend
 npm install && npm start            # ng serve روی :4210
+npm test                            # jest — 18 suite / 104 test (utils فقط؛ component-test نیست)
 npx ng build                        # typecheck + تولید bundle (دستور build = ng build)
 ```
 
-> ⚠️ **فرانت تست ندارد** — `package.json` فاقد اسکریپت `test` و وابستگی Vitest است و هیچ `*.spec.ts` در ریپو نیست. `npx ng test` را نداری و اجرا نکن؛ برای راستی‌آزمایی از `npx ng build` (بدون خطا) + تست دستی در مرورگر استفاده کن.
+> ⚠️ **تست فرانت**: 18 spec file (10 utils + 8 component) — پوشش کامل نیست؛ برای راستی‌آزمایی UI از `npx ng build` (بدون خطا) + تست دستی در مرورگر استفاده کن.
+
+## احراز هویت و نقش‌ها (نکتۀ مهم)
+- **Login endpoint**: `POST /api/auth/local` (نه `/api/auth/login` — `login` مربوط به SSO/nehzat-plus است).
+- **نقش‌های کاربر**: منبع اصلی جدول `morabbi.Morabbi_user_roles` است (multi-role). ستون‌های `SecondRole*` legacy هستند و فقط برای rollback نگه داشته شده‌اند.
+- **سوییچ نقش**: `POST /api/auth/switch-role {role}` → توکن جدید با `scoped=1` و تک‌claim. بازگشت: `role: null`.
+- **Scope**: `branch_manager` بی‌شعبه (بدون `BranchId`) → `AccessScope.NoBranch` → 403 + پیام راهنما (هرگز سراسری).
+- **ماتریس دسترسی**: `GET /api/roles/matrix` → 36×12 (توانایی × نقش) + توانایی‌های کاربر جاری.
+- **Audit log**: همهٔ رویدادهای حساس (`auth.switch_role`, `role.grant`, `role.revoke`, `role.request*`, `role.requested_change`) در `morabbi.Morabbi_audit_logs` ثبت می‌شوند.
 
 ## حساب‌های دمو (رمز همه `password123`)
 | نقش | شماره |
@@ -56,6 +73,12 @@ npx ng build                        # typecheck + تولید bundle (دستور 
 - بکند `Server=.` در `appsettings.Development.json` = instance پیش‌فرض SQL Server روی همان دستگاه؛ برای دستگاه دیگر تنظیم شود.
 - لاگ‌های dev (`*.log/*.out/*.err`) gitignore شده‌اند.
 - `nehzat-plus` رپوی جدا در `D:\nehzat-plus` است — سورس بکند مورابی **فقط** همین ریپو است.
+- **پروداکشن: 403 روی PUT/PATCH/DELETE = ModSecurity (Plesk WAF)** نه کد اپ — توضیح و رفع در `docs/PROD_DEPLOY_WINDOWS_FTP.md` §۴-ب.
+- **Pre-commit hook "Morabbi Guardian"**: secret-scan + backup snapshot. معمولا‌ چند ده‌ثانیه طول می‌کشد؛ اگر commit طولانی شد، این hook در حال اجراست (مشکل نیست).
+- **Pre-push hook خودکار است**: watchdog را pause می‌کند (`logs/watchdog.paused`)، backend را stop، `dotnet test` + `npm build` را می‌گذراند و backend/frontend را دوباره بالا می‌آورد. پس push با watchdog فعال هم کار می‌کند — دستی هیچ‌چیز stop نکن.
+- **watchdog قابل pause است**: ساختن فایل `logs/watchdog.paused` باعث می‌شود watchdog تا حذف فایل هیچ سرویسی را restart نکند (hook pre-push از همین استفاده می‌کند).
+- **`ng serve` و `ng build` همزمان DEADLOCK می‌کنند** — هرگز `npx ng build` را در حالی که فرانت روی :4210 هست اجرا نکن (hook خودش فرانت را موقتا‌ stop می‌کند).
+- اسکرپت‌های کمکی: `scripts/stop-backend.ps1` / `start-backend.ps1` / `stop-frontend.ps1` / `start-frontend.ps1` (stop = kill پورت ۳۰۱۰/۴۲۱۰؛ start = hidden window + log در `logs/`).
 
 ## Watchdog (اختیاری)
 `scripts/watchdog.ps1` (یا `.bat`) هر ۱۵ ثانیه پورت‌های ۳۰۱۰/۴۲۱۰ را چک و اگر سرویسی DOWN باشد، آن را در پنجرهٔ مخفی دوباره بالا می‌آورد (log در `logs/watchdog.log`).

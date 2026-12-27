@@ -1,9 +1,25 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject, OnInit, signal } from '@angular/core';
+import { Component, inject, OnDestroy, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AuthService } from '../../core/services/api.service';
-import { BookSummary, Branch, CreateLessonPlanPayload, LessonPlan, TargetStatus } from '../../core/models/morabbi.models';
+import { OfflineQueueService } from '../../core/services/offline-queue.service';
+import { FeedbackUiService } from '../../core/services/feedback-ui.service';
+import { extractDocText } from '../../core/utils/docx';
+import { extractXmindText } from '../../core/utils/xmind';
+import { LESSON_PLAN_RULES, prefillFromText } from '../../core/utils/text-prefill';
+import { pickSituationalQuote, pickTerm, quoteSituationFrom, PLAN_BENEFITS } from '../../core/utils/motivation';
+import { addJournalEntry, latestJournalFor, type JournalEntry } from '../../core/utils/journal';
+import { speechSupported, SpeechSession, startSpeech } from '../../core/utils/speech';
+import { toFaDigits } from '../../core/utils/jalali';
+import { planTypeOptions as buildPlanTypeOptions } from '../../core/utils/labels';
+import {
+  BookSummary,
+  Branch,
+  CreateLessonPlanPayload,
+  LessonPlan,
+  TargetStatus
+} from '../../core/models/morabbi.models';
 
 interface PlanForm {
   branchId: number | null;
@@ -49,6 +65,17 @@ interface FieldDef {
   key: keyof PlanForm;
   label: string;
   ta?: boolean;
+  /** در حالت ساده (بازخورد #۷) فقط فیلدهای core نمایش داده می‌شوند */
+  core?: boolean;
+}
+
+/** پیشنهاد حاشیه‌ای AI — هرگز خودش متن را جایگزین نمی‌کند. */
+interface AiSuggestion {
+  key: string;
+  label: string;
+  text: string;
+  /** آیا کادر از قبل پر بوده (جایگزینی فقط با تأیید مربی). */
+  hadValue: boolean;
 }
 
 interface SectionDef {
@@ -60,8 +87,8 @@ const SECTIONS: SectionDef[] = [
   {
     title: 'حوزه‌های عمومی',
     fields: [
-      { key: 'generalObjective', label: 'هدف کلی', ta: true },
-      { key: 'objectives', label: 'اهداف (با ویرگول جدا کنید)' },
+      { key: 'generalObjective', label: 'هدف کلی', ta: true, core: true },
+      { key: 'objectives', label: 'اهداف (با ویرگول جدا کنید)', core: true },
       { key: 'behavioralObjectives', label: 'اهداف رفتاری', ta: true },
       { key: 'subHeadings', label: 'زیرمباحث', ta: true },
       { key: 'prerequisites', label: 'پیش‌نیازها', ta: true },
@@ -73,8 +100,8 @@ const SECTIONS: SectionDef[] = [
     fields: [
       { key: 'preparationPhase', label: 'مرحله آمادگی', ta: true },
       { key: 'introductionPhase', label: 'مرحله مقدمه‌سازی', ta: true },
-      { key: 'presentationPhase', label: 'مرحله ارائه', ta: true },
-      { key: 'summaryPhase', label: 'مرحله جمع‌بندی', ta: true },
+      { key: 'presentationPhase', label: 'مرحله ارائه', ta: true, core: true },
+      { key: 'summaryPhase', label: 'مرحله جمع‌بندی', ta: true, core: true },
       { key: 'evaluationPhase', label: 'مرحله ارزشیابی', ta: true },
       { key: 'supplementaryActivities', label: 'فعالیت‌های تکمیلی', ta: true }
     ]
@@ -82,7 +109,7 @@ const SECTIONS: SectionDef[] = [
   {
     title: 'روش تدریس',
     fields: [
-      { key: 'teachingMethod', label: 'روش تدریس' },
+      { key: 'teachingMethod', label: 'روش تدریس', core: true },
       { key: 'teachingAids', label: 'وسایل کمک‌آموزشی' },
       { key: 'evaluationQuestions', label: 'سؤالات ارزشیابی', ta: true },
       { key: 'contentOutline', label: 'طرح محتوا', ta: true },
@@ -94,7 +121,7 @@ const SECTIONS: SectionDef[] = [
     fields: [
       { key: 'quranRefs', label: 'ارجاعات قرآنی (با ویرگول جدا کنید)' },
       { key: 'hadithRefs', label: 'ارجاعات حدیثی (با ویرگول جدا کنید)' },
-      { key: 'sources', label: 'منابع (با ویرگول جدا کنید)' }
+      { key: 'sources', label: 'منابع (با ویرگول جدا کنید)', core: true }
     ]
   },
   {
@@ -155,9 +182,91 @@ const emptyForm = (): PlanForm => ({
 @Component({
   selector: 'app-lesson-plan-form',
   imports: [CommonModule, FormsModule],
+  styles: [
+    `
+      .autosave-chip { font-size: 12px; color: #2e7d32; margin-top: 4px; }
+      .why-card { background: #fbf9f4; }
+      .why-quote { font-size: 14px; line-height: 1.9; }
+      .ai-panel { border: 1px dashed #7e57c2; background: var(--lp-surface-2); border-radius: 10px; padding: 10px 12px; margin-top: 10px; }
+      .ai-head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+      .ai-row { display: flex; gap: 10px; align-items: flex-start; padding: 6px 0; border-top: 1px solid #e5dbf5; flex-wrap: wrap; }
+      .ai-label { font-weight: 600; min-width: 130px; font-size: 13px; }
+      .ai-occupied { color: #b26a00; font-weight: 400; font-size: 12px; }
+      .ai-text { flex: 1; min-width: 220px; font-size: 13px; color: #4527a0; background: var(--lp-surface); border-radius: 6px; padding: 4px 8px; }
+      .why-term { font-size: 12.5px; color: #4b6355; margin: 6px 0 2px; line-height: 1.8; }
+      .why-src { color: var(--lp-muted, #8a8578); font-size: 12px; }
+      .why-toggle {
+        background: none;
+        border: none;
+        color: inherit;
+        cursor: pointer;
+        font: inherit;
+        font-size: 12px;
+        padding: 6px 0 0;
+        opacity: 0.8;
+      }
+      .why-list { margin: 8px 0 0; padding-inline-start: 20px; font-size: 13px; line-height: 2; }
+      .label-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+      .voice-btn {
+        border: 1px solid var(--lp-border, #d7d3ca);
+        background: var(--lp-surface);
+        border-radius: 8px;
+        padding: 3px 10px;
+        font-size: 12px;
+        cursor: pointer;
+      }
+      .voice-btn.rec { border-color: #c62828; color: #c62828; }
+      .done-overlay {
+        position: fixed;
+        inset: 0;
+        background: rgba(20, 18, 14, 0.45);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 60;
+        padding: 16px;
+      }
+      .done-card {
+        background: var(--lp-surface);
+        border-radius: 14px;
+        padding: 20px 22px;
+        max-width: 460px;
+        width: 100%;
+        box-shadow: 0 12px 40px rgba(0, 0, 0, 0.25);
+      }
+      .done-card h3 { margin: 0 0 6px; }
+      .done-count { color: #2e7d32; font-weight: 600; margin: 0 0 8px; }
+      .done-impact { color: #1565c0; margin: 0 0 6px; }
+      .done-prev { background: #f1f8e9; border-right: 3px solid #7cb342; padding: 6px 10px; border-radius: 6px; font-size: 13px; margin: 0 0 6px; }
+      .done-card .field { margin-top: 10px; }
+    `,
+  ],
   template: `
     <div class="page-header">
-      <h1 class="page-title">{{ editId() ? 'ویرایش طرح درس' : 'طرح درس جدید' }}</h1>
+      <div>
+        <h1 class="page-title">{{ editId() ? 'ویرایش طرح درس' : 'طرح درس جدید' }}</h1>
+        <p class="autosave-chip" *ngIf="autoSavedAt()">✓ پیش‌نویس خودکار ذخیره شد ({{ autoSavedAt() }})</p>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:6px;flex-wrap:wrap">
+        <button type="button" class="btn btn-secondary btn-sm" (click)="toggleSimple()">
+          {{ simple() ? 'نمایش همهٔ بخش‌ها' : 'حالت ساده (فقط کادرهای اصلی)' }}
+        </button>
+        <button *ngIf="!editId()" type="button" class="btn btn-secondary btn-sm" (click)="copyFromLast()">
+          📋 از روی آخرین طرح
+        </button>
+      </div>
+    </div>
+
+    <!-- انگیزه: نقل روز + هفت فایدهٔ طرح درس از سند کتاب -->
+    <div class="card why-card" style="margin-top: 12px">
+      <div class="why-quote">{{ quote().text }} <span class="why-src">— {{ quote().source }}</span></div>
+      <div class="why-term">📖 واژۀ تربیتی امروز: «{{ term().term }}» — {{ term().meaning }}</div>
+      <button type="button" class="why-toggle" (click)="toggleWhy()">
+        {{ whyOpen() ? '▾ بستن «چرا طرح درس می‌نویسیم؟»' : '▸ چرا اصلاً طرح درس می‌نویسیم؟' }}
+      </button>
+      <ul class="why-list" *ngIf="whyOpen()">
+        <li *ngFor="let b of benefits()">{{ b }}</li>
+      </ul>
     </div>
 
     <div class="alert alert-error" *ngIf="error()">{{ error() }}</div>
@@ -177,10 +286,30 @@ const emptyForm = (): PlanForm => ({
           </div>
         </div>
         <div style="display: flex; justify-content: flex-start; margin-top: 4px">
-          <button type="button" class="btn btn-secondary btn-sm" [disabled]="aiBusy() || busy() || !form.subject.trim()" (click)="generateWithAi()">
-            {{ aiBusy() ? 'در حال تدوین با AI...' : 'تدوین خودکار با AI' }}
+          <button
+            type="button"
+            class="btn btn-secondary btn-sm"
+            [disabled]="aiBusy() || busy() || !form.subject.trim()"
+            (click)="generateWithAi()"
+          >
+            {{ aiBusy() ? 'در حال فکر کردن…' : '💡 پیشنهاد AI برای حاشیهٔ کار' }}
           </button>
-          <small style="color: var(--lp-muted); margin-right: 10px">با موضوع بالا، فیلدهای خالی را پر می‌کند</small>
+          <small style="color: var(--lp-muted); margin-right: 10px">پیشنهادها را خودت انتخاب می‌کنی؛ مالکیت متن با توست</small>
+        </div>
+        <div class="ai-panel" *ngIf="aiSuggestions().length > 0">
+          <div class="ai-head">
+            <strong>پیشنهاد AI 🖋 — هیچ کادری خودش پر نمی‌شود</strong>
+            <span style="flex: 1"></span>
+            <button type="button" class="btn btn-sm" (click)="applyAllEmpty()">فقط کادرهای خالی را پر کن</button>
+            <button type="button" class="btn btn-secondary btn-sm" (click)="dismissAi()">رد همه</button>
+          </div>
+          <div class="ai-row" *ngFor="let s of aiSuggestions()">
+            <div class="ai-label">{{ s.label }} <span class="ai-occupied" *ngIf="s.hadValue">(کادر پر است)</span></div>
+            <div class="ai-text">{{ s.text }}</div>
+            <button type="button" class="btn btn-secondary btn-sm" (click)="applySuggestion(s)">
+              {{ s.hadValue ? 'جایگزینی' : '➕ افزودن' }}
+            </button>
+          </div>
         </div>
         <div class="grid-2">
           <div class="field">
@@ -201,9 +330,33 @@ const emptyForm = (): PlanForm => ({
         </div>
       </div>
 
+      <!-- بازخورد #۷: واردکردن متن طرح درس از فایل ورد/متن و پیش‌پرکردن کادرها -->
       <div class="card" style="margin-top: 16px">
+        <h3 class="card-title">واردکردن متن (فایل ورد، XMind یا متن آماده)</h3>
+        <p class="import-hint">
+          فایل <strong>.docx</strong>، <strong>.xmind</strong> یا متن طرح درس را بدهید تا کادرهای خالی از روی
+          تیترها (هدف کلی، ارائه، جمع‌بندی، منابع و…) پیش‌پر شود. کادرهای پرشده تغییر نمی‌کنند.
+        </p>
+        <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center">
+          <button type="button" class="btn btn-secondary btn-sm" [disabled]="importBusy()" (click)="fileInput.click()">
+            {{ importBusy() ? 'در حال خواندن…' : '📂 انتخاب فایل ورد / XMind / متن' }}
+          </button>
+          <input #fileInput type="file" accept=".docx,.txt,.md,.xmind" style="display:none" (change)="onImportFile($event)" />
+        </div>
+        <div class="field" style="margin-top: 10px">
+          <label>یا متن را همین‌جا بچسبانید</label>
+          <textarea name="importText" rows="5" [(ngModel)]="importText" placeholder="مثلاً کل متن طرح درس را از فایل ورد کپی کنید…"></textarea>
+          <button type="button" class="btn btn-sm" style="margin-top:6px" [disabled]="!importText.trim()" (click)="applyImportText()">
+            پیش‌پرکردن از متن بالا
+          </button>
+        </div>
+      </div>
+
+      <div class="card" *ngIf="!simple()" style="margin-top: 16px">
         <h3 class="card-title">کتابخانهٔ آموزشی (مطابق حلقهٔ تربیتی شما)</h3>
-        <p class="book-hint" *ngIf="userLoop()">حلقهٔ شما: <strong>{{ userLoop() }}</strong></p>
+        <p class="book-hint" *ngIf="userLoop()">
+          حلقهٔ شما: <strong>{{ userLoop() }}</strong>
+        </p>
         <div class="empty" *ngIf="!booksLoading() && books().length === 0">کتابی برای نمایش موجود نیست.</div>
         <div class="book-list" *ngFor="let b of books()">
           <div class="book-row">
@@ -213,31 +366,49 @@ const emptyForm = (): PlanForm => ({
               <span class="book-loops" *ngIf="b.loops.length"> [{{ b.loops.join('، ') }}]</span>
             </div>
             <div class="book-actions">
-              <button type="button" class="btn btn-secondary btn-sm" (click)="toggleBook(b)">{{ openBookId() === b.id ? 'بستن' : 'مشاهده محتوا' }}</button>
+              <button type="button" class="btn btn-secondary btn-sm" (click)="toggleBook(b)">
+                {{ openBookId() === b.id ? 'بستن' : 'مشاهده محتوا' }}
+              </button>
               <button type="button" class="btn btn-sm" (click)="addBookToSources(b)">افزودن به منابع</button>
             </div>
           </div>
-          <div class="book-content" *ngIf="openBookId() === b.id && bookContents()[b.id]">{{ bookContents()[b.id] }}</div>
+          <div class="book-content" *ngIf="openBookId() === b.id && bookContents()[b.id]">
+            {{ bookContents()[b.id] }}
+          </div>
         </div>
       </div>
 
-      <div class="card" *ngFor="let s of sections" style="margin-top: 16px">
+      <div class="card" *ngFor="let s of visibleSections()" style="margin-top: 16px">
         <h3 class="card-title">{{ s.title }}</h3>
         <div class="grid-2">
-          <div class="field" *ngFor="let f of s.fields">
-            <label>{{ f.label }}</label>
+          <div class="field" *ngFor="let f of visibleFields(s)">
+            <div class="label-row">
+              <label>{{ f.label }}</label>
+              <button
+                *ngIf="f.ta && voiceOk() && VOICE_KEYS.has(f.key)"
+                type="button"
+                class="voice-btn"
+                [class.rec]="listening()"
+                (click)="toggleVoice(f.key)"
+              >
+                {{ listening() ? '🔴 در حال شنیدن… (برای توقف بزنید)' : '🎙 گفتار' }}
+              </button>
+            </div>
             <textarea *ngIf="f.ta" [name]="f.key" [(ngModel)]="form[f.key]"></textarea>
             <input *ngIf="!f.ta" [name]="f.key" [(ngModel)]="form[f.key]" />
           </div>
         </div>
       </div>
 
-      <div class="card" style="margin-top: 16px">
+      <div class="card" *ngIf="!simple()" style="margin-top: 16px">
         <h3 class="card-title">سایر</h3>
         <div class="grid-2">
           <div class="field">
             <label>نوع طرح</label>
-            <input name="planType" [(ngModel)]="form.planType" />
+            <select name="planType" [(ngModel)]="form.planType">
+              <option *ngFor="let o of planTypeOptions; trackBy: trackPlanType" [value]="o.value">{{ o.label }}</option>
+            </select>
+            <p class="hint">این طرح برای چه دوره‌ای نوشته شده؟</p>
           </div>
           <div class="field">
             <label>رویکرد</label>
@@ -259,21 +430,45 @@ const emptyForm = (): PlanForm => ({
         </div>
       </div>
 
-      <div style="display: flex; gap: 10px; margin-top: 18px; justify-content: flex-end">
+      <div style="display: flex; gap: 10px; margin-top: 18px; justify-content: flex-end; flex-wrap: wrap">
         <button type="button" class="btn btn-secondary" (click)="cancel()">انصراف</button>
-        <button class="btn" [disabled]="busy()">{{ editId() ? 'ذخیره تغییرات' : 'ثبت طرح' }}</button>
+        <button *ngIf="!editId()" type="button" class="btn btn-secondary" [disabled]="busy()" (click)="saveDraftLocal()">💾 فعلاً همین؛ ادامه می‌دهم</button>
+        <button type="button" class="btn btn-secondary" [disabled]="busy()" (click)="submitAs('DRAFT')">ذخیره پیش‌نویس</button>
+        <button class="btn" [disabled]="busy()" (click)="submitAs('SUBMITTED')">{{ busy() ? 'در حال ذخیره...' : (editId() ? 'ذخیره تغییرات' : '✓ ثبت طرح') }}</button>
       </div>
     </form>
+
+    <!-- آیین ۳ خطی پایان -->
+    <div class="done-overlay" *ngIf="done()">
+      <div class="done-card">
+        <h3>✓ طرح ثبت شد</h3>
+        <p class="done-count" *ngIf="doneCount() !== null">این {{ toFa(doneCount()!) }}مین طرح شما در این ماه است.</p>
+        <p class="done-impact" *ngIf="doneImpact()">{{ doneImpact() }}</p>
+        <p class="done-prev" *ngIf="prevJournal() as pj">
+          آخرین بازاندیشی‌ات: «{{ pj.next || pj.better }}» — اگر محقق شد، آفرین؛ اگر نشد، همین‌جا نسخهٔ بهتری بنویس.
+        </p>
+        <p class="hint">اختیاری — ده ثانیه وقت بگذار؛ هفتهٔ بعد از همین‌جا ادامه می‌دهی:</p>
+        <div class="field"><label>یک چیز که خوب بود</label><input name="rg" [(ngModel)]="reflectGood" /></div>
+        <div class="field"><label>یک چیز که بهتر شود</label><input name="rb" [(ngModel)]="reflectBetter" /></div>
+        <div class="field"><label>برای هفتهٔ بعد…</label><input name="rn" [(ngModel)]="reflectNext" /></div>
+        <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap">
+          <button type="button" class="btn btn-secondary" (click)="finishJournal(false)">بی‌خیال، فقط برو</button>
+          <button type="button" class="btn" (click)="finishJournal(true)">ثبت بازاندیشی و ادامه</button>
+        </div>
+      </div>
+    </div>
 
     <ng-template #loading>
       <div class="card"><div class="empty">در حال بارگذاری...</div></div>
     </ng-template>
   `
 })
-export class LessonPlanFormComponent implements OnInit {
+export class LessonPlanFormComponent implements OnInit, OnDestroy {
   private readonly auth = inject(AuthService);
+  private readonly feedbackUi = inject(FeedbackUiService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
+  private readonly offline = inject(OfflineQueueService);
 
   readonly sections = SECTIONS;
   readonly editId = signal<number | null>(null);
@@ -287,8 +482,272 @@ export class LessonPlanFormComponent implements OnInit {
   readonly openBookId = signal<number | null>(null);
   readonly bookContents = signal<Record<number, string>>({});
   readonly aiBusy = signal(false);
+  readonly aiSuggestions = signal<AiSuggestion[]>([]);
   readonly info = signal<string | null>(null);
+  // بازخورد #۷: حالت ساده + واردکردن ورد/متن
+  readonly simple = signal(localStorage.getItem('morabbi.plan.simple') === '1');
+  readonly importBusy = signal(false);
+  importText = '';
   form: PlanForm = emptyForm();
+
+  // «نوع طرح»: کشوییِ برچسب‌فارسی. اگر مقدار کهنه‌ای در فهرست نبود، با برچسب «سایر: …» نگه داشته می‌شود.
+  get planTypeOptions(): { value: string; label: string }[] {
+    return buildPlanTypeOptions(this.form.planType);
+  }
+  trackPlanType(_: number, o: { value: string }): string {
+    return o.value;
+  }
+
+  // ——— انگیزه (چرایی + نقل روز) ———
+  readonly quote = signal(
+    pickSituationalQuote('plan', quoteSituationFrom(localStorage.getItem('morabbi.plan.lastSubmit')))
+  );
+  readonly term = signal(pickTerm());
+  readonly benefits = signal<string[]>(PLAN_BENEFITS);
+  readonly whyOpen = signal(localStorage.getItem('morabbi.why.plan') !== '0');
+  toggleWhy(): void {
+    const v = !this.whyOpen();
+    this.whyOpen.set(v);
+    localStorage.setItem('morabbi.why.plan', v ? '1' : '0');
+  }
+
+  // ——— چابکی: پیش‌نویس خودکار + حافظه + کپی از آخرین ———
+  private readonly draftKey = 'morabbi_plan_draft_v1';
+  private lastDraftJson = '';
+  private autoTimer: ReturnType<typeof setInterval> | null = null;
+  readonly autoSavedAt = signal<string | null>(null);
+  readonly toFa = toFaDigits;
+
+  saveDraftLocal(): void {
+    try {
+      const json = JSON.stringify(this.form);
+      localStorage.setItem(this.draftKey, json);
+      this.lastDraftJson = json;
+      this.info.set('پیش‌نویس ذخیره شد؛ هر وقت برگشتی، از همین‌جا ادامه می‌دهی.');
+      this.error.set(null);
+    } catch {
+      this.error.set('ذخیره پیش‌نویس محلی ممکن نشد.');
+    }
+  }
+
+  private loadDraftLocal(): void {
+    try {
+      const raw = localStorage.getItem(this.draftKey);
+      if (!raw) return;
+      const parsed = JSON.parse(raw) as Partial<PlanForm>;
+      this.form = { ...emptyForm(), ...parsed };
+      this.lastDraftJson = raw;
+      this.info.set('پیش‌نویس نیمه‌کاره بازیابی شد.');
+    } catch {
+      // ignore invalid draft
+    }
+  }
+
+  private clearDraftLocal(): void {
+    try {
+      localStorage.removeItem(this.draftKey);
+    } catch {
+      // ignore
+    }
+  }
+
+  private autoTick(): void {
+    if (this.editId() || this.done()) return;
+    const json = JSON.stringify(this.form);
+    if (json === this.lastDraftJson) return;
+    try {
+      localStorage.setItem(this.draftKey, json);
+      this.lastDraftJson = json;
+      const d = new Date();
+      this.autoSavedAt.set(toFaDigits(`${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`));
+    } catch {
+      // ignore
+    }
+  }
+
+  private persistDefaults(): void {
+    try {
+      const f = this.form;
+      localStorage.setItem(
+        'morabbi.plan.defaults',
+        JSON.stringify({
+          branchId: f.branchId,
+          grade: f.grade,
+          sessionCount: f.sessionCount,
+          teachingMethod: f.teachingMethod,
+          planType: f.planType,
+          approach: f.approach,
+          traineeCount: f.traineeCount
+        })
+      );
+    } catch {
+      // ignore
+    }
+  }
+
+  private applyDefaults(): void {
+    try {
+      const raw = localStorage.getItem('morabbi.plan.defaults');
+      if (!raw) return;
+      const d = JSON.parse(raw) as Partial<PlanForm>;
+      this.form = { ...this.form, ...d };
+    } catch {
+      // ignore
+    }
+  }
+
+  /** تنظیمات ثابت را از آخرین طرح برمی‌دارد (متن طرح عمداً کپی نمی‌شود). */
+  copyFromLast(): void {
+    this.auth.getLessonPlans().subscribe({
+      next: (list) => {
+        const uid = this.auth.user()?.id;
+        const mine = list
+          .filter((p) => !this.auth.isStaff() || !uid || p.instructorId === uid)
+          .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+        const last = mine[0];
+        if (!last) {
+          this.info.set('طری برای الگوگیری یافت نشد.');
+          return;
+        }
+        const f = this.form;
+        if (!f.grade && last.grade) f.grade = last.grade;
+        if (f.sessionCount === '1' && last.sessionCount > 1) f.sessionCount = String(last.sessionCount);
+        if (!f.teachingMethod && last.teachingMethod) f.teachingMethod = last.teachingMethod;
+        if (!f.approach && last.approach) f.approach = last.approach;
+        if (f.traineeCount === '0' && last.traineeCount) f.traineeCount = String(last.traineeCount);
+        if (f.branchId == null && last.branchId) f.branchId = last.branchId;
+        this.info.set(`تنظیمات ثابت از «${last.title}» (آخرین طرح) گرفته شد.`);
+      },
+      error: () => this.error.set('دریافت آخرین طرح ممکن نشد.')
+    });
+  }
+
+  // ——— گفتار به متن ———
+  readonly listening = signal(false);
+  private speech: SpeechSession | null = null;
+  /** فقط کادرهای پُرمحتوا دکمهٔ گفتار می‌گیرند تا شلوغ نشود. */
+  readonly VOICE_KEYS = new Set(['contentOutline', 'presentationPhase', 'summaryPhase', 'objectives', 'generalObjective']);
+  voiceOk(): boolean {
+    return speechSupported();
+  }
+
+  toggleVoice(field: keyof PlanForm): void {
+    if (this.listening()) {
+      this.stopSpeech();
+      return;
+    }
+    this.error.set(null);
+    this.speech = startSpeech({
+      onFinal: (t) => {
+        const box = this.form[field];
+        const cur = typeof box === 'string' ? box.trim() : '';
+        (this.form[field] as unknown as string) = cur ? `${cur} ${t}` : t;
+      },
+      onError: (m) => {
+        this.error.set(m);
+        this.listening.set(false);
+      },
+      onEnd: () => this.listening.set(false)
+    });
+    if (this.speech) this.listening.set(true);
+  }
+
+  private stopSpeech(): void {
+    this.speech?.stop();
+    this.speech = null;
+    this.listening.set(false);
+  }
+
+  // ——— آیین پایان ———
+  readonly done = signal(false);
+  readonly doneId = signal<number | null>(null);
+  readonly doneCount = signal<number | null>(null);
+  readonly doneImpact = signal<string | null>(null);
+  readonly prevJournal = signal<JournalEntry | null>(null);
+  reflectGood = '';
+  reflectBetter = '';
+  reflectNext = '';
+
+  finishJournal(save: boolean): void {
+    if (
+      save &&
+      (this.reflectGood.trim() || this.reflectBetter.trim() || this.reflectNext.trim())
+    ) {
+      addJournalEntry({
+        kind: 'plan',
+        title: this.form.title || 'طرح درس',
+        good: this.reflectGood.trim(),
+        better: this.reflectBetter.trim(),
+        next: this.reflectNext.trim()
+      });
+    }
+    this.feedbackUi.nudgeWith('طرح درس ذخیره شد؛ چیزی کم یا مبهم بود؟', {
+      message: 'بازخورد دربارهٔ فرم طرح درس: ',
+      category: 'ux'
+    });
+    this.router.navigate(['/lesson-plans', this.doneId()]);
+  }
+
+  toggleSimple(): void {
+    const v = !this.simple();
+    this.simple.set(v);
+    localStorage.setItem('morabbi.plan.simple', v ? '1' : '0');
+  }
+
+  visibleSections(): SectionDef[] {
+    if (!this.simple()) return this.sections;
+    return this.sections.filter((s) => s.fields.some((f) => f.core));
+  }
+
+  visibleFields(s: SectionDef): FieldDef[] {
+    return this.simple() ? s.fields.filter((f) => f.core) : s.fields;
+  }
+
+  /** فایل ورد / XMind / متن → متن → پیش‌پرکردن. (بازخورد #۳۰: XMind هم اضافه شد) */
+  async onImportFile(ev: Event): Promise<void> {
+    const input = ev.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    this.importBusy.set(true);
+    this.error.set(null);
+    this.info.set(null);
+    try {
+      const name = (file.name || '').toLowerCase();
+      const text = name.endsWith('.xmind') ? await extractXmindText(file) : await extractDocText(file);
+      this.importText = text;
+      this.applyImportText(`فایل «${file.name}»`);
+    } catch (err) {
+      this.error.set(err instanceof Error ? err.message : 'خواندن فایل ممکن نشد.');
+    } finally {
+      this.importBusy.set(false);
+    }
+  }
+
+  applyImportText(source = 'متن واردشده'): void {
+    const fields = this.form as unknown as Record<string, string>;
+    const res = prefillFromText(
+      this.importText,
+      LESSON_PLAN_RULES,
+      (k) => fields[k] ?? '',
+      (k, v) => {
+        fields[k] = v;
+      }
+    );
+    // متنِ بدون تیتر: اگر «طرح محتوا» خالی بود، همان‌جا بریز (بازخورد #۴۵)
+    const leftover = res.leftover.trim();
+    if (leftover.length >= 10 && !fields.contentOutline.trim()) {
+      fields.contentOutline = leftover;
+      res.filled.push('طرح محتوا (متن بدون تیتر)');
+    }
+    if (res.filled.length === 0) {
+      this.info.set(`${source}: فیلد خالیِ قابل‌پرکردنی یافت نشد (تیترهای آشنا در متن نبود).`);
+      return;
+    }
+    const extra = res.skipped.length ? ` — ${res.skipped.length} کادر پر بود و دست‌نخورده ماند.` : '';
+    this.info.set(`${source}: ${res.filled.length} کادر پر شد (${res.filled.join('، ')})${extra} پیش از ذخیره بررسی کنید.`);
+    this.importText = '';
+  }
 
   userLoop(): string | null {
     return this.auth.user()?.trainingLoop ?? null;
@@ -298,10 +757,26 @@ export class LessonPlanFormComponent implements OnInit {
     const idParam = this.route.snapshot.paramMap.get('id');
     const id = idParam ? Number(idParam) : null;
 
+    // وضعیت «بعد از ارزیابی درخشان» — نقل تشویقی همان لحظه
+    if (!this.auth.isStaff()) {
+      this.auth.getMyEvaluationTrend('lesson_plan', 1).subscribe({
+        next: (r) => {
+          const p = (r.points ?? [])[0];
+          if (p && p.percent !== null && p.percent >= 85) {
+            this.quote.set(pickSituationalQuote('plan', 'praised'));
+          }
+        },
+        error: () => {
+          // کارت انگیزه اختیاری است
+        }
+      });
+    }
+
     this.auth.getBranches().subscribe((b) => {
       this.branches.set(b);
       if (!this.editId() && this.auth.user()?.branchId) {
         this.form.branchId = this.auth.user()!.branchId;
+        this.lastDraftJson = JSON.stringify(this.form); // مقدار پیش‌فرض شعبه، «تغییر کاربر» نیست (بازخورد #24)
       }
     });
 
@@ -314,9 +789,41 @@ export class LessonPlanFormComponent implements OnInit {
         error: (err) => this.error.set(err?.error?.message ?? 'خطا در دریافت طرح')
       });
     } else {
+      this.applyDefaults();
+      const fromModel = this.takeModelSeed();
+      if (!fromModel) this.loadDraftLocal();
       this.ready.set(true);
     }
     this.showBranch.set(this.auth.isStaff());
+    // خط مبنا برای خودکارذخیره: بدون تغییر واقعی، «پیش‌نویس ذخیره شد» نمایش داده نشود (بازخورد #۲۴)
+    this.lastDraftJson = JSON.stringify(this.form);
+    this.autoTimer = setInterval(() => this.autoTick(), 10_000);
+  }
+
+  ngOnDestroy(): void {
+    if (this.autoTimer) clearInterval(this.autoTimer);
+    this.stopSpeech();
+  }
+
+  /**
+   * گنجینۀ طرح‌ها: اگر مربی «برداشت از الگو» را زده، طرح کامل در sessionStorage است؛
+   * آن را پیش‌پر می‌کنیم — مالکیت متن با مربی است، الگو فقط استخوان‌بندی می‌دهد.
+   */
+  private takeModelSeed(): boolean {
+    const raw = sessionStorage.getItem('morabbi.plan.modelSeed');
+    if (!raw) return false;
+    sessionStorage.removeItem('morabbi.plan.modelSeed');
+    try {
+      const p = JSON.parse(raw) as LessonPlan;
+      this.fillFromPlan(p);
+      this.form.status = 'DRAFT';
+      const myBranch = this.auth.user()?.branchId;
+      if (myBranch) this.form.branchId = myBranch;
+      this.info.set(`برداشتی از الگوی «${p.title}» — حالا رویش خودت بنویس؛ الگو نقطۀ شروع است، نه اجبار.`);
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   cancel(): void {
@@ -351,7 +858,7 @@ export class LessonPlanFormComponent implements OnInit {
   generateWithAi(): void {
     const subject = this.form.subject.trim();
     if (!subject) {
-      this.error.set('برای تدوین با AI، موضوع را وارد کنید.');
+      this.error.set('برای پیشنهاد AI، موضوع را وارد کنید.');
       return;
     }
     this.aiBusy.set(true);
@@ -364,32 +871,67 @@ export class LessonPlanFormComponent implements OnInit {
           this.error.set('AI طرحی به‌صورت ساختاریافته برنگرداند. دوباره تلاش کنید.');
           return;
         }
-        const filled = this.applyAiPlan(res.plan);
-        this.info.set(filled > 0 ? `${filled} فیلد با AI پر شد. پیش از ذخیره بررسی کنید.` : 'فیلد خالی برای پرکردن با AI یافت نشد.');
+        const sugg = this.collectAiSuggestions(res.plan);
+        if (sugg.length === 0) {
+          this.info.set('AI چیز تازه‌ای نداشت (پاسخ خالی بود).');
+          return;
+        }
+        this.aiSuggestions.set(sugg);
+        this.info.set(`AI ${sugg.length} پیشنهاد داد — هرکدام را که پسندیدی خودت اضافه کن.`);
       },
       error: (err) => {
         this.aiBusy.set(false);
-        this.error.set(err?.error?.message ?? 'خطا در تدوین با AI');
+        this.error.set(err?.error?.message ?? 'خطا در دریافت پیشنهاد AI');
       }
     });
   }
 
-  private applyAiPlan(plan: Record<string, unknown>): number {
-    let filled = 0;
-    for (const key of Object.keys(plan) as (keyof PlanForm)[]) {
+  /**
+   * AI مربی است نه جانشین: پیشنهادها در حاشیه می‌مانند تا مربی انتخاب کند.
+   * مالکیت متن، منبع افتخار و «کفایت» مربی است.
+   */
+  private collectAiSuggestions(plan: Record<string, unknown>): AiSuggestion[] {
+    const labels: Record<string, string> = {};
+    for (const s of this.sections) for (const f of s.fields) labels[f.key] = f.label;
+    const out: AiSuggestion[] = [];
+    for (const key of Object.keys(plan)) {
       const value = plan[key];
       if (value === null || value === undefined) continue;
       const text = Array.isArray(value)
-        ? value.map((x) => String(x).trim()).filter((x) => x.length > 0).join('، ')
+        ? value
+            .map((x) => String(x).trim())
+            .filter((x) => x.length > 0)
+            .join('، ')
         : String(value).trim();
       if (!text) continue;
-      const current = this.form[key];
-      if (typeof current === 'string' && current.trim() === '') {
-        (this.form as unknown as Record<string, unknown>)[key] = text;
-        filled++;
-      }
+      const current = (this.form as unknown as Record<string, unknown>)[key];
+      if (typeof current !== 'string') continue;
+      out.push({ key, label: labels[key] ?? key, text, hadValue: current.trim() !== '' });
     }
-    return filled;
+    return out;
+  }
+
+  applySuggestion(s: AiSuggestion): void {
+    const cur = (this.form as unknown as Record<string, unknown>)[s.key];
+    if (typeof cur === 'string' && cur.trim() !== '' && !confirm(`کادر «${s.label}» پر است. متن فعلی با پیشنهاد AI جایگزین شود؟`)) {
+      return;
+    }
+    (this.form as unknown as Record<string, unknown>)[s.key] = s.text;
+    this.aiSuggestions.update((l) => l.filter((x) => x.key !== s.key));
+  }
+
+  applyAllEmpty(): void {
+    const empties = this.aiSuggestions().filter((s) => !s.hadValue);
+    for (const s of empties) {
+      (this.form as unknown as Record<string, unknown>)[s.key] = s.text;
+    }
+    this.aiSuggestions.update((l) => l.filter((s) => s.hadValue));
+    this.info.set(`${empties.length} کادر خالی با پیشنهاد AI پر شد؛ کادرهای پُر دست‌نخورده ماند.`);
+  }
+
+  dismissAi(): void {
+    this.aiSuggestions.set([]);
+    this.info.set('پیشنهادهای AI رد شد؛ هر وقت خواستی دوباره بگیر.');
   }
 
   addBookToSources(b: BookSummary): void {
@@ -405,7 +947,16 @@ export class LessonPlanFormComponent implements OnInit {
   }
 
   submit(): void {
+    this.submitAs(this.form.status === 'SUBMITTED' ? 'SUBMITTED' : 'DRAFT');
+  }
+
+  submitAs(status: 'DRAFT' | 'SUBMITTED'): void {
     const f = this.form;
+    if (!f.title.trim()) {
+      this.error.set('عنوان طرح الزامی است.');
+      return;
+    }
+    f.status = status;
     const payload: CreateLessonPlanPayload = {
       title: f.title.trim(),
       subject: f.subject || null,
@@ -450,11 +1001,62 @@ export class LessonPlanFormComponent implements OnInit {
 
     this.busy.set(true);
     this.error.set(null);
-    const obs = this.editId() ? this.auth.updateLessonPlan(this.editId()!, payload) : this.auth.createLessonPlan(payload);
+    const obs = this.editId()
+      ? this.auth.updateLessonPlan(this.editId()!, payload)
+      : this.auth.createLessonPlan(payload);
     obs.subscribe({
-      next: (res) => this.router.navigate(['/lesson-plans', res.lessonPlan.id]),
+      next: (res) => {
+        this.clearDraftLocal();
+        this.persistDefaults();
+        this.stopSpeech();
+        if (status === 'SUBMITTED') {
+          this.busy.set(false);
+          this.doneId.set(res.lessonPlan.id);
+          this.done.set(true);
+          localStorage.setItem('morabbi.plan.lastSubmit', new Date().toISOString());
+          const n = res.lessonPlan.traineeCount || 0;
+          const branchName =
+            this.branches().find((b) => b.id === res.lessonPlan.branchId)?.name ||
+            this.auth.user()?.branchName ||
+            null;
+          if (n > 0) {
+            this.doneImpact.set(
+              `برنامۀ این هفته برای ${n} متربی${branchName ? ` در حلقۀ «${branchName}»` : ''} آماده شد ✓`
+            );
+          } else if (branchName) {
+            this.doneImpact.set(`طرح حلقۀ «${branchName}» ثبت شد ✓`);
+          }
+          const pj = latestJournalFor('plan');
+          if (pj) {
+            this.prevJournal.set(pj);
+            if (!this.reflectNext.trim() && pj.next) this.reflectNext = pj.next;
+          }
+          const ym = (res.lessonPlan.createdAt || '').slice(0, 7);
+          if (this.auth.isStaff() || !ym) {
+            this.doneCount.set(null);
+          } else {
+            this.auth.getLessonPlans().subscribe({
+              next: (list) =>
+                this.doneCount.set(list.filter((p) => (p.createdAt || '').slice(0, 7) === ym).length),
+              error: () => this.doneCount.set(null)
+            });
+          }
+          return;
+        }
+        this.feedbackUi.nudgeWith('طرح درس ذخیره شد؛ چیزی کم یا مبهم بود؟', {
+          message: 'بازخورد دربارهٔ فرم طرح درس: ',
+          category: 'ux'
+        });
+        this.router.navigate(['/lesson-plans', res.lessonPlan.id]);
+      },
       error: (err) => {
         this.busy.set(false);
+        if (!this.editId() && status === 'SUBMITTED' && (!navigator.onLine || err?.status === 0)) {
+          this.offline.enqueue('plan', payload as unknown as Record<string, unknown>, f.title || 'طرح بی‌عنوان');
+          this.info.set('اتصال نداری — طرح در صف ماند؛ به‌محض آمدن اینترنت خودش ارسال می‌شود.');
+          setTimeout(() => this.router.navigate(['/lesson-plans']), 1200);
+          return;
+        }
         this.error.set(err?.error?.message ?? 'خطا در ذخیره طرح');
       }
     });
@@ -500,6 +1102,8 @@ export class LessonPlanFormComponent implements OnInit {
       evaluationSelf: p.evaluationSelf ?? '',
       status: p.status ?? 'DRAFT'
     };
+    // خط مبنا بعد از پرشدن فرم بازنشانی شود تا «ذخیره خودکار» بی‌دلیل ظاهر نشود (بازخورد #24)
+    this.lastDraftJson = JSON.stringify(this.form);
     this.ready.set(true);
   }
 

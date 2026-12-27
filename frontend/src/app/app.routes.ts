@@ -37,33 +37,84 @@ export const appRoutes: Routes = [
       },
       {
         path: 'lesson-plans',
-        loadComponent: () => import('./features/lesson-plans/lesson-plans-list.component').then((m) => m.LessonPlansListComponent)
+        loadComponent: () =>
+          import('./features/lesson-plans/lesson-plans-list.component').then((m) => m.LessonPlansListComponent)
       },
       {
         path: 'lesson-plans/new',
-        loadComponent: () => import('./features/lesson-plans/lesson-plan-form.component').then((m) => m.LessonPlanFormComponent)
+        loadComponent: () =>
+          import('./features/lesson-plans/lesson-plan-form.component').then((m) => m.LessonPlanFormComponent)
       },
       {
         path: 'lesson-plans/:id',
-        loadComponent: () => import('./features/lesson-plans/lesson-plan-detail.component').then((m) => m.LessonPlanDetailComponent)
+        loadComponent: () =>
+          import('./features/lesson-plans/lesson-plan-detail.component').then((m) => m.LessonPlanDetailComponent)
       },
       {
         path: 'lesson-plans/:id/edit',
-        loadComponent: () => import('./features/lesson-plans/lesson-plan-form.component').then((m) => m.LessonPlanFormComponent)
+        loadComponent: () =>
+          import('./features/lesson-plans/lesson-plan-form.component').then((m) => m.LessonPlanFormComponent)
+      },
+      {
+        path: 'plan-treasury',
+        loadComponent: () =>
+          import('./features/lesson-plans/plan-treasury.component').then((m) => m.PlanTreasuryComponent)
+      },
+      {
+        // گنجینۀ گزارش‌ها: نام متربی در متن است، پس فقط مدیران وارد می‌شوند
+        path: 'report-treasury',
+        canActivate: [roleGuard('admin', 'manager', 'branch_manager', 'branch_exec_manager')],
+        loadComponent: () =>
+          import('./features/reports/report-treasury.component').then((m) => m.ReportTreasuryComponent)
       },
       {
         path: 'recognition',
         loadComponent: () => import('./features/recognition/recognition.component').then((m) => m.RecognitionComponent)
       },
       {
+        path: 'academy',
+        loadComponent: () => import('./features/academy/academy-courses.component').then((m) => m.AcademyCoursesComponent)
+      },
+      {
+        path: 'academy/course/:id',
+        loadComponent: () => import('./features/academy/academy-course.component').then((m) => m.AcademyCourseComponent)
+      },
+      {
+        path: 'academy/manage',
+        canActivate: [roleGuard('admin', 'manager', 'branch_manager', 'branch_exec_manager', 'evaluator')],
+        loadComponent: () => import('./features/academy/academy-manage.component').then((m) => m.AcademyManageComponent)
+      },
+      {
         path: 'approvals',
-        canActivate: [roleGuard('admin', 'manager', 'branch_manager')],
+        canActivate: [roleGuard('admin', 'manager', 'branch_manager', 'branch_exec_manager')],
         loadComponent: () => import('./features/approvals/approvals.component').then((m) => m.ApprovalsComponent)
+      },
+      {
+        path: 'users',
+        canActivate: [roleGuard('admin', 'manager', 'branch_manager', 'branch_exec_manager')],
+        loadComponent: () => import('./features/users/users-admin.component').then((m) => m.UsersAdminComponent)
       },
       {
         path: 'organization',
         canActivate: [roleGuard('admin', 'manager')],
-        loadComponent: () => import('./features/organization/organization.component').then((m) => m.OrganizationComponent)
+        loadComponent: () =>
+          import('./features/organization/organization.component').then((m) => m.OrganizationComponent)
+      },
+      {
+        path: 'policies',
+        loadComponent: () => import('./features/policies/policies.component').then((m) => m.PoliciesComponent)
+      },
+      {
+        path: 'feedback',
+        loadComponent: () => import('./features/feedback/feedback.component').then((m) => m.FeedbackComponent)
+      },
+      {
+        path: 'guide',
+        loadComponent: () => import('./features/guide/guide.component').then((m) => m.GuideComponent)
+      },
+      {
+        path: 'role-guide',
+        loadComponent: () => import('./features/roles/role-matrix.component').then((m) => m.RoleMatrixComponent)
       },
       {
         path: 'people',
@@ -99,19 +150,23 @@ export const appRoutes: Routes = [
       },
       {
         path: 'daily-tracker',
-        loadComponent: () => import('./features/daily-tracker/daily-tracker.component').then((m) => m.DailyTrackerComponent)
+        loadComponent: () =>
+          import('./features/daily-tracker/daily-tracker.component').then((m) => m.DailyTrackerComponent)
       },
       {
         path: 'methodologies',
-        loadComponent: () => import('./features/methodologies/methodologies.component').then((m) => m.MethodologiesComponent)
+        loadComponent: () =>
+          import('./features/methodologies/methodologies.component').then((m) => m.MethodologiesComponent)
       },
       {
         path: 'methodologies/new',
-        loadComponent: () => import('./features/methodologies/methodology-form.component').then((m) => m.MethodologyFormComponent)
+        loadComponent: () =>
+          import('./features/methodologies/methodology-form.component').then((m) => m.MethodologyFormComponent)
       },
       {
         path: 'methodologies/:id',
-        loadComponent: () => import('./features/methodologies/methodology-form.component').then((m) => m.MethodologyFormComponent)
+        loadComponent: () =>
+          import('./features/methodologies/methodology-form.component').then((m) => m.MethodologyFormComponent)
       },
       {
         path: 'books',
@@ -127,7 +182,8 @@ export const appRoutes: Routes = [
       },
       {
         path: 'quran-verses',
-        loadComponent: () => import('./features/quran-verses/quran-verses.component').then((m) => m.QuranVersesComponent)
+        loadComponent: () =>
+          import('./features/quran-verses/quran-verses.component').then((m) => m.QuranVersesComponent)
       },
       {
         path: 'quran-verses/new',
@@ -148,6 +204,11 @@ export const appRoutes: Routes = [
       {
         path: 'hadiths/:id',
         loadComponent: () => import('./features/hadiths/hadith-form.component').then((m) => m.HadithFormComponent)
+      },
+      {
+        path: 'stt-training',
+        loadComponent: () =>
+          import('./features/stt-training/stt-training.component').then((m) => m.SttTrainingComponent)
       },
       {
         path: 'profile',

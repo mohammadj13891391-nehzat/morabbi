@@ -129,6 +129,16 @@ public class LessonPlan
     [Column(TypeName = "nvarchar(50)")]
     public string Status { get; set; } = "DRAFT";
 
+    /// <summary>
+    /// «طرح الگو» — علامت‌گذاری مدیر برای ورود به گنجینۀ طرح‌ها (بازخورد #۷).
+    /// الگوها به‌جای صفر‌شدن، تکثیر می‌شوند؛ تجربهٔ مربی خوب، سرمایهٔ همه است.
+    /// </summary>
+    public bool IsModel { get; set; }
+
+    /// <summary>چرا الگو شد؟ (یک خط، در اعلان و گنجینه نمایش داده می‌شود)</summary>
+    [Column(TypeName = "nvarchar(500)")]
+    public string? ModelNote { get; set; }
+
     public int? EvaluatorId { get; set; }
 
     [ForeignKey(nameof(EvaluatorId))]

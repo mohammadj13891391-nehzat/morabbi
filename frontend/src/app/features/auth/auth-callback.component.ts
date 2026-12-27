@@ -1,40 +1,44 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
+import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AuthService } from '../../core/services/api.service';
-import { environment } from '../../../environments/environment';
 
+/**
+ * مقصد بازگشت BFF پس از ورود SSO:
+ * آدرس نهایی چیزی است شبیه «.../#/auth/callback?token=...&returnTo=...»
+ * (hash-location؛ پس token در queryParams خودِ route خوانده می‌شود).
+ */
 @Component({
   selector: 'app-auth-callback',
+  imports: [CommonModule],
   template: `
-    <div class="callback-wrap">
-      @if (error()) {
-        <div class="callback-card">
-          <div class="alert alert-error">{{ error() }}</div>
-          <a class="btn" [href]="ssoLoginUrl">تلاش دوباره برای ورود</a>
-        </div>
-      } @else {
-        <p class="callback-msg">در حال ورود...</p>
-      }
+    <div class="cb-wrap">
+      <div class="cb-card" *ngIf="!error()">
+        <div class="cb-spinner"></div>
+        <p>در حال تکمیل ورود…</p>
+      </div>
+      <div class="cb-card" *ngIf="error()">
+        <p class="cb-error">{{ error() }}</p>
+        <button class="cb-btn" (click)="backToLogin()">بازگشت به ورود</button>
+      </div>
     </div>
   `,
   styles: `
-    .callback-wrap {
-      min-height: 100vh;
-      min-height: 100dvh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 20px;
+    .cb-wrap { min-height: 100vh; display: flex; align-items: center; justify-content: center; }
+    .cb-card {
+      background: var(--lp-surface); border-radius: 14px; padding: 34px 40px;
+      text-align: center; box-shadow: 0 8px 30px rgba(0,0,0,.12); min-width: 280px;
     }
-    .callback-card {
-      width: 100%;
-      max-width: 400px;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
+    .cb-spinner {
+      width: 34px; height: 34px; margin: 0 auto 14px; border-radius: 50%;
+      border: 3px solid rgba(0,0,0,.1); border-top-color: var(--lp-primary, #333);
+      animation: cb-spin 0.9s linear infinite;
     }
-    .callback-msg {
-      color: var(--lp-muted);
+    @keyframes cb-spin { to { transform: rotate(360deg); } }
+    .cb-error { color: #c0392b; margin-bottom: 16px; }
+    .cb-btn {
+      background: var(--lp-primary, #333); color: #fff; border: 0; border-radius: 8px;
+      padding: 9px 22px; cursor: pointer; font-family: inherit;
     }
   `
 })
@@ -44,26 +48,34 @@ export class AuthCallbackComponent implements OnInit {
   private readonly auth = inject(AuthService);
 
   readonly error = signal<string | null>(null);
-  readonly ssoLoginUrl = `${environment.apiUrl}/api/auth/login`;
 
   ngOnInit(): void {
-    const token = this.route.snapshot.queryParamMap.get('token');
-    const returnTo = this.route.snapshot.queryParamMap.get('returnTo');
+    const params = this.route.snapshot.queryParamMap;
+    const token = params.get('token');
+    const rawReturn = params.get('returnTo') || '/dashboard';
+    const returnTo = rawReturn.startsWith('/') && !rawReturn.startsWith('//') ? rawReturn : '/dashboard';
+
     if (!token) {
-      this.error.set('توکن ورود در آدرس پیدا نشد.');
+      this.error.set('توکن ورود در پاسخ سرور یافت نشد.');
       return;
     }
 
-    this.auth.completeSsoLogin(token).subscribe({
-      next: () => this.router.navigate([this.safeReturnTo(returnTo)]),
+    // توکن را می‌گذاریم تا interceptor هنگام me() آن را ارسال کند.
+    this.auth.adoptLocalToken(token);
+    this.auth.me().subscribe({
+      next: (user) => {
+        this.auth.storeSession(token, user);
+        // ناوبری با array-path تا با hash-location سازگار بماند.
+        this.router.navigate([returnTo]);
+      },
       error: () => {
-        this.auth.logout();
-        this.error.set('ورود ناموفق بود. لطفاً دوباره تلاش کنید.');
+        this.auth.dropLocalToken();
+        this.error.set('اعتبارسنجی نشست ناموفق بود. دوباره وارد شوید.');
       }
     });
   }
 
-  private safeReturnTo(value: string | null): string {
-    return value && value.startsWith('/') && !value.startsWith('//') ? value : '/dashboard';
+  backToLogin(): void {
+    this.router.navigate(['/login']);
   }
 }

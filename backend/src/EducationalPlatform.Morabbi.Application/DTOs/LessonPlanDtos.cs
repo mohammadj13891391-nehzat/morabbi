@@ -1,3 +1,6 @@
+using EducationalPlatform.Morabbi.Application.Serialization;
+using System.Text.Json.Serialization;
+
 namespace EducationalPlatform.Morabbi.Application.DTOs;
 
 public record CreateLessonPlanRequest(
@@ -7,6 +10,7 @@ public record CreateLessonPlanRequest(
     string? Grade,
     int? SessionCount,
     string? GeneralObjective,
+    [property: JsonConverter(typeof(JsonStringListConverter))]
     string? Objectives,
     string? BehavioralObjectives,
     string? SubHeadings,
@@ -23,8 +27,11 @@ public record CreateLessonPlanRequest(
     string? EvaluationQuestions,
     string? ContentOutline,
     string? EvaluationMethod,
+    [property: JsonConverter(typeof(JsonStringListConverter))]
     string? QuranRefs,
+    [property: JsonConverter(typeof(JsonStringListConverter))]
     string? HadithRefs,
+    [property: JsonConverter(typeof(JsonStringListConverter))]
     string? Sources,
     string? PlanType,
     string? Approach,
@@ -46,6 +53,7 @@ public record UpdateLessonPlanRequest(
     string? Grade,
     int? SessionCount,
     string? GeneralObjective,
+    [property: JsonConverter(typeof(JsonStringListConverter))]
     string? Objectives,
     string? BehavioralObjectives,
     string? SubHeadings,
@@ -62,8 +70,11 @@ public record UpdateLessonPlanRequest(
     string? EvaluationQuestions,
     string? ContentOutline,
     string? EvaluationMethod,
+    [property: JsonConverter(typeof(JsonStringListConverter))]
     string? QuranRefs,
+    [property: JsonConverter(typeof(JsonStringListConverter))]
     string? HadithRefs,
+    [property: JsonConverter(typeof(JsonStringListConverter))]
     string? Sources,
     string? PlanType,
     string? Approach,
@@ -80,3 +91,6 @@ public record UpdateLessonPlanRequest(
 );
 
 public record ReturnLessonPlanRequest(string? Comment);
+
+/// <summary>علامت «طرح الگو» (فقط مدیران) — یک خط هم بگوید چرا الگو است.</summary>
+public record MarkModelRequest(string? Note);

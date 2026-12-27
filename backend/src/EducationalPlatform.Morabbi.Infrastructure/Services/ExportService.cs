@@ -1,6 +1,8 @@
+using EducationalPlatform.Morabbi.Application.Constants;
 using System.Globalization;
 using System.Text;
 using EducationalPlatform.Morabbi.Application.Interfaces;
+using EducationalPlatform.Morabbi.Application.Serialization;
 using EducationalPlatform.Morabbi.Domain.Entities;
 using EducationalPlatform.Morabbi.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
@@ -69,15 +71,15 @@ public class ExportService : IExportService
 
     // ===== CSV =====
 
-    public async Task<ExportFile> GetCsvAsync(string type, int? userId, string? role, int? branchId)
+    public async Task<ExportFile> GetCsvAsync(string type, int? userId, string? role, int[]? branchIds)
     {
         _loggerStatic ??= _logger;
         var (csv, filename) = type switch
         {
             "evaluations" => (await BuildEvaluationsCsvAsync(), "evaluations-export.csv"),
             "recognitions" => (await BuildRecognitionsCsvAsync(), "recognitions-export.csv"),
-            "lesson-plans" => (await BuildLessonPlansCsvAsync(userId, role, branchId), "lesson-plans-export.csv"),
-            _ => (await BuildReportsCsvAsync(userId, role, branchId), "reports-export.csv")
+            "lesson-plans" => (await BuildLessonPlansCsvAsync(userId, role, branchIds), "lesson-plans-export.csv"),
+            _ => (await BuildReportsCsvAsync(userId, role, branchIds), "reports-export.csv")
         };
         var bytes = new byte[] { 0xEF, 0xBB, 0xBF };
         return new ExportFile(
@@ -86,21 +88,24 @@ public class ExportService : IExportService
             "text/csv; charset=utf-8");
     }
 
-    private async Task<string> BuildReportsCsvAsync(int? userId, string? role, int? branchId)
+    private async Task<string> BuildReportsCsvAsync(int? userId, string? role, int[]? branchIds)
     {
         List<DailyReport> reports;
-        if (role is "coach" or "instructor_assistant" && userId is not null)
+        if (RoleNames.CoachLike.Contains(role) && userId is not null)
         {
             reports = await _db.DailyReports
                 .Include(r => r.Instructor).Include(r => r.Branch)
                 .Where(r => r.InstructorId == userId)
                 .OrderByDescending(r => r.CreatedAt).Take(500).ToListAsync();
         }
-        else if (role == "branch_manager" && branchId is not null)
+        else if (RoleNames.BranchAdmins.Contains(role))
         {
+            // Empty-safe: مدیران شعبهٔ بی‌شعبه نباید خروجی سراسری بگیرند.
+            var ids = branchIds ?? Array.Empty<int>();
+            var any = ids.Length > 0;
             reports = await _db.DailyReports
                 .Include(r => r.Instructor).Include(r => r.Branch)
-                .Where(r => r.BranchId == branchId)
+                .Where(r => any && ids.Contains(r.BranchId))
                 .OrderByDescending(r => r.CreatedAt).Take(500).ToListAsync();
         }
         else
@@ -120,18 +125,21 @@ public class ExportService : IExportService
         return sb.ToString();
     }
 
-    private async Task<string> BuildLessonPlansCsvAsync(int? userId, string? role, int? branchId)
+    private async Task<string> BuildLessonPlansCsvAsync(int? userId, string? role, int[]? branchIds)
     {
         var query = _db.LessonPlans
             .Include(p => p.Instructor).Include(p => p.Branch)
             .AsQueryable();
-        if (role is "coach" or "instructor_assistant" && userId is not null)
+        if (RoleNames.CoachLike.Contains(role) && userId is not null)
         {
             query = query.Where(p => p.InstructorId == userId);
         }
-        else if (role == "branch_manager" && branchId is not null)
+        else if (RoleNames.BranchAdmins.Contains(role))
         {
-            query = query.Where(p => p.BranchId == branchId);
+            // Empty-safe: بدون شعبه، خروجی خالی می‌ماند (نه سراسری).
+            var ids = branchIds ?? Array.Empty<int>();
+            var any = ids.Length > 0;
+            query = query.Where(p => any && ids.Contains(p.BranchId));
         }
         var plans = await query.OrderByDescending(p => p.CreatedAt).Take(500).ToListAsync();
 
@@ -281,7 +289,7 @@ public class ExportService : IExportService
                     MetaRow(col, "تعداد جلسات", plan.SessionCount.ToString(), ff);
                     MetaRow(col, "وضعیت", plan.Status, ff);
                     Section(col, "هدف کلی", plan.GeneralObjective, ff);
-                    Section(col, "اهداف جزئی", plan.Objectives, ff);
+                    Section(col, "اهداف جزئی", JsonList.ToDisplay(plan.Objectives), ff);
                     Section(col, "اهداف رفتاری", plan.BehavioralObjectives, ff);
                     Section(col, "پیش‌نیازها", plan.Prerequisites, ff);
                     Section(col, "ارزشیابی تشخیصی", plan.DiagnosticEvaluation, ff);
@@ -293,7 +301,7 @@ public class ExportService : IExportService
                     Section(col, "فعالیت‌های تکمیلی", plan.SupplementaryActivities, ff);
                     Section(col, "روش تدریس", plan.TeachingMethod, ff);
                     Section(col, "وسایل آموزشی", plan.TeachingAids, ff);
-                    Section(col, "منابع", plan.Sources, ff);
+                    Section(col, "منابع", JsonList.ToDisplay(plan.Sources), ff);
                     Section(col, "نتیجه ارزیاب", plan.EvaluationResult, ff);
                 });
                 PageFooter(page, ff);
@@ -303,7 +311,7 @@ public class ExportService : IExportService
         return new ExportFile(pdf, $"lesson-plan-{planId}.pdf", "application/pdf");
     }
 
-    public async Task<ExportFile> GetMonthlyPdfAsync(int year, int month, int? branchId, bool isStaff)
+    public async Task<ExportFile> GetMonthlyPdfAsync(int year, int month, int[]? branchIds, bool isStaff)
     {
         var startUtc = PersianMonthStart(year, month).ToUniversalTime();
         var (nextYear, nextMonth) = month == 12 ? (year + 1, 1) : (year, month + 1);
@@ -312,7 +320,7 @@ public class ExportService : IExportService
         var query = _db.DailyReports
             .Include(r => r.Instructor).Include(r => r.Branch)
             .Where(r => r.Date >= startUtc && r.Date < endUtc);
-        if (branchId is not null) query = query.Where(r => r.BranchId == branchId);
+        if (branchIds is { Length: > 0 }) query = query.Where(r => branchIds.Contains(r.BranchId));
         var reports = await query.OrderBy(r => r.Date).Take(200).ToListAsync();
 
         var monthName = PersianMonthName(month);
