@@ -9,6 +9,7 @@ import { environment } from '../../../environments/environment';
   styles: `
     .login-redirect {
       min-height: 100vh;
+      min-height: 100dvh;
       display: flex;
       align-items: center;
       justify-content: center;

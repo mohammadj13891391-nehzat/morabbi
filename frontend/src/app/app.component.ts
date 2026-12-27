@@ -16,7 +16,19 @@ interface GsGroup {
   imports: [CommonModule, FormsModule, RouterOutlet, RouterLink, RouterLinkActive],
   template: `
     <div class="shell">
-      <aside class="sidebar" *ngIf="auth.isAuthenticated()">
+      <header class="mobile-bar" *ngIf="auth.isAuthenticated()">
+        <button
+          type="button"
+          class="menu-btn"
+          (click)="menuOpen.set(!menuOpen())"
+          [attr.aria-expanded]="menuOpen()"
+          aria-label="باز و بستن منو"
+        >☰</button>
+        <span class="mobile-brand">مربی</span>
+        <span class="mobile-user" *ngIf="auth.user()">{{ auth.user()!.name }}</span>
+      </header>
+      <div class="sidebar-backdrop" *ngIf="menuOpen()" (click)="menuOpen.set(false)"></div>
+      <aside class="sidebar" [class.open]="menuOpen()" *ngIf="auth.isAuthenticated()">
         <div class="brand">
           <span class="brand-title">مربی</span>
           <span class="brand-sub">سامانه تربیت مربیان</span>
@@ -46,7 +58,7 @@ interface GsGroup {
           </div>
         </div>
 
-        <nav class="nav">
+        <nav class="nav" (click)="menuOpen.set(false)">
           <a routerLink="/dashboard" routerLinkActive="active">
             <span class="ico">◈</span> داشبورد
           </a>
@@ -114,6 +126,7 @@ interface GsGroup {
     .shell {
       display: flex;
       min-height: 100vh;
+      min-height: 100dvh;
     }
     .sidebar {
       width: 240px;
@@ -261,12 +274,85 @@ interface GsGroup {
       padding: 26px;
       min-width: 0;
     }
+    .mobile-bar,
+    .sidebar-backdrop {
+      display: none;
+    }
     @media (max-width: 800px) {
       .shell {
         flex-direction: column;
       }
+      .mobile-bar {
+        position: sticky;
+        top: 0;
+        z-index: 60;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        min-height: 56px;
+        padding: 8px 14px;
+        background: var(--lp-sidebar);
+        color: #fff;
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18);
+      }
+      .menu-btn {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 40px;
+        height: 40px;
+        flex-shrink: 0;
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        border-radius: 9px;
+        background: rgba(255, 255, 255, 0.08);
+        color: #fff;
+        font-size: 19px;
+      }
+      .mobile-brand {
+        font-size: 18px;
+        font-weight: 700;
+      }
+      .mobile-user {
+        margin-inline-start: auto;
+        max-width: 50%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-size: 12px;
+        opacity: 0.8;
+      }
       .sidebar {
-        width: 100%;
+        position: fixed;
+        inset-block: 0;
+        inset-inline-start: 0;
+        z-index: 80;
+        width: min(300px, 86vw);
+        transform: translateX(100%);
+        transition: transform 0.2s ease;
+        box-shadow: -8px 0 30px rgba(0, 0, 0, 0.3);
+      }
+      .sidebar.open {
+        transform: translateX(0);
+      }
+      .sidebar .brand {
+        display: none;
+      }
+      .nav {
+        padding-top: 10px;
+      }
+      .nav a {
+        padding: 12px;
+        font-size: 15px;
+      }
+      .sidebar-backdrop {
+        display: block;
+        position: fixed;
+        inset: 0;
+        z-index: 70;
+        background: rgba(0, 0, 0, 0.45);
+      }
+      .main {
+        padding: 16px 14px 28px;
       }
     }
   `
@@ -274,6 +360,7 @@ interface GsGroup {
 export class AppComponent {
   readonly auth = inject(AuthService);
   readonly roleLabel = roleLabelFn;
+  readonly menuOpen = signal(false);
 
   gq = '';
   readonly gsFocus = signal(false);
