@@ -24,6 +24,15 @@ public class BranchController : MorabbiControllerBase
         return Ok(await _branchService.GetAllAsync());
     }
 
+    /// <summary>Public branch list used by the login/registration screens.</summary>
+    [HttpGet("public")]
+    [AllowAnonymous]
+    public async Task<IActionResult> GetPublic()
+    {
+        var branches = await _branchService.GetAllAsync();
+        return Ok(branches.Select(b => new { b.Id, b.Name, b.Code }));
+    }
+
     [HttpGet("{id}")]
     public async Task<IActionResult> GetById(int id)
     {
