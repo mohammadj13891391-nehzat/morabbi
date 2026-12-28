@@ -198,7 +198,7 @@ public sealed class Otuh2BffService
             var body = await response.Content.ReadAsStringAsync(cancellationToken);
             if (!response.IsSuccessStatusCode)
             {
-                _logger.LogWarning("otuh2 token exchange failed: {Status}", (int)response.StatusCode);
+                _logger.LogWarning("otuh2 token exchange failed: {Status} body: {Body}", (int)response.StatusCode, body);
                 return (null, "کد ورود در سرویس احراز هویت پذیرفته نشد (منقضی یا نامعتبر).");
             }
 
