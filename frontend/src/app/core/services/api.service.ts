@@ -9,6 +9,8 @@ import {
   ApproveUserPayload,
   Attendance,
   AuthUserDto,
+  LoginResponse,
+  RegisterPayload,
   BookDetail,
   BookSummary,
   CreateBookPayload,
@@ -58,7 +60,6 @@ import {
   FeedbackVoteResult,
   GlobalSearchResult,
   LessonPlan,
-  LoginResponse,
   Maktab,
   Methodology,
   MorabbiHadith,
@@ -69,7 +70,6 @@ import {
   PointTransaction,
   QuranVerse,
   Recognition,
-  RegisterPayload,
   SearchResults,
   SetAttendancePayload,
   UpdateBranchPayload,
@@ -186,6 +186,19 @@ export class AuthService {
 
   get token(): string | null {
     return localStorage.getItem(TOKEN_KEY);
+  }
+
+  // Called by the OAuth2 callback route: persists the token handed over by the
+  // backend, then loads the current user before the SPA continues.
+  completeSsoLogin(token: string): Observable<AuthUserDto> {
+    localStorage.setItem(TOKEN_KEY, token);
+    this.isAuthenticated.set(true);
+    return this.me().pipe(
+      tap((user) => {
+        localStorage.setItem(USER_KEY, JSON.stringify(user));
+        this.user.set(user);
+      })
+    );
   }
 
   /** ذخیره نشست پس از بازگشت از ورود SSO (توکن محلی صادرشده توسط BFF). */
@@ -995,6 +1008,13 @@ export class AuthService {
     this.clearScoped();
     this.user.set(null);
     this.isAuthenticated.set(false);
+  }
+
+  // Clears the local session and ends the OAuth2 session as well, otherwise
+  // the SSO provider would silently log the user back in.
+  ssoLogout(): void {
+    this.logout();
+    window.location.href = `${this.base}/api/auth/otuh2/logout`;
   }
 
   hasRole(...roles: string[]): boolean {

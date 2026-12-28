@@ -33,7 +33,7 @@
 - `api.service.ts`: ~۶۵ روش، توکن در localStorage، `hasRole()` case-insensitive
 
 ### احراز هویت
-- بکند: LocalAuth HMAC (dev) + OIDC OTUH2 (production) — توکن `at+jwt`
+- بکند: LocalAuth HMAC (dev) + OIDC OAUTH2 (production) — توکن `at+jwt`
 - حساب‌های demo: `09120000001` admin / `09120000002` manager / `09120000003` branch_manager / `09120000004` evaluator / `09120000005` coach — همه `password123`
 - CORS: :4210/:4201/:3010 ✅
 

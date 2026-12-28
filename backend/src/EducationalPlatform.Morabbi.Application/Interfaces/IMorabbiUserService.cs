@@ -22,6 +22,7 @@ public interface IMorabbiUserService
     Task<AuthUserDto?> FindByIdAsync(int id);
     Task<MorabbiUser?> FindByPhoneAsync(string phone);
     Task<MorabbiUser?> FindByOidcSubjectAsync(string subject);
+    Task<MorabbiUser?> FindByNationalIdAsync(string nationalId);
     Task<List<AuthUserDto>> GetAllAsync();
     Task<MorabbiUser> CreateFromOidcAsync(string subject, string role, string? name = null);
     Task UpdateRoleFromClaimsAsync(int userId, string role);

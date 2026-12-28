@@ -170,7 +170,6 @@ builder.Services.AddHostedService<TrainingReportJob>();
 builder.Services.AddScoped<SampleDataSeeder>();
 
 builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddOpenApi();
 
 builder.Services.AddRateLimiter(options =>
 {
@@ -252,12 +251,31 @@ app.UseAuthentication();
 app.UseMiddleware<MorabbiSyncMiddleware>();
 app.UseAuthorization();
 app.MapControllers();
-app.MapOpenApi("/openapi/v1.json");
 
 using (var scope = app.Services.CreateScope())
 {
     var logger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("Startup");
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+
+    // TEMP REPAIR HOOK - remove after use
+    var repairFile = Path.Combine(AppContext.BaseDirectory, "repair.sql");
+    if (File.Exists(repairFile))
+    {
+        try
+        {
+            foreach (var batch in File.ReadAllText(repairFile).Split("GO", StringSplitOptions.RemoveEmptyEntries))
+            {
+                var sqlText = batch.Trim();
+                if (sqlText.Length > 0) db.Database.ExecuteSqlRaw(sqlText);
+            }
+            File.Move(repairFile, repairFile + ".done", overwrite: true);
+            logger.LogInformation("DIAG repair applied");
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "DIAG repair failed: {msg}", ex.Message);
+        }
+    }
 
     if (args.Contains("--seed"))
     {
@@ -313,7 +331,9 @@ using (var scope = app.Services.CreateScope())
     // بازتولید یکباری (idempotent): شعبهٔ اصلیِ کاربران موجود → جدول پیوت Morabbi_user_branches
     // تا منطق چندشعبگی با داده‌های قدیمی هم‌ساز بماند.
     var seeder = scope.ServiceProvider.GetRequiredService<SampleDataSeeder>();
-    await seeder.SeedAsync();
+    try
+    {
+        await seeder.SeedAsync();
     db.Database.ExecuteSqlRaw(
         @"INSERT INTO morabbi.Morabbi_user_branches (UserId, BranchId, CreatedAt)
           SELECT u.Id, u.BranchId, SYSUTCDATETIME()
@@ -321,6 +341,11 @@ using (var scope = app.Services.CreateScope())
           WHERE u.BranchId IS NOT NULL
             AND NOT EXISTS (SELECT 1 FROM morabbi.Morabbi_user_branches ub
                             WHERE ub.UserId = u.Id AND ub.BranchId = u.BranchId)");
+    }
+    catch (Exception ex)
+    {
+        logger.LogError(ex, "Seeding failed - app will start anyway: {msg}", ex.Message);
+    }
 }
 
 app.Run();

@@ -451,3 +451,88 @@ table.lp-table {
     grid-template-columns: 1fr;
   }
 }
+
+@media (max-width: 640px) {
+  body {
+    overflow-x: hidden;
+  }
+
+  /* 16px keeps iOS Safari from zooming the page when a field is focused. */
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+
+  .card {
+    padding: 14px;
+  }
+
+  .page-header {
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+
+  .page-title {
+    font-size: 18px;
+  }
+
+  .toolbar {
+    width: 100%;
+    gap: 8px;
+  }
+
+  .toolbar select,
+  .toolbar input {
+    flex: 1 1 100%;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .btn {
+    min-height: 40px;
+  }
+
+  .btn-sm {
+    min-height: 32px;
+  }
+
+  .kv {
+    grid-template-columns: 1fr;
+    row-gap: 2px;
+  }
+
+  .kv dt {
+    margin-top: 8px;
+  }
+
+  .tabs {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .tabs button {
+    flex: 0 0 auto;
+    white-space: nowrap;
+    padding: 10px 12px;
+  }
+
+  table.lp-table {
+    display: block;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .book-row {
+    flex-wrap: wrap;
+  }
+
+  .book-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+
+  .alert {
+    padding: 10px 12px;
+  }
+}

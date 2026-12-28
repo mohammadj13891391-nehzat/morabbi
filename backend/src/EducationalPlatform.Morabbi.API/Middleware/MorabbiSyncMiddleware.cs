@@ -27,13 +27,14 @@ public class MorabbiSyncMiddleware
                 {
                     var userService = scope.ServiceProvider.GetRequiredService<IMorabbiUserService>();
                     var user = await userService.FindByPhoneAsync(sub)
-                        ?? await userService.FindByOidcSubjectAsync(sub);
+                        ?? await userService.FindByOidcSubjectAsync(sub)
+                        ?? await userService.FindByNationalIdAsync(sub);
 
                     if (user is null)
                     {
                         var role = context.User.FindAll("role").FirstOrDefault()?.Value ?? "coach";
                         user = await userService.CreateFromOidcAsync(sub, role);
-                        _logger.LogInformation("👤 کاربر جدید از OTUH2 ایجاد شد: {Subject}", sub);
+                        _logger.LogInformation("👤 کاربر جدید از OAUTH2 ایجاد شد: {Subject}", sub);
                     }
 
                     // همگام‌سازی یک‌طرفه فقط برای توکن‌های تک‌نقشیِ کاربران نهضت‌پلاس (OTUH2).

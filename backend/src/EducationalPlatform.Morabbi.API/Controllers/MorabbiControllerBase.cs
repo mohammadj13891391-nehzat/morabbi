@@ -23,7 +23,8 @@ public abstract class MorabbiControllerBase : ControllerBase
         var sub = User.FindFirst("sub")?.Value;
         if (string.IsNullOrEmpty(sub)) return null;
         return await _userService.FindByPhoneAsync(sub)
-            ?? await _userService.FindByOidcSubjectAsync(sub);
+            ?? await _userService.FindByOidcSubjectAsync(sub)
+            ?? await _userService.FindByNationalIdAsync(sub);
     }
 
     /// <summary>همۀ نقش‌های توکن (نقش اصلی + نقش دوم تأییدشده). JWT می‌تواند چند claim «role» داشته باشد.</summary>
