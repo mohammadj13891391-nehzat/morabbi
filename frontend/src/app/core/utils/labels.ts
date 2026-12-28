@@ -275,7 +275,7 @@ export function parseJsonList(raw: string | null | undefined): string[] {
 }
 
 function splitList(text: string): string[] {
-  let inner = text.trim().replace(/^\[/, '').replace(/\]$/, '');
+  const inner = text.trim().replace(/^\[/, '').replace(/\]$/, '');
   return inner
     .split(/[،,؛;\n]/)
     .map((s) => s.trim().replace(/^["']|["']$/g, ''))
