@@ -43,13 +43,14 @@ public class Otuh2AuthController : ControllerBase
 
         var state = Otuh2BffService.CreateState();
         _bff.WriteStateCookie(HttpContext, state, SanitizeReturnTo(returnTo));
-        return Redirect(_bff.BuildAuthorizeUrl(Request, state));
+        return Redirect(_bff.BuildLoginUiUrl(Request, state, SanitizeReturnTo(returnTo)));
     }
 
     /// <summary>بازگشت otuh2: بررسی state، مبادلهٔ کد، صدور توکن محلی، ریدایرکت به فرانت.</summary>
     [HttpGet("otuh2/callback")]
     public async Task<IActionResult> Callback(
-        [FromQuery] string? code, [FromQuery] string? state, CancellationToken cancellationToken)
+        [FromQuery] string? code, [FromQuery(Name = "access_token")] string? accessToken,
+        [FromQuery] string? state, CancellationToken cancellationToken)
     {
         if (!_bff.IsEnabled)
         {
@@ -62,12 +63,21 @@ public class Otuh2AuthController : ControllerBase
         {
             return Fail("نشست ورود نامعتبر یا منقضی شده است. دوباره تلاش کنید.");
         }
-        if (string.IsNullOrEmpty(code))
+        OidcUserProfile? profile;
+        string? exchangeError;
+        if (!string.IsNullOrEmpty(accessToken))
+        {
+            // login UI handed back a token instead of a code
+            (profile, exchangeError) = await _bff.FetchUserInfoAsync(accessToken, cancellationToken);
+        }
+        else if (!string.IsNullOrEmpty(code))
+        {
+            (profile, exchangeError) = await _bff.ExchangeCodeAsync(code, Request, cancellationToken);
+        }
+        else
         {
             return Fail("سرویس احراز هویت کدی بازنگرداند؛ ورود ناموفق بود.");
         }
-
-        var (profile, exchangeError) = await _bff.ExchangeCodeAsync(code, Request, cancellationToken);
         if (profile is null)
         {
             return Fail(exchangeError ?? "تبادل کد با سرویس احراز هویت ناموفق بود.");
@@ -90,7 +100,10 @@ public class Otuh2AuthController : ControllerBase
         }
 
         var separator = _bff.FrontendCallbackUrl.Contains('?') ? '&' : '?';
-        var url = $"{_bff.FrontendCallbackUrl}{separator}token={Uri.EscapeDataString(result.Token)}";
+        // Prefer the OAuth2 access token (validated by userinfo) over the locally
+        // minted JWT: the API accepts it via its OIDC authority configuration.
+        var handoffToken = !string.IsNullOrEmpty(accessToken) ? accessToken : result.Token;
+        var url = $"{_bff.FrontendCallbackUrl}{separator}token={Uri.EscapeDataString(handoffToken)}";
         if (saved.ReturnTo is not null)
         {
             url += $"&returnTo={Uri.EscapeDataString(saved.ReturnTo)}";
