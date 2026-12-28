@@ -70,6 +70,63 @@ public sealed class Otuh2BffService
         $"&state={Uri.EscapeDataString(state)}";
 
     /// <summary>
+    /// آدرس صفحهٔ ورود otuh2 برای این درخواست؛ پس از ورود، کاربر با access_token
+    /// به callback خودمان برمی‌گردد.
+    /// </summary>
+    public string BuildLoginUiUrl(HttpRequest request, string state, string? returnTo)
+    {
+        var callback = GetRedirectUri(request)
+            + (GetRedirectUri(request).Contains('?') ? "&" : "?")
+            + "state=" + Uri.EscapeDataString(state);
+        if (!string.IsNullOrEmpty(returnTo))
+            callback += "&returnTo=" + Uri.EscapeDataString(returnTo);
+        return $"{Authority}/auth/login?returnUrl={Uri.EscapeDataString(callback)}";
+    }
+
+    /// <summary>
+    /// توکن بازگشتی از صفحهٔ ورود را با userinfo سمت otuh2 اعتبارسنجی می‌کند
+    /// (امضا/انقضا/نشست همان‌جا بررسی می‌شود) و پروفایل کاربر را برمی‌گرداند.
+    /// </summary>
+    public async Task<(OidcUserProfile? Profile, string? Error)> FetchUserInfoAsync(string accessToken, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var client = _httpClientFactory.CreateClient("otuh2");
+            client.Timeout = TimeSpan.FromSeconds(_configuration.GetValue<int?>("Otuh2Bff:TimeoutSeconds") ?? 15);
+
+            using var request = new HttpRequestMessage(HttpMethod.Get, $"{Authority}/connect/userinfo");
+            request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", accessToken);
+            using var response = await client.SendAsync(request, cancellationToken);
+            if (!response.IsSuccessStatusCode)
+            {
+                _logger.LogWarning("otuh2 userinfo failed: {Status}", (int)response.StatusCode);
+                return (null, "کد ورود در سرویس احراز هویت پذیرفته نشد (منقضی یا نامعتبر).");
+            }
+
+            using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken));
+            var root = doc.RootElement;
+            var sub = root.TryGetProperty("sub", out var subEl) ? subEl.GetString() : null;
+            if (string.IsNullOrEmpty(sub))
+                return (null, "claim «sub» در پاسخ سرویس احراز هویت یافت نشد.");
+
+            var name = root.TryGetProperty("name", out var nameEl) ? nameEl.GetString() : null;
+            var roles = new List<string>();
+            if (root.TryGetProperty("roles", out var rolesEl) && rolesEl.ValueKind == JsonValueKind.Array)
+                foreach (var r in rolesEl.EnumerateArray())
+                    if (r.GetString() is { Length: > 0 } v) roles.Add(v);
+            if (root.TryGetProperty("role", out var roleEl) && roleEl.GetString() is { Length: > 0 } single)
+                roles.Add(single);
+
+            return (new OidcUserProfile(sub, name, sub, roles.FirstOrDefault(), roles), null);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
+        {
+            _logger.LogWarning(ex, "otuh2 userinfo error");
+            return (null, "سرویس احراز هویت در دسترس نیست؛ لطفاً دوباره تلاش کنید.");
+        }
+    }
+
+    /// <summary>
     /// آدرس end-session otuh2: نشست SSO نهضت را در مرورگر می‌بندد.
     /// post_logout_redirect_uri برای این کلاینت ثبت نشده، پس فقط ناوبری top-level انجام می‌شود
     /// (بدون پارامتر بازگشت؛ otuh2 خودش بعد از خروج به ریشهٔ سایت خودش می‌رود).
