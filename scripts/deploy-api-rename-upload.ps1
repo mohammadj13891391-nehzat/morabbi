@@ -2,6 +2,7 @@
     [string]$LocalDir  = 'D:\morabbi\publish\api',
     [string]$RemoteRoot = 'httpdocs/api',
     [string]$WebConfig = 'C:\Users\Ya Mahdi\AppData\Local\Temp\opencode\prod-api-backup-20261223\web.config',
+    [string]$Suffix    = 'bak1229',
     [string]$Host_     = '45.159.112.150',
     [string]$User      = 'clwsevyb',
     [string]$Pass      = 'u9!R08dWgEN*3q'
@@ -42,16 +43,21 @@ function Invoke-Curl([string[]]$args_) {
 }
 
 function Get-RemoteListText([string]$rel) {
-    $req = [System.Net.FtpWebRequest]::Create("ftp://$Host_/$rel")
-    $req.Method = [System.Net.WebRequestMethods+Ftp]::ListDirectoryDetails
-    $req.Credentials = New-Object System.Net.NetworkCredential($User, $Pass)
-    $req.UseBinary = $true
-    $req.UsePassive = $true
-    $resp = $req.GetResponse()
-    $reader = New-Object System.IO.StreamReader($resp.GetResponseStream())
-    $text = $reader.ReadToEnd()
-    $reader.Close(); $resp.Close()
-    return $text
+    # .NET FtpWebRequest روی این سرور وصل نمی‌شود (احتمال اجبار TLS) — Python ftplib تست‌شده است
+    $py = @"
+from ftplib import FTP
+import os
+f = FTP()
+f.connect('$Host_', timeout=60)
+f.login('$User', os.environ['MORABBI_FTP_PASS'])
+f.retrlines('LIST $rel', print)
+f.quit()
+"@
+    $env:MORABBI_FTP_PASS = $Pass
+    $out = $py | python -
+    Remove-Item Env:MORABBI_FTP_PASS -ErrorAction SilentlyContinue
+    if ($LASTEXITCODE -ne 0) { throw "LIST پایثون برای $rel ناموفق (rc=$LASTEXITCODE)" }
+    return ($out -join "`n")
 }
 
 Write-Host "=== مرحله ۱: تغییرنام فایل‌های موجود به .old1 (Python RNFR/RNTO) ==="
@@ -62,7 +68,7 @@ foreach ($line in ((Get-RemoteListText $RemoteRoot) -split "`r?`n")) {
 }
 foreach ($n in $files) {
     if (-not $remoteNames.ContainsKey($n)) { Write-Host "  skip rename ($n روی سرور نیست)"; continue }
-    $p = python (Join-Path $PSScriptRoot 'ftp-rename.py') --host $Host_ --root $RemoteRoot --from $n --to "$n.old1" 2>&1
+    $p = python (Join-Path $PSScriptRoot 'ftp-rename.py') --host $Host_ --root $RemoteRoot --from $n --to "$n.$Suffix" 2>&1
     $rc = $LASTEXITCODE
     $p | ForEach-Object { Write-Host "  $_" }
     if ($rc -ne 0) { throw "rename ناکام برای $n — دیپلوی متوقف شد (چیزی آپلود نشده)." }
