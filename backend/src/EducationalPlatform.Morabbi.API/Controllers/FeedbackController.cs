@@ -42,7 +42,8 @@ public class FeedbackController : MorabbiControllerBase
             var configured = _config["FeedbackUploads:Dir"];
             return string.IsNullOrWhiteSpace(configured)
                 ? Path.Combine(AppContext.BaseDirectory, "App_Data", "feedback-uploads")
-                : Path.GetFullPath(configured);
+                // مسیر نسبی همیشه بر مبنای پوشۀ اپ حل شود، نه CWD پروسه (روی IIS/ANCM قابل‌اتکا نیست)
+                : Path.GetFullPath(configured, AppContext.BaseDirectory);
         }
     }
 
