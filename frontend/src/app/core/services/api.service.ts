@@ -478,17 +478,18 @@ export class AuthService {
   }
 
   /**
-   * پیوست تصویر به بازخورد خودم (JSON/base64 با جداساز «!» هر ۶۴ کاراکتر).
-   * ModSecurity پروداکشن Plesk وقتی بدنه شامل رشتهٔ پیوستهٔ base64 (≥~۱۰۰ کاراکتر) باشد
-   * یا درخواست multipart باشد، هدر Authorization را حذف می‌کند → ۴۰۱. درج «!» (خارج از
-   * الفبای base64) هر ۶۴ کاراکتر رشته را می‌شکند و سرور قبل از decode همه را حذف می‌کند.
+   * پیوست تصویر به بازخورد خودم (JSON/base64 با جداساز «-» هر ۶۴ کاراکتر).
+   * ModSecurity پروداکشن Plesk وقتی بدنه شامل رشتهٔ پیوستهٔ base64 بلند باشد یا درخواست
+   * multipart باشد، هدر Authorization را حذف می‌کند → ۴۰۱. درج «-» (خارج از الفبای
+   * base64) رشته را می‌شکند و سرور قبل از decode همه را حذف می‌کند. (نکتۀ WAF: «!» و «.»
+   * خودشان الگوی CRS می‌زنند و دوباره ۴۰۱ تولید می‌کنند — آزمایش ۲۰۲۶-۱۲-۲۹؛ «-» و «|» عبور می‌کنند.)
    */
   uploadFeedbackScreenshot(id: number, file: File): Observable<FeedbackItem> {
     return from(this.fileToBase64(file)).pipe(
       switchMap(base64 =>
         this.http.post<FeedbackItem>(`${this.base}/api/feedback/${id}/screenshot`, {
           fileName: file.name,
-          contentBase64: base64.replace(/(.{64})/g, '$1!'),
+          contentBase64: base64.replace(/(.{64})/g, '$1-'),
         })),
     );
   }

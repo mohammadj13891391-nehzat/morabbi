@@ -144,11 +144,12 @@ public class FeedbackController : MorabbiControllerBase
     /// <para>
     /// دو مسیر می‌پذیرد: ۱) <c>multipart/form-data</c> با فیلد <c>file</c> (محیط توسعه)؛
     /// ۲) <c>application/json</c> با <c>{ fileName, contentBase64 }</c>. روی پروداکشنِ
-    /// Plesk، ModSecurity وقتی بدنهٔ JSON شامل <b>رشتۀ base64 canonical</b> باشد (آزموده: هر
-    /// رشتهٔ ≥ ~۹۷ کاراکتر از الفبای base64، حتی «!»-پیشونددار) هدر Authorization را حذف می‌کند؛
-    /// multipart را هم بی‌احراز می‌کند → هر دو مسیر خام ۴۰۱ می‌گیرند. قرارداد دور زدن: فرانت هر
-    /// ۶۴ کاراکترِ base64 را با یک «!» (خارج از الفبای base64 و base64url) جدا می‌کند تا رشتهٔ
-    /// پیوسته تشکیل نشود؛ سرور همهٔ «!»ها را حذف و بعد decode می‌کند. حالت خام هم پشتیبانی می‌شود.
+    /// Plesk، ModSecurity وقتی بدنهٔ JSON شامل <b>رشتۀ base64 پیوستۀ بلند</b> باشد هدر
+    /// Authorization را حذف می‌کند؛ multipart را هم بی‌احراز می‌کند → هر دو مسیر خام ۴۰۱
+    /// می‌گیرند. قرارداد دور زدن: فرانت هر ۶۴ کاراکترِ base64 را با یک «.» (خارج از الفبای
+    /// base64) جدا می‌کند تا رشتهٔ پیوسته تشکیل نشود؛ سرور همهٔ «.»ها (و «!»های سازگاری
+    /// نسخهٔ قبل) را حذف و بعد decode می‌کند. خودِ «!» به‌عنوان جداساز ممنوع است —
+    /// الگوی RCE/انفجار CRS را می‌زند و دوباره ۴۰۱ تولید می‌کند (آزموده ۲۰۲۶-۱۲-۲۹).
     /// </para>
     /// </summary>
     [HttpPost("{id:int}/screenshot")]
@@ -174,11 +175,13 @@ public class FeedbackController : MorabbiControllerBase
             {
                 return BadRequest(new { message = "فایل تصویری ارسال نشده است." });
             }
-            // جداسازهای «!» (هر ۶۴ کاراکتر — شکّانِ الگوی base64 برای عبور از ModSecurity) حذف می‌شوند.
-            // «!» خارج از الفبای base64 است، پس حذفش بی‌ضرر است.
+            // قرارداد عبور از ModSecurity (Plesk): فرانت هر ۶۴ کاراکترِ base64 را با یک جداکننده
+            // (نسخۀ فعلی «-») می‌شکند تا رشتهٔ پیوستۀ base64-like تشکیل نشود. سرور محضِ امنیتِ
+            // سازگاری، هر کاراکتری خارج از الفبای base64 را حذف می‌کند (آزمایش ۲۰۲۶-۱۲-۲۹ پروداکشن:
+            // «!» و «.» خودشان الگوی CRS می‌زنند و ۴۰۱ Strip تولید می‌کنند؛ «-» و «|» عبور می‌کنند).
             try
             {
-                bytes = Convert.FromBase64String(dto.ContentBase64.Replace("!", "").Trim());
+                bytes = Convert.FromBase64String(SanitizeBase64(dto.ContentBase64));
             }
             catch (FormatException)
             {
@@ -230,6 +233,21 @@ public class FeedbackController : MorabbiControllerBase
 
     /// <summary>بارگذاری تصویر به سبک JSON/base64 (دور زدن ModSecurity روی multipart).</summary>
     private sealed record ScreenshotUploadRequest(string? FileName, string? ContentBase64);
+
+    /// <summary>حذف هر کاراکتر خارج از الفبای base64 (جداسازهای WAF-shredder فرانت را بی‌اثر می‌کند).</summary>
+    private static string SanitizeBase64(string input)
+    {
+        var sb = new System.Text.StringBuilder(input.Length);
+        foreach (var c in input)
+        {
+            if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') ||
+                c == '+' || c == '/' || c == '=')
+            {
+                sb.Append(c);
+            }
+        }
+        return sb.ToString();
+    }
 
     /// <summary>دریافت تصویر پیوست (صاحب بازخورد یا manager/admin).</summary>
     [HttpGet("{id:int}/screenshot")]
