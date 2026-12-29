@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using EducationalPlatform.Morabbi.Infrastructure.Data;
 using Microsoft.AspNetCore.Authorization;
@@ -151,7 +152,8 @@ public class ReferenceBooksController : ControllerBase
 
         public async Task<BookDocsResult> DocsAsync(string index, int bookId, int limit, int offset)
         {
-            var url = $"/indexes/{index}/documents?filter={Uri.EscapeDataString($"bookId = {bookId}")}&limit={limit}&offset={offset}&fields=id&fields=text&fields=meta";
+            // Meili چندپارامتری `fields=a&fields=b` را پشتیبانی نمی‌کند (فقط آخری اعمال می‌شود) → باید کاما-جدا باشد
+            var url = $"/indexes/{index}/documents?filter={Uri.EscapeDataString($"bookId = {bookId}")}&limit={limit}&offset={offset}&fields=id,text,meta";
             var resp = await _http.GetAsync(url);
             if (!resp.IsSuccessStatusCode) throw new InvalidOperationException($"Meili HTTP {(int)resp.StatusCode}");
             var raw = await resp.Content.ReadAsStringAsync();
@@ -164,14 +166,30 @@ public class ReferenceBooksController : ControllerBase
         }
 
         private static string? GetStr(JsonElement e, string prop)
-            => e.ValueKind == System.Text.Json.JsonValueKind.Object
-               ? e.GetProperty(prop).GetString()
-               : null;
+        {
+            if (e.ValueKind != System.Text.Json.JsonValueKind.Object
+                || !e.TryGetProperty(prop, out var v))
+            {
+                return null;
+            }
+            return v.ValueKind switch
+            {
+                System.Text.Json.JsonValueKind.String => v.GetString(),
+                System.Text.Json.JsonValueKind.Number => v.GetRawText(),
+                System.Text.Json.JsonValueKind.Null => null,
+                _ => null
+            };
+        }
     }
 
     public record BookSearchResult(int? EstimatedTotalHits, List<BookSearchHit>? Hits);
-    public record BookSearchHit(string? Id, string? Text, string? Title, string? Meta, BookFormatted? Formatted);
-    public record BookFormatted(string? Text);
+    public record BookSearchHit(
+        string? Id,
+        string? Text,
+        string? Title,
+        string? Meta,
+        [property: JsonPropertyName("_formatted")] BookFormatted? Formatted);
+    public record BookFormatted([property: JsonPropertyName("text")] string? Text);
     public record BookChunk(string Id, string Text, string? Meta);
     public record BookDocsResult(int Total, List<BookChunk> Chunks);
     private record BookDocsEnvelope(int? Total, List<JsonElement>? Results);
