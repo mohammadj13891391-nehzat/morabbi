@@ -1,7 +1,10 @@
 """Generic diff-sync: python ftp-diff-sync.py <local_root> <remote_root> [skipfile ...]
-Uploads only missing/size-mismatched files; never deletes. Skips given extra filenames."""
+Uploads only missing/size-mismatched files; never deletes. Skips given extra filenames.
+فایل‌های هم‌اندازه با پسوند حساس (.dll/.html/.js/.exe) با md5 هم مقایسه می‌شوند —
+تجربۀ ۱۲-۲۹: دیپلوی با مقایسۀ صرفِ اندازه، dll هم‌اندازهٔ تغییریافته و index.html
+هم‌اندازه را رد کرد و کد قدیمی سرو ماند."""
 from ftplib import FTP
-import os, sys
+import hashlib, io, os, sys
 
 HOST = "45.159.112.150"
 USER = "clwsevyb"
@@ -50,8 +53,11 @@ def main():
     print(f"remote inventory: {len(remote)} files")
 
     to_upload = []
+    recheck = []  # (lp, rkey, lsize) هم‌اندازه اما با پسوند حساس در ریشه → md5
+    SENSITIVE = {".dll", ".html", ".js", ".exe", ".json"}
     for dirpath, dirnames, filenames in os.walk(local_root):
         dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]
+        at_root = os.path.normpath(dirpath) == os.path.normpath(local_root)
         for fn in filenames:
             if fn in SKIP_NAMES:
                 continue
@@ -60,6 +66,22 @@ def main():
             rkey = remote_root + "/" + rel_posix
             lsize = os.path.getsize(lp)
             if rkey not in remote or remote[rkey] != lsize:
+                to_upload.append((lp, rkey, lsize))
+            elif at_root and os.path.splitext(fn)[1].lower() in SENSITIVE:
+                recheck.append((lp, rkey, lsize))
+
+    if recheck:
+        print(f"md5 re-check: {len(recheck)} same-size root files")
+        for lp, rkey, lsize in recheck:
+            buf = io.BytesIO()
+            try:
+                ftp.retrbinary("RETR " + rkey, buf.write)
+            except Exception as e:
+                print(f"  RETR fail {rkey}: {e} → upload anyway")
+                to_upload.append((lp, rkey, lsize))
+                continue
+            if hashlib.md5(buf.getvalue()).hexdigest() != hashlib.md5(open(lp, "rb").read()).hexdigest():
+                print(f"  SAME-SIZE DIFF {rkey.replace(remote_root + '/', '')}")
                 to_upload.append((lp, rkey, lsize))
 
     print(f"to upload: {len(to_upload)} files, {sum(s for _, _, s in to_upload)/1e6:.1f} MB")

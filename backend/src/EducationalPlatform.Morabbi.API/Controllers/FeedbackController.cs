@@ -144,11 +144,11 @@ public class FeedbackController : MorabbiControllerBase
     /// <para>
     /// دو مسیر می‌پذیرد: ۱) <c>multipart/form-data</c> با فیلد <c>file</c> (محیط توسعه)؛
     /// ۲) <c>application/json</c> با <c>{ fileName, contentBase64 }</c>. روی پروداکشنِ
-    /// Plesk، ModSecurity وقتی بدنهٔ JSON شامل <b>رشتۀ base64 canonical</b> (چند‌ضربدی ۴ با
-    /// padding درست) باشد، هدر Authorization را حذف می‌کند (و multipart را هم بی‌احراز می‌کند)
-    /// → هر دو مسیر خام ۴۰۱ می‌گیرند. قرارداد دور زدن: فرانت به ابتدای base64 یک کاراکتر
-    /// «!» (خارج از الفبای base64 و base64url) اضافه می‌کند تا الگوی canonical نشکند؛
-    /// سرور همان پیشوند را حذف و بعد decode می‌کند. حالت بدون پیشوند هم پشتیبانی می‌شود.
+    /// Plesk، ModSecurity وقتی بدنهٔ JSON شامل <b>رشتۀ base64 canonical</b> باشد (آزموده: هر
+    /// رشتهٔ ≥ ~۹۷ کاراکتر از الفبای base64، حتی «!»-پیشونددار) هدر Authorization را حذف می‌کند؛
+    /// multipart را هم بی‌احراز می‌کند → هر دو مسیر خام ۴۰۱ می‌گیرند. قرارداد دور زدن: فرانت هر
+    /// ۶۴ کاراکترِ base64 را با یک «!» (خارج از الفبای base64 و base64url) جدا می‌کند تا رشتهٔ
+    /// پیوسته تشکیل نشود؛ سرور همهٔ «!»ها را حذف و بعد decode می‌کند. حالت خام هم پشتیبانی می‌شود.
     /// </para>
     /// </summary>
     [HttpPost("{id:int}/screenshot")]
@@ -174,10 +174,11 @@ public class FeedbackController : MorabbiControllerBase
             {
                 return BadRequest(new { message = "فایل تصویری ارسال نشده است." });
             }
-            // پیشوند «!» (شکّانِ الگوی canonical base64 برای عبور از ModSecurity) حذف می‌شود
+            // جداسازهای «!» (هر ۶۴ کاراکتر — شکّانِ الگوی base64 برای عبور از ModSecurity) حذف می‌شوند.
+            // «!» خارج از الفبای base64 است، پس حذفش بی‌ضرر است.
             try
             {
-                bytes = Convert.FromBase64String(dto.ContentBase64.Trim().TrimStart('!'));
+                bytes = Convert.FromBase64String(dto.ContentBase64.Replace("!", "").Trim());
             }
             catch (FormatException)
             {
