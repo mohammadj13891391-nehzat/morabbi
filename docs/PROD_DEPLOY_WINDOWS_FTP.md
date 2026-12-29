@@ -31,6 +31,10 @@ cd D:\morabbi\backend
 # ⚠️ حتماً با RID: publish بدون -r win-x64 فایل facade (۲۷۶KB SqlClient) و
 # deps با runtimeTargets می‌سازد → روی سرور FileNotFoundException (System.Runtime v9)
 # و 502 می‌دهد. دیپلوی‌های موفق همگی win-x64 بودند (root SqlClient ≈ ۱.۶MB).
+# ⚠️ ALSO: پوشهٔ خروجی publish باید تَر (fresh) باشد — فایل‌های باقی‌مانده از
+# publishهای قدیمی (مثلاً System.Configuration.ConfigurationManager 9.0.4 بیلد net9)
+# در ریشه می‌مانند و چون deps نسخهٔ 6.0.1 را می‌طلبد، دیف-سنک (مقایسۀ اندازه)
+# آن‌ها را رد می‌کند → همان 502 با System.Runtime v9. اول Remove-Item پوشهٔ خروجی.
 dotnet publish src/EducationalPlatform.Morabbi.API -c Release -r win-x64 --self-contained false -o D:\morabbi\publish\api --nologo
 # فرانت (نخست frontend را stop کن و logs\watchdog.paused بساز تا build با ng serve deadlock نکند)
 cd D:\morabbi\frontend

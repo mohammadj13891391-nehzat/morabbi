@@ -1,0 +1,85 @@
+"""Generic diff-sync: python ftp-diff-sync.py <local_root> <remote_root> [skipfile ...]
+Uploads only missing/size-mismatched files; never deletes. Skips given extra filenames."""
+from ftplib import FTP
+import os, sys
+
+HOST = "45.159.112.150"
+USER = "clwsevyb"
+PASS = os.environ["MORABBI_FTP_PASS"]
+
+local_root = sys.argv[1]
+remote_root = sys.argv[2]
+SKIP_NAMES = set(sys.argv[3:]) | {"web.config", "appsettings.Development.json", "appsettings.Production.json"}
+SKIP_DIRS = {"logs", "App_Data", ".angular"}
+
+
+def parse_list(lines):
+    files, dirs = {}, []
+    for l in lines:
+        t = l.strip()
+        parts = t.split(None, 3)
+        if len(parts) < 4:
+            continue
+        name = parts[3].strip()
+        if parts[2].upper() == "<DIR>":
+            dirs.append(name)
+        elif parts[2].isdigit():
+            files[name] = int(parts[2])
+    return files, dirs
+
+
+def walk_remote(ftp, rel, out):
+    lines = []
+    ftp.retrlines("LIST " + rel, lines.append)
+    files, dirs = parse_list(lines)
+    for n, sz in files.items():
+        out[rel + "/" + n] = sz
+    for d in dirs:
+        if d in SKIP_DIRS or d.startswith("."):
+            continue
+        walk_remote(ftp, rel + "/" + d, out)
+
+
+def main():
+    ftp = FTP()
+    ftp.connect(HOST, timeout=60)
+    ftp.login(USER, PASS)
+
+    remote = {}
+    walk_remote(ftp, remote_root, remote)
+    print(f"remote inventory: {len(remote)} files")
+
+    to_upload = []
+    for dirpath, dirnames, filenames in os.walk(local_root):
+        dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]
+        for fn in filenames:
+            if fn in SKIP_NAMES:
+                continue
+            lp = os.path.join(dirpath, fn)
+            rel_posix = os.path.relpath(lp, local_root).replace("\\", "/")
+            rkey = remote_root + "/" + rel_posix
+            lsize = os.path.getsize(lp)
+            if rkey not in remote or remote[rkey] != lsize:
+                to_upload.append((lp, rkey, lsize))
+
+    print(f"to upload: {len(to_upload)} files, {sum(s for _, _, s in to_upload)/1e6:.1f} MB")
+    for lp, rkey, lsize in to_upload:
+        rdir = os.path.dirname(rkey)
+        cur = ""
+        for seg in rdir.split("/"):
+            cur = cur + "/" + seg
+            try:
+                ftp.mkd(cur)
+            except Exception as e:
+                if "550" not in str(e) and "exist" not in str(e).lower():
+                    raise
+        with open(lp, "rb") as fp:
+            ftp.storbinary("STOR " + rkey, fp)
+        print(f"  OK {rkey.replace(remote_root + '/', '')} ({lsize})")
+
+    ftp.quit()
+    print("SYNC DONE")
+
+
+if __name__ == "__main__":
+    main()
