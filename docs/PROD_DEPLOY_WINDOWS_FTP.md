@@ -28,7 +28,10 @@
 ```powershell
 # بکند
 cd D:\morabbi\backend
-dotnet publish src/EducationalPlatform.Morabbi.API -c Release -o D:\morabbi\publish\api --nologo
+# ⚠️ حتماً با RID: publish بدون -r win-x64 فایل facade (۲۷۶KB SqlClient) و
+# deps با runtimeTargets می‌سازد → روی سرور FileNotFoundException (System.Runtime v9)
+# و 502 می‌دهد. دیپلوی‌های موفق همگی win-x64 بودند (root SqlClient ≈ ۱.۶MB).
+dotnet publish src/EducationalPlatform.Morabbi.API -c Release -r win-x64 --self-contained false -o D:\morabbi\publish\api --nologo
 # فرانت (نخست frontend را stop کن و logs\watchdog.paused بساز تا build با ng serve deadlock نکند)
 cd D:\morabbi\frontend
 npx ng build
@@ -39,8 +42,12 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\ftp-backup-api.ps1
 # (لاگ‌ها را بکاپ نمی‌گیرد؛ همهٔ DLL + web.config + appsettings را دارد)
 
 # بکند: دیپلوی با rename-then-upload (§۳) + راستی‌آزمایی اندازه + لمس web.config
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts\deploy-api-rename-upload.ps1
-# خروجی: ۱۲ rename + ۱۲ upload + verify + touch web.config؛ فایل‌های .old1 باقی می‌مانند
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\deploy-api-rename-upload.ps1 `
+  -WebConfig "$env:TEMP\opencode\prod-web.config.current" -Suffix "bak$(Get-Date -Format MMdd)"
+# خروجی: ۱۲ rename + ۱۲ upload + verify + touch web.config؛ فایل‌های بکاپ باقی می‌مانند
+# ⚠️ اگر پکیج‌های NuGet بین دو دیپلوی تغییر کرده‌اند، ۱۲ فایل کافی نیست:
+# بقیۀ publish (DLLهای runtimes/ و satellites) را با دیف-سنک پایثونی همگام کنید
+# (مثال: ftp-diff-sync.py — هرگز web.config/appsettings.Production را بازنویسی نکند).
 
 # health + canary (فیلد جدید در پاسخ /api/users) را چک کن، بعد .old1ها را حذف کن:
 python scripts\ftp-rename.py --del "EducationalPlatform.Morabbi.API.dll.old1"
@@ -217,7 +224,9 @@ curl.exe -s -o NUL -w "%{http_code} %{redirect_url}\n" "$api/api/auth/otuh2/call
 
 ```powershell
 git -C D:\morabbi worktree add $env:TEMP\mr-old ecc5718
-cd $env:TEMP\mr-old\backend; dotnet publish src/EducationalPlatform.Morabbi.API -c Release -o ..\publish --nologo
+cd $env:TEMP\mr-old\backend; dotnet publish src/EducationalPlatform.Morabbi.API -c Release -r win-x64 --self-contained false -o ..\publish --nologo
+# یا ساده‌تر: فایل‌های *.bak<MMdd> همان دیپلوی را با RNTO به نام اصلی برگردانید
+# (python scripts\ftp-rename.py --root httpdocs/api --from X.bak1229 --to X)
 # سپس با ترفند §۳ فایل‌های قفل‌شده را جایگزین کنید
 ```
 
