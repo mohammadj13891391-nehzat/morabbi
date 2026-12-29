@@ -4,12 +4,13 @@ import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/services/api.service';
 import { SkeletonRowsComponent } from '../../shared/skeleton-rows.component';
+import { HelpTipComponent } from '../../shared/help-tip.component';
 import { Branch, LessonPlan } from '../../core/models/morabbi.models';
 import { formatDate as formatDateFn, statusLabel as statusLabelFn } from '../../core/utils/labels';
 
 @Component({
   selector: 'app-lesson-plans-list',
-  imports: [CommonModule, FormsModule, RouterLink, SkeletonRowsComponent],
+  imports: [CommonModule, FormsModule, RouterLink, SkeletonRowsComponent, HelpTipComponent],
   template: `
     <div class="page-header">
       <h1 class="page-title">طرح‌های درس</h1>
@@ -18,12 +19,16 @@ import { formatDate as formatDateFn, statusLabel as statusLabelFn } from '../../
           <option [ngValue]="null">همه شعب</option>
           <option *ngFor="let b of branches()" [ngValue]="b.id">{{ b.name }}</option>
         </select>
+        <app-help-tip *ngIf="auth.isStaff()" text="اگر مدیر هستید، شعبه مورد نظر را انتخاب کنید تا فقط طرح‌های همان شعبه نمایش داده شود؛ «همه شعب» یعنی بدون فیلتر." />
         <select [(ngModel)]="statusFilter" (change)="applyStatusFilter()">
           <option value="">همه وضعیت‌ها</option>
           <option *ngFor="let s of statuses" [value]="s">{{ statusLabel(s) }}</option>
         </select>
+        <app-help-tip text="فقط طرح‌هایی با وضعیت انتخاب‌شده را نگه می‌دارد: «پیش‌نویس» ثبت‌نشده‌ها، «ثبت‌شده» در انتظار ارزیابی، «در حال بررسی»، «تأییدشده» و «بازگردانده‌شده» که اصلاح خواسته‌اند." />
         <button class="btn btn-secondary" (click)="exportCsv()">خروجی CSV</button>
+        <app-help-tip text="فیلترشدۀ فعلی را با فرمت CSV روی دستگاه شما ذخیره می‌کند؛ برای اکسل و گزارش‌گیری دستی مناسب است." />
         <a routerLink="/lesson-plans/new" class="btn">+ طرح جدید</a>
+        <app-help-tip text="فرم نوشتن طرح درس را باز می‌کند؛ می‌توانید اول به‌صورت پیش‌نویس ذخیره کنید و بعداً تکمیل و ثبتش کنید." />
       </div>
     </div>
 
@@ -41,7 +46,7 @@ import { formatDate as formatDateFn, statusLabel as statusLabelFn } from '../../
             <th>شعبه</th>
             <th>جلسه‌ها</th>
             <th>وضعیت</th>
-            <th>عملیات</th>
+            <th>عملیات <app-help-tip text="در هر ردیف: «مشاهده» صفحۀ جزئیات همان طرح را باز می‌کند و «ویرایش» (فقط برای پیش‌نویس/بازگردانده‌شده) شما را به فرم ویرایش می‌برد. کلیک روی خود ردیف هم همان مشاهده است؛ نشان ⭐ یعنی طرح الگو است."></app-help-tip></th>
           </tr>
         </thead>
         <tbody>

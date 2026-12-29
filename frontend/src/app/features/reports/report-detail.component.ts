@@ -3,7 +3,7 @@ import { Component, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AuthService } from '../../core/services/api.service';
-import { AiEvaluateResult, DailyReport, Evaluation, EvaluationCriteria } from '../../core/models/morabbi.models';
+import { AiEvaluateResult, DailyReport, Evaluation, EvaluationCriteria, EvaluationSummary } from '../../core/models/morabbi.models';
 import {
   formatDate as formatDateFn,
   parseJsonList,
@@ -14,6 +14,9 @@ import {
   statusLabel as statusLabelFn
 } from '../../core/utils/labels';
 import { putStructureSeed } from '../../core/utils/report-structure';
+import { saveBlob } from '../../core/utils/download';
+import { CommentsComponent } from '../../shared/components/comments.component';
+import { HelpTipComponent } from '../../shared/help-tip.component';
 import {
   CHECKLIST_TEXT_MAX,
   describeEvalChecklist,
@@ -29,7 +32,7 @@ import {
 
 @Component({
   selector: 'app-report-detail',
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, CommentsComponent, HelpTipComponent],
   styles: [
     `
       .eval-checklist {
@@ -71,7 +74,9 @@ import {
       <h1 class="page-title">گزارش: {{ report()?.subject ?? '...' }}</h1>
       <div class="toolbar">
         <span class="badge badge-{{ report()?.status || 'draft' }}">{{ statusLabel(report()?.status) }}</span>
+        <app-help-tip text="این نشان وضعیت گزارش را نشان می‌دهد: «پیش‌نویس» فقط پیش خودتان است، «ثبت‌شده» برای ارزیابی ارسال شده، «بازگردانده‌شده» یعنی ارزیاب اصلاح خواسته، و «تأییدشده» یعنی نهایی شده." />
         <span class="badge" *ngIf="report()?.isModel" title="گزارش الگو">⭐ الگو</span>
+        <app-help-tip *ngIf="report()?.isModel" text="با نشان «⭐ الگو» یعنی مدیر این گزارش را به گنجینۀ الگوها اضافه کرده تا الگوی نوشتن گزارش‌های بعدی باشد." />
         <button
           *ngIf="canEdit()"
           class="btn btn-secondary btn-sm"
@@ -79,15 +84,23 @@ import {
         >
           ویرایش
         </button>
+        <app-help-tip *ngIf="canEdit()" text="شما را به فرم ویرایش همین گزارش می‌برد؛ تغییرات پس از ذخیره روی سرور ثبت می‌شود. اگر گزارش ثبت‌شده باشد، پس از ویرایش دوباره باید ثبتش کنید." />
         <button *ngIf="canReturn()" class="btn btn-danger btn-sm" (click)="returnMode.set(!returnMode())">
           {{ returnMode() ? 'انصراف' : 'بازگردانی' }}
         </button>
+        <app-help-tip *ngIf="canReturn()" text="اگر گزارش نیاز به اصلاح دارد، با این دکمه کادر دلیل بازگردانی باز می‌شود؛ پس از تأیید، گزارش به حالت «بازگردانده‌شده» می‌رود و مربی اعلان می‌گیرد." />
         <button *ngIf="report()?.isModel" class="btn btn-secondary btn-sm" (click)="takeStructure()">
           🧱 برداشت ساختار
         </button>
+        <app-help-tip *ngIf="report()?.isModel" text="ساختار بخش‌های این گزارش به فرم «گزارش جدید» منتقل می‌شود تا با محتوای خودتان پرش کنید؛ متن گزارش کپی نمی‌شود." />
         <button *ngIf="canManage() && report()" class="btn btn-secondary btn-sm" (click)="toggleModel()">
           {{ report()!.isModel ? 'برداشتن نشان الگو' : '⭐ گزارش الگو کن' }}
         </button>
+        <app-help-tip *ngIf="canManage() && report()" text="این گزارش را به (یا از) گنجینۀ الگوها اضافه یا حذف می‌کند؛ فقط مدیران به گنجینۀ گزارش‌ها دسترسی دارند." />
+        <button class="btn btn-secondary btn-sm" [disabled]="pdfBusy()" (click)="downloadPdf()">
+          {{ pdfBusy() ? 'در حال ساخت PDF...' : '⬇ دانلود PDF' }}
+        </button>
+        <app-help-tip text="نسخۀ چاپی کامل این گزارش را با فرمت PDF روی دستگاه شما ذخیره می‌کند؛ برای بایگانی یا ارائه مناسب است." />
       </div>
     </div>
 
@@ -95,23 +108,26 @@ import {
     <div class="alert alert-success" *ngIf="info()">{{ info() }}</div>
 
     <div class="card" *ngIf="returnMode()">
-      <h3 class="card-title">بازگردانی گزارش</h3>
+      <h3 class="card-title">بازگردانی گزارش <app-help-tip text="این کادر وقتی باز می‌شود که بخواهید گزارش را برای اصلاح به مربی برگردانید؛ دلیل را بنویسید تا مربی بداند دقیقاً چه چیزی را درست کند."></app-help-tip></h3>
       <div class="field">
-        <label>توضیحات / دلایل بازموردانی</label>
+        <label>توضیحات / دلایل بازموردانی <app-help-tip text="بنویسید کدام بخش‌های گزارش نیاز به اصلاح دارد و چرا؛ این متن برای مربی ارسال می‌شود، پس دوستانه و مشخص باشد."></app-help-tip></label>
         <textarea [(ngModel)]="returnComment" name="returnComment"></textarea>
       </div>
       <button class="btn btn-danger btn-sm" [disabled]="busy()" (click)="doReturn()">تأیید بازموردانی</button>
+      <app-help-tip text="گزارش به حالت «بازگردانده‌شده» می‌رود و مربی با اعلان خبردار می‌شود؛ تا وقتی اصلاح نکند در وضعیت ارزیابی نمی‌ماند." />
     </div>
 
     <div class="card" *ngIf="markMode()">
-      <h3 class="card-title">⭐ افزودن به گنجینۀ الگوها</h3>
+      <h3 class="card-title">⭐ افزودن به گنجینۀ الگوها <app-help-tip text="اگر این گزارش کیفیت خوبی دارد، با ثبت در گنجینه آن را به الگویی برای سایر مربی‌ها تبدیل کنید؛ ساختارش قابل برداشت می‌شود."></app-help-tip></h3>
       <div class="field">
-        <label>این گزارش چرا الگو است؟ (یک خط — در گنجینه و اعلان نویسنده نمایش داده می‌شود)</label>
+        <label>این گزارش چرا الگو است؟ (یک خط — در گنجینه و اعلان نویسنده نمایش داده می‌شود) <app-help-tip text="در یک خط بگویید چه چیزی این گزارش را ارزشمند کرده؛ مثلاً «دقت در ثبت واکنش‌های متربی‌ها». همین متن را نویسنده هم در اعلان می‌بیند."></app-help-tip></label>
         <textarea [(ngModel)]="modelNote" name="modelNote" rows="2"></textarea>
       </div>
       <div style="display: flex; gap: 8px">
         <button class="btn btn-sm" [disabled]="busy()" (click)="confirmMark()">ثبت در گنجینه</button>
+        <app-help-tip text="نشان «⭐ الگو» روی گزارش می‌نشیند و نویسنده با یک اعلان خبردار می‌شود؛ گزارش در گنجینۀ مدیران قابل دیدن می‌شود." />
         <button class="btn btn-secondary btn-sm" (click)="markMode.set(false)">انصراف</button>
+        <app-help-tip text="بدون هیچ تغییری به صفحۀ گزارش برمی‌گردید؛ نشان الگو زده نمی‌شود." />
       </div>
       <p class="hint">گنجینۀ گزارش‌ها فقط برای مدیران است؛ مربی‌ها آن را نمی‌بینند.</p>
     </div>
@@ -164,7 +180,7 @@ import {
     </div>
 
     <div class="card" style="margin-top: 16px" *ngIf="report()">
-      <div class="section-title">مراحل اجرا</div>
+      <div class="section-title">مراحل اجرا <app-help-tip text="چهار phase اجرای حلقه (ارائه، تفکر، بحث، گزارش) و زمان‌بندی گروه‌بندی متربی‌ها را نشان می‌دهد؛ «استقامت/نیم‌سریع/سریع» سطح سرعت کار هر گروه است."></app-help-tip></div>
       <dl class="kv">
         <dt>ارائه</dt>
         <dd>{{ report()!.stagePresentation || '—' }}</dd>
@@ -187,10 +203,11 @@ import {
 
     <div class="card" style="margin-top: 16px" *ngIf="canEvaluate()">
       <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap">
-        <h3 class="card-title" style="margin: 0">{{ editingEvalId() ? 'ویرایش ارزیابی' : 'ارزیابی جدید' }}</h3>
+        <h3 class="card-title" style="margin: 0">{{ editingEvalId() ? 'ویرایش ارزیابی' : 'ارزیابی جدید' }} <app-help-tip text="به هر معیار امتیاز ۰ تا ۱۰۰ بدهید و دیدگاه کلی بنویسید؛ وضعیت «پیش‌نویس» فقط ذخیره می‌شود، «نهایی» گزارش را تأیید و «اصلاح‌شده» یعنی پس از بازگشت، اصلاح را دیدید."></app-help-tip></h3>
         <button class="btn btn-secondary btn-sm" [disabled]="aiBusy() || busy()" (click)="runAiEvaluate()">
           {{ aiBusy() ? 'در حال ارزیابی هوشمند...' : 'ارزیابی هوشمند (AI)' }}
         </button>
+        <app-help-tip text="متن گزارش را تحلیل می‌کند و درصد و امتیاز پیشنهادی هر معیار را همان‌جا در فرم می‌نشاند؛ شما می‌توانید قبل از ثبت هر امتیازی را دستی عوض کنید." />
       </div>
       <div class="alert alert-info ai-result" *ngIf="aiResult()">
         <div *ngIf="aiResult()!.suggestedPercent !== null" class="ai-percent">
@@ -219,15 +236,16 @@ import {
         />
       </div>
       <div class="field">
-        <label>دیدگاه کلی</label>
+        <label>دیدگاه کلی <app-help-tip text="جمع‌بندی نظر خود را دربارهٔ کل گزارش بنویسید؛ نقاط قوت و موارد قابل‌بهتر شدن. این متن برای مربی و مدیران قابل خواندن است."></app-help-tip></label>
         <textarea [(ngModel)]="overallComment" name="overallComment"></textarea>
       </div>
       <div class="card eval-checklist">
         <div class="ec-head">
-          <h4 class="card-title" style="margin: 0">چک‌لیست بازبین</h4>
+          <h4 class="card-title" style="margin: 0">چک‌لیست بازبین <app-help-tip text="چهار بخش ساختاری گزارش را خودتان تیک بزنید و قوت و قابل‌بهبود را بنویسید؛ این دیدگاه شما کنار نمره ثبت می‌شود و در جدول سابقه نمایش داده می‌گردد."></app-help-tip></h4>
           <button class="btn btn-secondary btn-sm" type="button" (click)="autoFillChecklist()">
             پیشنهاد خودکار از متن
           </button>
+          <app-help-tip text="بر اساس پر بودن بخش‌های گزارش، تیک‌ها را پیش‌پر می‌کند؛ سپس خودتان بازبینی کنید و تیک‌های نادرست را بردارید." />
         </div>
         <small class="hint" style="display: block; margin-bottom: 8px">
           کتاب: گزارش کامل = عنوان + خلاصه + بدنه + توصیه‌ها. این چهار تیک، دیدۀ خودِ توست، نه ماشین.
@@ -243,7 +261,7 @@ import {
           </label>
         </div>
         <div class="field">
-          <label>نقطۀ قوت — چه چیزی خوب بود؟</label>
+          <label>نقطۀ قوت — چه چیزی خوب بود؟ <app-help-tip text="یک یا دو مورد از نقاط قوت گزارش را بنویسید؛ مربی همین بازخورد مثبت را در اعلان خودش می‌بیند."></app-help-tip></label>
           <textarea
             rows="2"
             [maxlength]="checklistTextMax"
@@ -253,7 +271,7 @@ import {
           ></textarea>
         </div>
         <div class="field">
-          <label>قابل بهبود — یک پیشنهاد عملی برای مربی</label>
+          <label>قابل بهبود — یک پیشنهاد عملی برای مربی <app-help-tip text="یک پیشنهاد مشخص و قابل‌اجرا بنویسید که گزارش بعدی بهتر شود؛ کلی‌گویی نکنید، مثلاً «برای هر متربی یک شاهد مثالی بیاور»."></app-help-tip></label>
           <textarea
             rows="2"
             [maxlength]="checklistTextMax"
@@ -265,7 +283,7 @@ import {
         <small class="hint">{{ checklistProgressText() }}</small>
       </div>
       <div class="field">
-        <label>وضعیت ارزیابی</label>
+        <label>وضعیت ارزیابی <app-help-tip text="«پیش‌نویس» یعنی هنوز قطعی نیست و فقط ذخیره می‌شود؛ «نهایی (تأیید گزارش)» یعنی گزارش را تأیید کرده‌اید و وضعیت گزارش هم تغییر می‌کند؛ «اصلاح‌شده» برای ارزیابی دوم پس از بازگردانی است."></app-help-tip></label>
         <select [(ngModel)]="evalStatus" name="evalStatus">
           <option value="DRAFT">پیش‌نویس</option>
           <option value="FINAL">نهایی (تأیید گزارش)</option>
@@ -276,14 +294,20 @@ import {
         <button class="btn btn-sm" [disabled]="busy()" (click)="saveEvaluation()">
           {{ editingEvalId() ? 'ذخیره ارزیابی' : 'ثبت ارزیابی' }}
         </button>
+        <app-help-tip text="امتیازها، چک‌لیست و دیدگاه را روی سرور ذخیره می‌کند؛ اگر وضعیت «نهایی» باشد گزارش تأیید و برای مربی قابل مشاهده می‌شود، سپس فرم برای ارزیابی بعدی پاک می‌شود." />
         <button *ngIf="editingEvalId()" class="btn btn-secondary btn-sm" (click)="resetEvalForm()">
           آغاز ارزیابی جدید
         </button>
+        <app-help-tip text="ویرایش ارزیابی قبلی را رها می‌کند و فرم را برای ثبت یک ارزیابی تازه پاک می‌کند؛ ارزیابی قبلی روی سرور دست‌نخورده می‌ماند." />
       </div>
     </div>
 
     <div class="card" style="margin-top: 16px" *ngIf="evaluations().length > 0">
-      <h3 class="card-title">سابقه ارزیابی</h3>
+      <h3 class="card-title">سابقه ارزیابی <app-help-tip text="فهرست همهٔ ارزیابی‌های انجام‌شده با نمره وزنی، تاریخ، وضعیت و خلاصۀ چک‌لیست بازبین؛ دکمۀ «ویرایش» هر ردیف، همان ارزیابی را دوباره در فرم بالا باز می‌کند تا اصلاحش کنید."></app-help-tip></h3>
+      <p class="hint" *ngIf="evalSummary()" style="margin-top: 0">
+        نمرهٔ وزنی: <strong>{{ evalSummary()!.weightedPercent | number: '1.0-1' }}٪</strong>
+        • از {{ evalSummary()!.scoredCount }} ارزیابی‌شده از مجموع {{ evalSummary()!.criteriaCount }} معیار
+      </p>
       <table class="lp-table">
         <thead>
           <tr>
@@ -311,6 +335,8 @@ import {
         </tbody>
       </table>
     </div>
+
+    <app-comments *ngIf="report()" [targetType]="'report'" [targetId]="id()"></app-comments>
   `
 })
 export class ReportDetailComponent implements OnInit {
@@ -327,10 +353,12 @@ export class ReportDetailComponent implements OnInit {
   readonly report = signal<DailyReport | null>(null);
   readonly criteria = signal<EvaluationCriteria[]>([]);
   readonly evaluations = signal<Evaluation[]>([]);
+  readonly evalSummary = signal<EvaluationSummary | null>(null);
   readonly scores = signal<Record<number, number | undefined>>({});
   readonly editingEvalId = signal<number | null>(null);
   readonly returnMode = signal(false);
   readonly busy = signal(false);
+  readonly pdfBusy = signal(false);
   readonly error = signal<string | null>(null);
   readonly info = signal<string | null>(null);
   readonly quranRefs = signal<string[]>([]);
@@ -477,6 +505,10 @@ export class ReportDetailComponent implements OnInit {
       next: (res) => this.evaluations.set(res.evaluations ?? []),
       error: () => this.evaluations.set([])
     });
+    this.auth.getEvaluationSummary('report', id).subscribe({
+      next: (s) => this.evalSummary.set(s),
+      error: () => this.evalSummary.set(null)
+    });
   }
 
   setScore(id: number, value: number): void {
@@ -586,6 +618,22 @@ export class ReportDetailComponent implements OnInit {
         this.load();
       },
       error: (err) => this.fail(err)
+    });
+  }
+
+  downloadPdf(): void {
+    const r = this.report();
+    if (!r) return;
+    this.pdfBusy.set(true);
+    this.auth.downloadReportPdf(this.id()).subscribe({
+      next: (blob) => {
+        saveBlob(blob, `report-${r.id}.pdf`);
+        this.pdfBusy.set(false);
+      },
+      error: () => {
+        this.pdfBusy.set(false);
+        this.error.set('دریافت PDF ناموفق بود.');
+      }
     });
   }
 

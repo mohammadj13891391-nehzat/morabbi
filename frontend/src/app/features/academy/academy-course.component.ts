@@ -5,6 +5,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/services/api.service';
 import { AcademyCourseDetail, AcademyLesson, DailyReport, LessonPlan } from '../../core/models/morabbi.models';
 import { SkeletonRowsComponent } from '../../shared/skeleton-rows.component';
+import { HelpTipComponent } from '../../shared/help-tip.component';
 import { formatDate as formatDateFn, statusLabel } from '../../core/utils/labels';
 import { toFaDigits } from '../../core/utils/jalali';
 
@@ -15,10 +16,11 @@ import { toFaDigits } from '../../core/utils/jalali';
  */
 @Component({
   selector: 'app-academy-course',
-  imports: [CommonModule, FormsModule, RouterLink, SkeletonRowsComponent],
+  imports: [CommonModule, FormsModule, RouterLink, SkeletonRowsComponent, HelpTipComponent],
   template: `
     <div class="page-header">
       <a routerLink="/academy" class="back">→ فهرست دوره‌ها</a>
+      <app-help-tip text="به صفحۀ آکادمی برمی‌گردید و فهرست همهٔ دوره‌ها و مدارک خود را می‌بینید؛ چیزی اینجا پاک نمی‌شود." />
       <h1 class="page-title">{{ detail()?.course?.title ?? 'دورۀ آموزشی' }}</h1>
     </div>
 
@@ -31,6 +33,7 @@ import { toFaDigits } from '../../core/utils/jalali';
         <p class="hint" style="margin: 6px 0 0">
           {{ fa(d.lessons.length) }} هفته · حد قبولی {{ fa(d.course.passScore) }}
           @if (d.course.startsAt) { · شروع: {{ formatDate(d.course.startsAt) }} }
+          <app-help-tip text="این کارت خلاصۀ دوره است: تعداد هفته‌ها، نمرۀ لازم برای قبولی و تاریخ شروع. هر خط «تکلیف» در هفته‌های پایین‌تر همان کاری است که باید به دوره وصل کنید." />
         </p>
         @if (d.course.bonusNote) {
           <p class="hint" style="margin: 4px 0 0">🎁 {{ d.course.bonusNote }}</p>
@@ -43,6 +46,10 @@ import { toFaDigits } from '../../core/utils/jalali';
         }
       </div>
 
+      <p class="hint" style="margin: 0 0 10px">
+        راهنمای هفته‌ها:
+        <app-help-tip text="هر کارت یک هفته است؛ رنگ حاشبۀ سبز یعنی آن هفته قبول شده. برچسب‌ها: «✅ قبول» سبز، «در صف بررسی» زرد، «↩ بازگشت» قرمز (با دکمۀ «ارسال مجدد» تمرین اصلاحی را وصل کنید)، «انجام نشده» خاکستری. در هر هفته کافی است از کشو، طرح درس یا گزارش روزانۀ واقعی خودتان را انتخاب کنید و دکمۀ «وصل کردن به این هفته» را بزنید تا برای ارزیاب ارسال شود؛ متن اصلی روی سرور تغییر نمی‌کند، فقط به این هفته وصل می‌شود." />
+      </p>
       @for (l of d.lessons; track l.id) {
         <div class="card lesson" [class.done]="l.submission?.status === 'passed'">
           <div class="l-head">

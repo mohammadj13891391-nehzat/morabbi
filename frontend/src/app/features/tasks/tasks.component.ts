@@ -1,6 +1,7 @@
 ﻿import { CommonModule } from '@angular/common';
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { HelpTipComponent } from '../../shared/help-tip.component';
 import { AuthService } from '../../core/services/api.service';
 import { CreateTaskPayload, MorabbiTask } from '../../core/models/morabbi.models';
 import { taskPriorityLabel } from '../../core/utils/labels';
@@ -8,7 +9,7 @@ import { formatJalali, jalaliFromIso, toFaDigits } from '../../core/utils/jalali
 
 @Component({
   selector: 'app-tasks',
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, HelpTipComponent],
   template: `
     <div class="page-header">
       <h1 class="page-title">کارهای در پیش</h1>
@@ -18,14 +19,14 @@ import { formatJalali, jalaliFromIso, toFaDigits } from '../../core/utils/jalali
     <div class="alert alert-success" *ngIf="info()">{{ info() }}</div>
 
     <div class="card">
-      <h3 class="card-title">افزودن کار</h3>
+      <h3 class="card-title">افزودن کار <app-help-tip text="کارها و یادآوری‌های شخصی خودتان اینجا ثبت می‌شود و فقط به خودتان نمایش داده می‌شود؛ مثل دفترچهٔ یادداشت مربی." /></h3>
       <div class="field">
-        <label>توضیح کار *</label>
+        <label>توضیح کار * <app-help-tip text="بنویسید چه کاری باید انجام شود؛ کوتاه و مشخص. مثلاً «تهیه طرح درس هفته آینده» یا «تماس با خانوادهٔ امیر». این متن ستون اصلی فهرست کارها می‌شود." /></label>
         <input [(ngModel)]="form.text" placeholder="مثلا: تهیه طرح درس هفته آینده" />
       </div>
       <div class="grid-2">
         <div class="field">
-          <label>اولویت</label>
+          <label>اولویت <app-help-tip text="مهم بودن کار را مشخص کنید: «بالا» قرمز و در اولویت، «پایین» سبز و سبک، «متوسط» حالت عادی. به ترتیب‌شدن فهرست کمکی نمی‌کند ولی سریع می‌فهمید چه چیزی جدی‌تر است." /></label>
           <select [(ngModel)]="form.priority">
             <option value="MED">متوسط</option>
             <option value="HIGH">بالا</option>
@@ -33,20 +34,21 @@ import { formatJalali, jalaliFromIso, toFaDigits } from '../../core/utils/jalali
           </select>
         </div>
         <div class="field">
-          <label>سررسید (تاریخ)</label>
+          <label>سررسید (تاریخ) <app-help-tip text="تاریخی که کار باید تا آن روز انجام شود را از تقویم انتخاب کنید؛ اختیاری است و اگر بگذاریدش، در فهرست کنار کار نمایش داده می‌شود." /></label>
           <input type="date" [(ngModel)]="form.due" dir="ltr" />
         </div>
       </div>
       <div class="field">
-        <label>سررسید — ساعت (اختیاری)</label>
+        <label>سررسید — ساعت (اختیاری) <app-help-tip text="اگر کار ساعت مشخصی دارد (مثلاً جلسه ساعت ۱۸) اینجا وارد کنید؛ فقط وقتی معتبر است که تاریخ سررسید را هم انتخاب کرده باشید." /></label>
         <input type="time" [(ngModel)]="dueTime" dir="ltr" />
         <span class="import-hint">اگر سررسید ساعتی هم لازم دارید وارد کنید؛ خالی گذاشتنش مشکلی ندارد.</span>
       </div>
       <button class="btn" [disabled]="busy()" (click)="add()">افزودن</button>
+      <app-help-tip text="کار را با اولویت و سررسید وارد فهرست «کارهای در پیش» می‌کند و فرم را برای ثبت کار بعدی پاک می‌کند. اگر توضیح کار خالی باشد پیام یادآوری می‌بینید." />
     </div>
 
     <div class="card" style="margin-top: 16px">
-      <h3 class="card-title">فهرست کارها</h3>
+      <h3 class="card-title">فهرست کارها <app-help-tip text="همۀ کارهایتان اینجاست. در هر ردیف: تیک بزنید تا کار «انجام‌شده» شود (متن خط‌خورده خاکستری می‌شود)؛ برای حذف، دکمۀ قرمز «حذف» را بزنید و تأیید کنید — حذف برگشت‌پذیر نیست. رنگ برچسب اولویت: قرمز=بالا، سبز=پایین، خنثی=متوسط." /></h3>
       <div class="empty" *ngIf="tasks().length === 0">کاری ثبت نشده است.</div>
       <table class="lp-table" *ngIf="tasks().length > 0">
         <thead>

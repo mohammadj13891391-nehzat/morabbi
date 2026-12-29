@@ -4,14 +4,16 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AuthService } from '../../core/services/api.service';
 import { CreateHadithPayload } from '../../core/models/morabbi.models';
+import { HelpTipComponent } from '../../shared/help-tip.component';
 
 @Component({
   selector: 'app-hadith-form',
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, HelpTipComponent],
   template: `
     <div class="page-header">
       <h1 class="page-title">{{ isEdit() ? 'ویرایش حدیث' : 'افزودن حدیث' }}</h1>
       <button class="btn btn-secondary" (click)="back()">بازگشت</button>
+      <app-help-tip text="بدون ذخیره به فهرست احادیث برمی‌گردید؛ آنچه نوشته‌اید ثبت نمی‌شود، پس اگر زحمت کشیده‌اید اول «ذخیره» را بزنید." />
     </div>
 
     <div class="alert alert-error" *ngIf="error()">{{ error() }}</div>
@@ -20,27 +22,28 @@ import { CreateHadithPayload } from '../../core/models/morabbi.models';
     <div class="card">
       <div class="grid-2">
         <div class="field">
-          <label>منبع *</label>
+          <label>منبع * <app-help-tip text="نام کتاب روایت را بنویسید، مثلاً «کافى شیعی» یا «مکارم اخلاق». در برچسب کارت و ارجاع نمایش داده می‌شود؛ قالب ارجاع نمونه: «مکارم اخلاق، ح۱۲۴»."></app-help-tip></label>
           <input [(ngModel)]="form.source" placeholder="مثلا: کافى شیعی" />
         </div>
         <div class="field">
-          <label>راوی</label>
+          <label>راوی <app-help-tip text="کسی که روایت را نقل کرده بنویسید (اختیاری)، مثلاً «زراره» یا «امام صادق علیه‌السلام»؛ به پیدا شدن روایت در جستجو کمک می‌کند."></app-help-tip></label>
           <input [(ngModel)]="form.narrator" />
         </div>
       </div>
       <div class="field">
-        <label>متن اصلی *</label>
+        <label>متن اصلی * <app-help-tip text="متن عربی روایت را دقیقاً از منبع اینجا بگذارید؛ همین متن در کارت‌ها و «متن کامل» نمایش داده می‌شود."></app-help-tip></label>
         <textarea [(ngModel)]="form.textAr" style="min-height: 100px" dir="rtl"></textarea>
       </div>
       <div class="field">
-        <label>ترجمه / متن فارسی (اختیاری)</label>
+        <label>ترجمه / متن فارسی (اختیاری) <app-help-tip text="ترجمۀ روان فارسی روایت (اختیاری)؛ اگر خالی بگذارید، کاربران پیام «ترجمه‌ای ثبت نشده» را می‌بینند و فقط عربی نمایش داده می‌شود."></app-help-tip></label>
         <textarea [(ngModel)]="form.textFa" style="min-height: 80px" dir="rtl"></textarea>
       </div>
       <div class="field">
-        <label>موضوع</label>
+        <label>موضوع <app-help-tip text="یکی‌دو کلمه موضوع (مثلاً «حجاب»، «صبر») بنویسید تا برچسب کارت شود و در جستجو به کار آید."></app-help-tip></label>
         <input [(ngModel)]="form.topic" />
       </div>
       <button class="btn" [disabled]="busy()" (click)="save()">{{ isEdit() ? 'ذخیره' : 'افزودن' }}</button>
+      <app-help-tip text="روایت را روی سرور ذخیره می‌کند و شما را به فهرست احادیث می‌برد؛ تا زدن این دکمه چیزی ثبت نمی‌شود و کادرهای ستاره‌دار الزامی‌اند." />
     </div>
   `
 })

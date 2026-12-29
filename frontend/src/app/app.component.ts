@@ -93,6 +93,9 @@ interface GsGroup {
           <a routerLink="/users" routerLinkActive="active" *ngIf="auth.canApprove()">
             <span class="ico">👥</span> مدیریت کاربران
           </a>
+          <a routerLink="/criteria" routerLinkActive="active" *ngIf="auth.isAdminManager()">
+            <span class="ico">📏</span> معیارهای ارزیابی
+          </a>
           <div class="nav-section">نهضت تربیتی</div>
           <a routerLink="/people" routerLinkActive="active"> <span class="ico">👤</span> افراد </a>
           <a routerLink="/attendance" routerLinkActive="active"> <span class="ico">📆</span> حضور و غیاب </a>
@@ -103,6 +106,8 @@ interface GsGroup {
           <a routerLink="/quran-verses" routerLinkActive="active"> <span class="ico">📖</span> آیات قرآن </a>
           <a routerLink="/hadiths" routerLinkActive="active"> <span class="ico">💬</span> احادیث </a>
           <a routerLink="/books" routerLinkActive="active"> <span class="ico">📚</span> کتاب‌ها </a>
+          <a routerLink="/reference-books" routerLinkActive="active"> <span class="ico">📖</span> کتابخانهٔ مرجع </a>
+          <a routerLink="/analytics" routerLinkActive="active"> <span class="ico">📊</span> تحلیل‌ها </a>
           <a routerLink="/feedback" routerLinkActive="active"> <span class="ico">📮</span> بازخورد </a>
           <a routerLink="/guide" routerLinkActive="active"> <span class="ico">🧭</span> راهنمای سامانه </a>
           <a routerLink="/role-guide" routerLinkActive="active"> <span class="ico">🔐</span> راهنمای نقش‌ها </a>

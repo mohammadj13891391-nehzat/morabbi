@@ -3,6 +3,7 @@ import { Component, inject, OnInit, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { AuthService } from '../../core/services/api.service';
 import { SkeletonRowsComponent } from '../../shared/skeleton-rows.component';
+import { HelpTipComponent } from '../../shared/help-tip.component';
 import { LessonPlan } from '../../core/models/morabbi.models';
 import { formatDate as formatDateFn, parseJsonList } from '../../core/utils/labels';
 import { toFaDigits } from '../../core/utils/jalali';
@@ -20,10 +21,10 @@ interface TreasuryCard {
  */
 @Component({
   selector: 'app-plan-treasury',
-  imports: [CommonModule, SkeletonRowsComponent],
+  imports: [CommonModule, SkeletonRowsComponent, HelpTipComponent],
   template: `
     <div class="page-header">
-      <h1 class="page-title">گنجینۀ طرح‌ها</h1>
+      <h1 class="page-title">گنجینۀ طرح‌ها <app-help-tip text="اینجا طرح‌هایی را می‌بینید که مدیران آن‌ها را «الگو» علامت زده‌اند. می‌توانید ساختار و محتوای هر الگو را ببینید و با دکمۀ «برداشت از این الگو»، طرح جدیدتان را رویش بسازید؛ از صفر شروع نکنید." /></h1>
       <p class="hint">طرح‌هایی که مدیران آن‌ها را «الگو» دانسته‌اند. بردارشان کن، خودت را رویش پیدا کن.</p>
     </div>
 
@@ -33,6 +34,10 @@ interface TreasuryCard {
 
     <div class="card empty" *ngIf="!loading() && cards().length === 0">
       هنوز طرحی به گنجینه نپیوسته. مربیان خوب اینجا ساخته می‌شوند — اولین الگو می‌تواند طرح تو باشد.
+    </div>
+
+    <div style="margin-top: 10px" *ngIf="!loading() && cards().length > 0">
+      <app-help-tip text="⭐ یعنی طرح به تشخیص مدیر الگو شده است. در هر کارت سه کار می‌توانید بکنید: «📄 برداشت از این الگو» طرح کامل را در فرم طرح درس جدید پیش‌پر می‌کند تا رویش خودتان بنویسید؛ «جزئیات» (فقط برای مدیران و خودِ مربیِ طرح) صفحۀ کامل را باز می‌کند؛ «نگاهی به درون الگو» بخش‌های اصلی را همین‌جا نشان می‌دهد. هیچ‌کدام طرح اصلی مربی دیگر را تغییر نمی‌دهد." />
     </div>
 
     <div class="card ts-card" *ngFor="let c of cards()" style="margin-top: 14px">

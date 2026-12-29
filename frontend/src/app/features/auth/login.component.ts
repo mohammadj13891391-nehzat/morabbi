@@ -6,10 +6,11 @@ import { AuthService } from '../../core/services/api.service';
 import { RegisterPayload } from '../../core/models/morabbi.models';
 import { roleLabel, REQUESTABLE_ROLES, BRANCH_REQUIRED_ROLES } from '../../core/utils/labels';
 import { isValidMobile, normalizePhone } from '../../core/utils/phone';
+import { HelpTipComponent } from '../../shared/help-tip.component';
 
 @Component({
   selector: 'app-login',
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, HelpTipComponent],
   template: `
     <div class="login-wrap">
       <div class="login-card">
@@ -23,54 +24,58 @@ import { isValidMobile, normalizePhone } from '../../core/utils/phone';
 
         <form (ngSubmit)="submit()" *ngIf="mode() === 'login'">
           <div class="field">
-            <label>شماره تلفن</label>
+            <label>شماره تلفن <app-help-tip text="شماره‌ای که با آن ثبت‌نام کرده‌اید را وارد کنید؛ ارقام فارسی یا 912... و +98... را هم خودکار به قالب درست تبدیل می‌کند."></app-help-tip></label>
             <input name="phone" [(ngModel)]="phone" dir="ltr" placeholder="0912..." required />
           </div>
           <div class="field">
-            <label>رمز عبور</label>
+            <label>رمز عبور <app-help-tip text="رمز عبور حساب خود را اینجا بنویسید. اگر رمز را فراموش کرده‌اید، با مدیر سامانه یا مسئول شعبه‌تان هماهنگ کنید تا برایتان بازنشانی شود."></app-help-tip></label>
             <input name="password" type="password" [(ngModel)]="password" required />
           </div>
           <button class="btn" style="width: 100%" [disabled]="busy()">ورود</button>
+          <app-help-tip text="با فشار بر «ورود» اگر شماره و رمز درست باشد وارد پیشخوان می‌شوید؛ در غیر این صورت پیام خطای مشخص می‌بینید و می‌توانید دوباره تلاش کنید." />
           <div class="login-switch">
             هنوز ثبت‌نام نکرده‌اید؟
             <a (click)="mode.set('register')">ثبت‌نام کنید</a>
+            <app-help-tip text="شما را به فرم ثبت‌نام می‌برد؛ اگر هنوز حساب ندارید از همان‌جا درخواست عضویت بدهید تا پس از تأیید مسئول، بتوانید وارد شوید." />
           </div>
         </form>
 
         <form (ngSubmit)="submit()" *ngIf="mode() === 'register'">
           <div class="field">
-            <label>نام و نام خانوادگی</label>
+            <label>نام و نام خانوادگی <app-help-tip text="نام کامل خود را بنویسید؛ همین نام در فهرست مربیان، طرح‌ها و گزارش‌ها نمایش داده می‌شود."></app-help-tip></label>
             <input name="name" [(ngModel)]="reg.name" required />
           </div>
           <div class="field">
-            <label>شماره تلفن</label>
+            <label>شماره تلفن <app-help-tip text="شماره همراه ۱۱ رقمی (مثل 09121110001) وارد کنید؛ از این پس با همین شماره وارد سامانه می‌شوید."></app-help-tip></label>
             <input name="phone" [(ngModel)]="reg.phone" dir="ltr" placeholder="0912..." required />
           </div>
           <div class="field">
-            <label>کد ملی (اختیاری)</label>
+            <label>کد ملی (اختیاری) <app-help-tip text="پر کردنش اختیاری است؛ در صورت نیاز برای احراز هویت، کد ملی ۱۰ رقمی خود را اینجا وارد کنید."></app-help-tip></label>
             <input name="nationalId" [(ngModel)]="reg.nationalId" dir="ltr" />
           </div>
           <div class="field">
-            <label>رمز عبور</label>
+            <label>رمز عبور <app-help-tip text="یک رمز دلخواه انتخاب و آن را یادداشت کنید؛ برای همهٔ ورود‌های بعدی به همین رمز نیاز دارید."></app-help-tip></label>
             <input name="password" type="password" [(ngModel)]="reg.password" required />
           </div>
           <div class="field">
-            <label>نقش مورد درخواست</label>
+            <label>نقش مورد درخواست <app-help-tip text="نقشی که می‌خواهید بگیرید را انتخاب کنید (مثلاً مربی)؛ پس از ثبت‌نام، مسئول مربوطه باید درخواست شما را تأیید کند."></app-help-tip></label>
             <select name="role" [(ngModel)]="reg.requestedRole" (ngModelChange)="onRoleChange()">
               <option *ngFor="let r of requestableRoles" [value]="r">{{ roleLabel(r) }}</option>
             </select>
           </div>
           <div class="field" *ngIf="needsBranch()">
-            <label>شعبه <span class="req">(ضروری)</span></label>
+            <label>شعبه <span class="req">(ضروری)</span> <app-help-tip text="برای نقش‌های شعبه‌محور انتخاب شعبه ضروری است؛ همان شعبه‌ای که می‌خواهید در آن فعالیت کنید تا دسترسی‌هایتان درست تنظیم شود."></app-help-tip></label>
             <select name="branch" [(ngModel)]="reg.branchId" required>
               <option [ngValue]="null">— انتخاب شعبه —</option>
               <option *ngFor="let b of branches()" [value]="b.id">{{ b.name }}</option>
             </select>
           </div>
           <button class="btn" style="width: 100%" [disabled]="busy() || (needsBranch() && !reg.branchId)">ثبت‌نام</button>
+          <app-help-tip text="درخواست ثبت‌نام شما ثبت و در انتظار تأیید مسئول می‌ماند؛ سپس به صفحهٔ ورود برمی‌گردید و با همین شماره و رمز وارد می‌شوید." />
           <div class="login-switch">
             قبلاً ثبت‌نام کرده‌اید؟
             <a (click)="mode.set('login')">وارد شوید</a>
+            <app-help-tip text="به فرم ورود برمی‌گردید تا با حسابی که قبلاً ساخته‌اید وارد سامانه شوید." />
           </div>
         </form>
 
@@ -79,6 +84,7 @@ import { isValidMobile, normalizePhone } from '../../core/utils/phone';
           <button type="button" class="btn btn-sso" style="width: 100%" (click)="ssoLogin()">
             ورود با حساب نهضت (SSO)
           </button>
+          <app-help-tip text="با همان حساب متمرکز نهضت (otuh2) وارد می‌شوید؛ اگر در سامانهٔ نهضت ثبت‌نام کرده‌اید، نیازی به ساخت حساب جداگانه نیست و به صفحهٔ ورود نهضت منتقل می‌شوید." />
         </ng-container>
       </div>
     </div>

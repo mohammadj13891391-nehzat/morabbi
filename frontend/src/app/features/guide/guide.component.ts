@@ -1,6 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { Component, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { HelpTipComponent } from '../../shared/help-tip.component';
 
 interface GuideItem {
   q: string;
@@ -15,11 +16,15 @@ interface GuideItem {
  */
 @Component({
   selector: 'app-guide',
-  imports: [CommonModule, RouterLink],
+  imports: [CommonModule, RouterLink, HelpTipComponent],
   template: `
     <div class="page-header">
-      <h1 class="page-title">راهنمای سامانه</h1>
+      <h1 class="page-title">راهنمای سامانه <app-help-tip text="این صفحه پاسخ پرسش‌های پرتکرار را دارد. روی سؤال موردنورتان کلیک کنید تا جواب باز شود؛ اگر جواب کافی نبود، دکمۀ پای هر پاسخ شما را مستقیم به همان صفحهٔ مربوطه می‌برد." /></h1>
       <p class="page-sub">پاسخ پرسش‌های پرتکرار دربارهٔ ردیاب، گزارش‌نویسی، طرح درس و کتابخانه.</p>
+    </div>
+
+    <div style="margin-bottom: 8px">
+      <app-help-tip text="هر سؤال یک درِ بازشو است: «+» یعنی بسته — کلیک کنید تا جواب باز شود و علامت «−» شود. بعضی جواب‌ها دکمۀ رفتن به صفحهٔ مربوطه دارند (مثلاً «رفتن به ردیاب روزانه») که مستقیم شما را به همان بخش می‌برد." />
     </div>
 
     <div class="card">
@@ -41,6 +46,7 @@ interface GuideItem {
         با دکمۀ «📮 بازخورد» (پایین هر صفحه) یا صفحۀ
         <a routerLink="/feedback">بازخورد کاربران</a> برای مدیر سامانه بنویسید؛
         پاسخ‌ها از طریق اعلان برای شما ارسال می‌شود.
+        <app-help-tip text="می‌توانید ایده، ایراد یا درخواست خود را برای مدیر سامانه بنویسید؛ وقتی پاسخ دهد یا آن را انجام‌شده علامت بزند، اعلان «پاسخ بازخورد» می‌گیرید." />
       </p>
     </div>
   `,

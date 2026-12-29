@@ -4,16 +4,19 @@ import { FormsModule } from '@angular/forms';
 import { AuthService } from '../../core/services/api.service';
 import { Attendance, Branch, Person } from '../../core/models/morabbi.models';
 import { attendanceStatusLabel, groupLabel } from '../../core/utils/labels';
+import { HelpTipComponent } from '../../shared/help-tip.component';
 
 @Component({
   selector: 'app-attendance',
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, HelpTipComponent],
   template: `
     <div class="page-header">
       <h1 class="page-title">حضور و غیاب</h1>
       <div class="toolbar">
         <input type="date" [(ngModel)]="date" (ngModelChange)="load()" dir="ltr" />
+        <app-help-tip text="تاریخ همان روزی را که می‌خواهید حضورش را ثبت یا ببینید انتخاب کنید؛ فهرست وضعیت‌ها بلافاصله برای همان روز بارگذاری می‌شود." />
         <button class="btn" [disabled]="busy()" (click)="saveAll()">ثبت همه</button>
+        <app-help-tip text="وضعیت حاضر/غایب و علت غیبت همهٔ افراد را برای تاریخ انتخابی یک‌جا ذخیره می‌کند؛ اگر برای کسی از قبل ثبتی باشد، همان جایگزین می‌شود." />
       </div>
     </div>
 
@@ -25,11 +28,11 @@ import { attendanceStatusLabel, groupLabel } from '../../core/utils/labels';
       <h3 class="card-title">ثبت سریع فرد</h3>
       <div class="grid-2">
         <div class="field">
-          <label>نام و نام خانوادگی *</label>
+          <label>نام و نام خانوادگی * <app-help-tip text="نام کامل فرد را بنویسید؛ فقط همین یک فیلد لازم است و برای ثبت سریع نیازی به کد ملی یا فرم کامل نیست." /></label>
           <input [(ngModel)]="quickName" placeholder="مثلا: فاطمه احمدی" />
         </div>
         <div class="field">
-          <label>گروه</label>
+          <label>گروه <app-help-tip text="سطح حلقهٔ فرد را انتخاب کنید: استقامتی، نیمه‌سرعتی یا سرعتی؛ اگر هنوز مشخص نیست «بدون گروه» را نگه دارید و بعداً در پروندهٔ فرد اصلاحش کنید." /></label>
           <select [(ngModel)]="quickGroup">
             <option value="">بدون گروه</option>
             <option value="ESTEGHLATI">استقامتی</option>
@@ -38,7 +41,7 @@ import { attendanceStatusLabel, groupLabel } from '../../core/utils/labels';
           </select>
         </div>
         <div class="field" *ngIf="isCentral()">
-          <label>شعبه</label>
+          <label>شعبه <app-help-tip text="چون دسترسی سراسری دارید می‌توانید شعبهٔ فرد را مشخص کنید؛ «بدون تخصیص» یعنی بعداً تعیین می‌شود. در حساب شعبه‌ای این کادر نمایش داده نمی‌شود و فرد به شعبۀ خودتان اضافه می‌شود." /></label>
           <select [(ngModel)]="quickBranchId">
             <option [ngValue]="null">بدون تخصیص</option>
             <option *ngFor="let b of branches()" [ngValue]="b.id">{{ b.name }}</option>
@@ -48,6 +51,7 @@ import { attendanceStatusLabel, groupLabel } from '../../core/utils/labels';
       <button class="btn btn-secondary" [disabled]="quickBusy() || !quickName.trim()" (click)="quickAdd()">
         افزودن به فهرست
       </button>
+      <app-help-tip text="فرد را با همان نام (و گروه/شعبۀ انتخابی) به فهرست اضافه می‌کند و بلافاصله در جدول پایین برای ثبت حضور همان روز آماده می‌شود." />
       <span class="note" *ngIf="quickHint()">{{ quickHint() }}</span>
     </div>
 
@@ -58,8 +62,8 @@ import { attendanceStatusLabel, groupLabel } from '../../core/utils/labels';
           <tr>
             <th>نام</th>
             <th>گروه</th>
-            <th>وضعیت</th>
-            <th>علت غیبت</th>
+            <th>وضعیت <app-help-tip text="برای هر فرد «حاضر» یا «غایب» را انتخاب کنید؛ با انتخاب «غایب» کادر علت غیبت در ردیف همان فرد باز می‌شود. توجه: تغییرات تا زدن دکمۀ «ثبت همه» ذخیره نمی‌شوند." /></th>
+            <th>علت غیبت <app-help-tip text="دلیل غیبت را کوتاه بنویسید (اختیاری است)؛ این متن در تاریخچۀ حضور و گزارش‌ها نمایش داده می‌شود." /></th>
           </tr>
         </thead>
         <tbody>
@@ -96,7 +100,7 @@ import { attendanceStatusLabel, groupLabel } from '../../core/utils/labels';
     </div>
 
     <div class="card" style="margin-top: 16px">
-      <h3 class="card-title">تاریخچه حضور (۷ روز اخیر)</h3>
+      <h3 class="card-title">تاریخچه حضور (۷ روز اخیر) <app-help-tip text="آخرین ۷ روز ثبت حضور را نشان می‌دهد؛ در ستون وضعیت، نشان سبز یعنی «حاضر» و نشان قرمز یعنی «غایب». برای دیدن یا اصلاح روزهای گذشته، تاریخش را از کادر بالای صفحه انتخاب کنید." /></h3>
       <div class="empty" *ngIf="history().length === 0">رویدادی ثبت نشده است.</div>
       <table class="lp-table" *ngIf="history().length > 0">
         <thead>

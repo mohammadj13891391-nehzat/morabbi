@@ -11,6 +11,7 @@ import { pickSituationalQuote, pickTerm, quoteSituationFrom, REPORT_BENEFITS } f
 import { addJournalEntry, latestJournalFor, type JournalEntry } from '../../core/utils/journal';
 import { speechSupported, SpeechSession, startSpeech } from '../../core/utils/speech';
 import { JalaliDateInputComponent } from '../../shared/jalali-date-input.component';
+import { HelpTipComponent } from '../../shared/help-tip.component';
 import { localTodayIso, toFaDigits } from '../../core/utils/jalali';
 import {
   DEFAULT_REPORT_PATTERN,
@@ -91,7 +92,7 @@ const emptyForm = (): ReportForm => ({
 
 @Component({
   selector: 'app-report-form',
-  imports: [CommonModule, FormsModule, JalaliDateInputComponent],
+  imports: [CommonModule, FormsModule, JalaliDateInputComponent, HelpTipComponent],
   styles: [
     `
       .autosave-chip { font-size: 12px; color: #2e7d32; margin-top: 4px; }
@@ -156,20 +157,26 @@ const emptyForm = (): ReportForm => ({
         <p class="hint" *ngIf="!editId()">برای ثبت سریع‌تر می‌توانید از قالب آماده استفاده کنید.</p>
         <p class="autosave-chip" *ngIf="autoSavedAt()">✓ پیش‌نویس خودکار ذخیره شد ({{ autoSavedAt() }})</p>
       </div>
-      <div class="toolbar" style="display:flex;gap:8px;flex-wrap:wrap">
+      <div class="toolbar" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
         <button type="button" class="btn btn-secondary btn-sm" (click)="toggleSimple()">
           {{ simple() ? 'نمایش همهٔ کادرها' : 'حالت ساده (کادرهای اصلی)' }}
         </button>
+        <app-help-tip text="بین حالت ساده و کامل جابه‌جا می‌شوید. در حالت ساده فقط کادرهای اصلی (موضوع، تاریخ، خلاصه، متن گزارش، توصیه‌ها، چالش‌ها) می‌مانند. انتخاب شما ذخیره می‌شود." />
         <button *ngIf="!editId()" type="button" class="btn btn-secondary btn-sm" (click)="copyFromLast()">
           📋 از روی آخرین گزارش
         </button>
+        <app-help-tip *ngIf="!editId()" text="تنظیمات ثابت آخرین گزارش (الگو، سبک، نوع دوره، رویکرد، مخاطبان، تعدادها و شعبه) را برمی‌دارد تا ساختار بین گزارش‌ها یکدست بماند؛ متن گزارش کپی نمی‌شود چون نام متربی‌ها در آن هست." />
         <button *ngIf="!editId()" type="button" class="btn btn-secondary btn-sm" (click)="copyFromLastSession()">
           🗓 از روی آخرین جلسه
         </button>
+        <app-help-tip *ngIf="!editId()" text="استخوان‌بندی را از آخرین جلسۀ ثبت‌شده می‌گیرد: موضوع جلسه، تعداد حاضرین، دستور جلسه، تصمیم‌ها و پیگیری‌ها به کادرها می‌آید؛ روایت خودتان را رویش بنویسید." />
         <ng-container *ngIf="!editId()">
           <button type="button" class="btn btn-secondary btn-sm" (click)="applyTemplate('daily')">قالب روزانه</button>
+          <app-help-tip text="یک پیش‌نویس گزارش روزانه می‌سازد: عنوان، خلاصه و چند سرخط آماده در کادرهای خالی می‌گذارد. چیزی که خودتان نوشته‌اید تغییر نمی‌کند." />
           <button type="button" class="btn btn-secondary btn-sm" (click)="applyTemplate('session')">قالب جلسه</button>
+          <app-help-tip text="پیش‌نویس گزارش جلسه با سرخط‌های آماده (روند جلسه، ارائه، بحث، جمع‌بندی) در کادرهای خالی می‌نشاند. کادرهای پُر دست‌نخورده می‌مانند." />
           <button type="button" class="btn btn-secondary btn-sm" (click)="applyTemplate('weekly')">قالب هفتگی</button>
+          <app-help-tip text="پیش‌نویس گزارش هفتگی با ساختار دستاوردها/چالش‌ها/راهکارها و سبک تحلیلی آماده می‌کند؛ مناسب جمع‌بندی پایان هفته." />
         </ng-container>
       </div>
     </div>
@@ -178,7 +185,7 @@ const emptyForm = (): ReportForm => ({
     <div class="card why-card" style="margin-top: 12px">
       <div class="why-quote">{{ quote().text }} <span class="why-src">— {{ quote().source }}</span></div>
       <div class="why-term">📖 واژۀ تربیتی امروز: «{{ term().term }}» — {{ term().meaning }}</div>
-      <button type="button" class="why-toggle" (click)="toggleWhy()">
+      <button type="button" class="why-toggle" (click)="toggleWhy()" title="باز و بسته کردن فهرست فایده‌های گزارش‌نویسی">
         {{ whyOpen() ? '▾ بستن «چرا گزارش می‌نویسیم؟»' : '▸ چرا اصلاً گزارش می‌نویسیم؟' }}
       </button>
       <ul class="why-list" *ngIf="whyOpen()">
@@ -194,35 +201,35 @@ const emptyForm = (): ReportForm => ({
         <h3 class="card-title">مشخصات اصلی</h3>
         <div class="grid-2">
           <div class="field">
-            <label>موضوع *</label>
+            <label>موضوع * <app-help-tip text="یک خط بنویسید چه خبر است؛ مثلاً «جلسه هفتگی — بحث حجاب» یا «روز سخت؛ دو غیبت». تنها کادر اجباری همین است و در فهرست گزارش‌ها نمایش داده می‌شود."></app-help-tip></label>
             <input name="subject" [(ngModel)]="form.subject" required />
           </div>
           <div class="field">
-            <label>تاریخ</label>
+            <label>تاریخ <app-help-tip text="تاریخ وقوع را با سه‌کادر شمسی انتخاب کنید؛ پیش‌فرض روی «امروز» است. اگر دیروز را یادداشت می‌کنید، تاریخ را اصلاح کنید تا در گزارش‌های ماهانه جا نیفتد."></app-help-tip></label>
             <app-jalali-date [iso]="form.date" (isoChange)="form.date = $event" />
           </div>
         </div>
         <div class="field" *ngIf="showBranch">
-          <label>شعبه</label>
+          <label>شعبه <app-help-tip text="گزارش مربوط به کدام شعبه است؟ فقط مدیران این کادر را می‌بینند؛ مربی خودشکار به شعبۀ خودش وصل است."></app-help-tip></label>
           <select name="branchId" [(ngModel)]="form.branchId">
             <option [ngValue]="null">انتخاب کنید</option>
             <option *ngFor="let b of branches()" [ngValue]="b.id">{{ b.name }}</option>
           </select>
         </div>
         <div class="field">
-          <label>خلاصه</label>
+          <label>خلاصه <app-help-tip text="در یک دو خط بگویید چه شد و نتیجه چه بود؛ اولین چیزی که مدیر می‌خواند همین است. اگر متن بلندی دارید و حوصلۀ خلاصه ندارید، متن بدون تیترِ واردشده اینجا می‌نشیند."></app-help-tip></label>
           <textarea name="summary" [(ngModel)]="form.summary"></textarea>
         </div>
         <div class="grid-2">
           <div class="field">
-            <label>الگوی گزارش</label>
+            <label>الگوی گزارش <app-help-tip text="چیدمان بخش‌های گزارش را مشخص می‌کند: بر پایۀ تقدّم زمانی (ساعت‌به‌ساعت)، موضوعی، یا مسئله‌محور. اگر نمی‌دانید، همان پیش‌فرض کتاب (تقدّم زمانی) را نگه دارید."></app-help-tip></label>
             <select name="reportPattern" [(ngModel)]="form.reportPattern">
               <option *ngFor="let o of reportPatternOptions; trackBy: trackOpt" [value]="o.value">{{ o.label }}</option>
             </select>
             <p class="hint">چیدمان بخش‌های گزارش (کتاب: گزارش روزانه بر پایۀ تقدّمِ زمانی)</p>
           </div>
           <div class="field">
-            <label>سبک گزارش</label>
+            <label>سبک گزارش <app-help-tip text="زاویۀ نگاه شما به وقایع: توصیفی = فقط ثبت دقیق آنچه شد؛ تحلیلی = چرا این‌طور شد؛ تجویزی = چه باید کرد. سبک‌های پیشرفته بر پایۀ توصیف ساخته می‌شوند، پس اگر تازه‌کارید «توصیفی» را نگه دارید."></app-help-tip></label>
             <select name="reportStyle" [(ngModel)]="form.reportStyle">
               <option *ngFor="let o of reportStyleOptions; trackBy: trackOpt" [value]="o.value">{{ o.label }}</option>
             </select>
@@ -242,14 +249,16 @@ const emptyForm = (): ReportForm => ({
           <button type="button" class="btn btn-secondary btn-sm" [disabled]="importBusy()" (click)="fileInput.click()">
             {{ importBusy() ? 'در حال خواندن…' : '📂 انتخاب فایل ورد/متن' }}
           </button>
+          <app-help-tip text="فایل گزارش را انتخاب کنید تا متنش خوانده و کادرهای خالی از روی تیترها پر شوند. فرم‌های پشتیبانی‌شده: ‏.docx (ورد)، ‏.txt و ‏.md. کادرهای پُر دست‌نخورده می‌مانند." />
           <input #fileInput type="file" accept=".docx,.txt,.md" style="display:none" (change)="onDocxFile($event)" />
         </div>
         <div class="field" style="margin-top: 10px">
-          <label>یا متن را همین‌جا بچسبانید</label>
+          <label>یا متن را همین‌جا بچسبانید <app-help-tip text="متن گزارش (مثلاً یادداشت‌های گوشی) را اینجا بچسبانید؛ از روی تیترهای آشنا پر می‌شود و تکه‌ای که تیتر ندارد در اولین کادر خالی (شرح فعالیت‌ها) می‌نشیند."></app-help-tip></label>
           <textarea name="importText" rows="5" [(ngModel)]="importText" placeholder="متن گزارش را از فایل ورد کپی کنید…"></textarea>
           <button type="button" class="btn btn-sm" style="margin-top:6px" [disabled]="!importText.trim()" (click)="applyImportText()">
             پیش‌پرکردن از متن بالا
           </button>
+          <app-help-tip text="متن بالا را بین کادرهای خالی تقسیم می‌کند و پیامی نشان می‌دهد که چه پر شده؛ پیش از ثبت نهایی یک نگاه بیندازید و مرتبش کنید." />
         </div>
       </div>
 
@@ -257,53 +266,72 @@ const emptyForm = (): ReportForm => ({
         <h3 class="card-title">محتوا</h3>
         <div class="field">
           <div class="label-row">
-            <label>متن گزارش</label>
-            <button
-              *ngIf="voiceOk()"
-              type="button"
-              class="voice-btn"
-              [class.rec]="listening()"
-              (click)="toggleVoice('content')"
-            >
-              {{ listening() ? '🔴 در حال شنیدن… (برای توقف بزنید)' : '🎙 گفتار به متن' }}
-            </button>
+            <label>متن گزارش <app-help-tip text="بدنۀ گزارش: آنچه در جلسه/روز گذشت را با جزئیات تعریف کنید — حرف‌های مهم بچه‌ها، واکنش‌ها، اتفاقات غیرمنتظره. هرچه دقیق‌تر بنویسید، ارزیاب و خودِ فردای شما بیشتر بهره می‌برید."></app-help-tip></label>
+            <span style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center">
+              <button
+                *ngIf="voiceOk()"
+                type="button"
+                class="voice-btn"
+                [class.rec]="listening()"
+                (click)="toggleVoice('content')"
+              >
+                {{ listening() ? '🔴 در حال شنیدن… (برای توقف بزنید)' : '🎙 گفتار به متن' }}
+              </button>
+              <app-help-tip *ngIf="voiceOk()" text="بلند صحبت کنید؛ حرف‌هایتان تبدیل به متن می‌شود و به انتهای کادر اضافه می‌گردد. دوباره زدن = توقف." />
+              <button type="button" class="voice-btn" [disabled]="aiBusy()" (click)="audioFile.click()">
+                {{ aiBusy() === 'audio' ? '⏳ در حال تبدیل…' : '📁 صوت به متن' }}
+              </button>
+              <app-help-tip text="فایل صوتی ضبط‌شده (mp3، wav، m4a و…) را به هوش مصنوعی می‌دهد تا متنش را بنویسد و به انتهای کادر اضافه کند؛ حداکثر حجم ۲۵ مگابایت." />
+              <button type="button" class="voice-btn" [disabled]="aiBusy()" (click)="imgFile.click()">
+                {{ aiBusy() === 'ocr' ? '⏳ در حال خواندن…' : '🖼 خواندن تصویر' }}
+              </button>
+              <app-help-tip text="از یادداشت دست‌خط یا تخته عکس بگیرید؛ متن داخل تصویر خوانده (OCR) و به کادر اضافه می‌شود. حداکثر حجم ۱۰ مگابایت." />
+            </span>
+            <input
+              #audioFile
+              type="file"
+              accept="audio/*,.wav,.mp3,.m4a,.ogg,.flac,.webm"
+              hidden
+              (change)="onAiFile($event, 'audio')"
+            />
+            <input #imgFile type="file" accept="image/*" hidden (change)="onAiFile($event, 'ocr')" />
           </div>
           <textarea name="content" [(ngModel)]="form.content" rows="8"></textarea>
         </div>
         <div class="field">
-          <label>توصیه‌ها</label>
+          <label>توصیه‌ها <app-help-tip text="پیشنهادها و تصمیم‌هایی برای دفعۀ بعد؛ مثلاً «فلانی را بیشتر در گروه‌ها فعال کنم». این کادر بخشی از گزارش کامل کتاب است — خالی نگذاریدش."></app-help-tip></label>
           <textarea name="recommendations" [(ngModel)]="form.recommendations"></textarea>
         </div>
         <div class="grid-2" *ngIf="!simple()">
           <div class="field">
-            <label>مخاطبان</label>
+            <label>مخاطبان <app-help-tip text="این گزارش را چه کسی می‌خواند؟ مثلاً «مدیر حلقه»، «مسئول شعبه»، «خودم برای بازاندیشی». کمک می‌کند لحن و جزئیات گزارش را درست انتخاب کنید."></app-help-tip></label>
             <input name="audience" [(ngModel)]="form.audience" />
           </div>
           <div class="field">
-            <label>تعداد حاضرین</label>
+            <label>تعداد حاضرین <app-help-tip text="چند نفر در جلسه/فعالیت حاضر بودند؛ عدد وارد کنید. با دکمۀ «🗓 از روی آخرین جلسه» خودکار از فهرست حاضرین جلسه پر می‌شود."></app-help-tip></label>
             <input name="attendeesCount" type="number" min="0" [(ngModel)]="form.attendeesCount" dir="ltr" />
           </div>
         </div>
         <div class="grid-2" *ngIf="!simple()">
           <div class="field">
-            <label>ارجاعات قرآنی (با ویرگول جدا کنید)</label>
+            <label>ارجاعات قرآنی (با ویرگول جدا کنید) <app-help-tip text="آیاتی که در جلسه استفاده شد را با ویرگول جدا کنید؛ مثلاً «حجرات ۱۰، حج ۷۷». در جستجو و گزارش‌های محتوایی قابل‌استفاده است."></app-help-tip></label>
             <input name="quranRefs" [(ngModel)]="form.quranRefs" placeholder="سوره نوح آیه ۱، ..." />
           </div>
           <div class="field">
-            <label>ارجاعات حدیثی (با ویرگول جدا کنید)</label>
+            <label>ارجاعات حدیثی (با ویرگول جدا کنید) <app-help-tip text="احادیث مورد استفاده (منبع + موضوع) را با ویرگول جدا کنید؛ مثلاً «مکارم اخلاق، ح۱۲۴»."></app-help-tip></label>
             <input name="hadithRefs" [(ngModel)]="form.hadithRefs" />
           </div>
         </div>
         <div class="field">
-          <label>چالش‌ها</label>
+          <label>چالش‌ها <app-help-tip text="مشکلات و سختی‌های جلسه را صادقانه بنویسید: بی‌حوصلگی، بحث جنجالی، غیبت‌ها… ثبت چالش، نیمی از راه‌حل است و به ارزیاب شما دید واقعی می‌دهد."></app-help-tip></label>
           <textarea name="challenges" [(ngModel)]="form.challenges"></textarea>
         </div>
         <div class="field" *ngIf="!simple()">
-          <label>راه‌حل‌ها</label>
+          <label>راه‌حل‌ها <app-help-tip text="برای هر چالش بنویسید چه کرده‌اید یا چه خواهید کرد؛ این کادر جفتِ «چالش‌ها» است و گزارش شما را از درد‌ودل به تجربۀ قابل‌استفاده تبدیل می‌کند."></app-help-tip></label>
           <textarea name="solutions" [(ngModel)]="form.solutions"></textarea>
         </div>
         <div class="field" *ngIf="!simple()">
-          <label>یادداشت‌های تربیتی</label>
+          <label>یادداشت‌های تربیتی <app-help-tip text="مشاهدۀ فردی‌تان از بچه‌ها: کی چه تغییری کرد، چه حرفی ماند، چه نکته‌ای برای مربی‌گری آینده‌تان دارید. جای شخصی‌تر از متن رسمی گزارش."></app-help-tip></label>
           <textarea name="pedagogicalNotes" [(ngModel)]="form.pedagogicalNotes"></textarea>
         </div>
       </div>
@@ -311,38 +339,38 @@ const emptyForm = (): ReportForm => ({
       <div class="card" *ngIf="!simple()" style="margin-top: 16px">
         <h3 class="card-title">مراحل اجرا</h3>
         <div class="field">
-          <label>ارائه</label>
+          <label>ارائه <app-help-tip text="یادداشت کنید در مرحلۀ ارائه چه دادید: مطلب، سؤال یا روایتی که بحث را باز کرد."></app-help-tip></label>
           <textarea name="stagePresentation" [(ngModel)]="form.stagePresentation"></textarea>
         </div>
         <div class="field">
-          <label>تفکر</label>
+          <label>تفکر <app-help-tip text="چه سؤال یا موضوعی برای فکر کردن دادید و چطور از وقت تفکر استفاده شد."></app-help-tip></label>
           <textarea name="stageThinking" [(ngModel)]="form.stageThinking"></textarea>
         </div>
         <div class="field">
-          <label>بحث و گفت‌وگو</label>
+          <label>بحث و گفت‌وگو <app-help-tip text="خلاصۀ بحث گروهی: چه حرف‌هایی زده شد، چه اختلاف‌نظری بود، چه کسی غافلگیر کرد."></app-help-tip></label>
           <textarea name="stageDiscussion" [(ngModel)]="form.stageDiscussion"></textarea>
         </div>
         <div class="field">
-          <label>گزارش‌گیری</label>
+          <label>گزارش‌گیری <app-help-tip text="گزارش کدام گروه/فرد گرفته شد و خروجی‌اش چه بود."></app-help-tip></label>
           <textarea name="stageReporting" [(ngModel)]="form.stageReporting"></textarea>
         </div>
         <div class="grid-2">
           <div class="field">
-            <label>گروهی — استقامت</label>
+            <label>گروهی — استقامت <app-help-tip text="وضعیت گروهی که آهسته‌تر پیش می‌روند: تکلیفشان چه بود و چطور همراهی شدند."></app-help-tip></label>
             <input name="groupEndurance" [(ngModel)]="form.groupEndurance" />
           </div>
           <div class="field">
-            <label>گروهی — نیم‌سریع</label>
+            <label>گروهی — نیم‌سریع <app-help-tip text="وضعیت گروه متوسط؛ چه کردند و کجا گیر کردند."></app-help-tip></label>
             <input name="groupSemiSpeed" [(ngModel)]="form.groupSemiSpeed" />
           </div>
         </div>
         <div class="grid-2">
           <div class="field">
-            <label>گروهی — سریع</label>
+            <label>گروهی — سریع <app-help-tip text="وضعیت گروهی که زودتر تمام کردند؛ تکلیف عمیق‌تر گرفتند یا نه."></app-help-tip></label>
             <input name="groupSpeed" [(ngModel)]="form.groupSpeed" />
           </div>
           <div class="field">
-            <label>ارزیابی خود</label>
+            <label>ارزیابی خود <app-help-tip text="به خودتان نمره بدهید: چه خوب بود، چه کم بود، بار بعد چه می‌کنید. همین چند خط، رشد مربی‌گری‌تان را قابل‌ردیاب می‌کند."></app-help-tip></label>
             <textarea name="evaluationSelf" [(ngModel)]="form.evaluationSelf"></textarea>
           </div>
         </div>
@@ -352,14 +380,14 @@ const emptyForm = (): ReportForm => ({
         <h3 class="card-title">سایر</h3>
         <div class="grid-2">
           <div class="field">
-            <label>منبع ترانسکریپشن</label>
+            <label>منبع ترانسکریپشن <app-help-tip text="مشخص کنید متن گزارش چگونه تولید شده: «دستی» = خودتان تایپ/گفتار کردید؛ «هوش مصنوعی» = با دکمۀ «📁 صوت به متن» یا «🖼 خواندن تصویر» تبدیل شده. برای شفافیت کیفیت گزارش به کار می‌آید."></app-help-tip></label>
             <select name="transcriptionSource" [(ngModel)]="form.transcriptionSource">
               <option value="MANUAL">دستی</option>
               <option value="AI">هوش مصنوعی</option>
             </select>
           </div>
           <div class="field">
-            <label>دقت ترانسکریپشن (۰ تا ۱)</label>
+            <label>دقت ترانسکریپشن (۰ تا ۱) <app-help-tip text="تخمین شما از درست بودن متن تبدیل‌شده؛ ۱ = کامل درست، ۰٫۸ = حدوداً یک‌پنجمش نیاز به اصلاح دارد. اگر دستی نوشته‌اید، می‌توانید خالی بگذارید."></app-help-tip></label>
             <input
               name="transcriptionConfidence"
               type="number"
@@ -373,24 +401,24 @@ const emptyForm = (): ReportForm => ({
         </div>
         <div class="grid-2">
           <div class="field">
-            <label>نوع طرح</label>
+            <label>نوع طرح <app-help-tip text="بازۀ زمانی‌ای که گزارش درباره‌اش است: روزانه، جلسه، هفتگی و… . با دکمه‌های «قالب» بالا هماهنگ می‌شود؛ دستی هم قابل تغییر است."></app-help-tip></label>
             <select name="planType" [(ngModel)]="form.planType">
               <option *ngFor="let o of planTypeOptions; trackBy: trackPlanType" [value]="o.value">{{ o.label }}</option>
             </select>
             <p class="hint">این گزارش برای چه دوره‌ای نوشته شده؟</p>
           </div>
           <div class="field">
-            <label>رویکرد</label>
+            <label>رویکرد <app-help-tip text="رویکردی که در آن جلسه به کار بردید؛ مثلاً «پرسش‌وپاسخ» یا «قصه‌محور». یک دو کلمه کافی است."></app-help-tip></label>
             <input name="approach" [(ngModel)]="form.approach" />
           </div>
         </div>
         <div class="grid-2">
           <div class="field">
-            <label>تعداد فراگیران</label>
+            <label>تعداد فراگیران <app-help-tip text="کل جمع حلقه (حتی غایب‌ها) — با «تعداد حاضرین» فرق دارد که فقط حاضران امروز را می‌شمارد. در پیام اثر و آمار شعبه استفاده می‌شود."></app-help-tip></label>
             <input name="traineeCount" type="number" min="0" [(ngModel)]="form.traineeCount" dir="ltr" />
           </div>
           <div class="field">
-            <label>وضعیت</label>
+            <label>وضعیت <app-help-tip text="«پیش‌نویس» = فقط خودتان می‌بینید و ارزیابی نمی‌شود؛ «ثبت‌شده» = نهایی و قابل‌مشاهده برای ارزیاب و مدیران. دکمه‌های پایین همین وضعیت را تعیین می‌کنند."></app-help-tip></label>
             <select name="status" [(ngModel)]="form.status">
               <option value="DRAFT">پیش‌نویس</option>
               <option value="SUBMITTED">ثبت‌شده</option>
@@ -413,11 +441,15 @@ const emptyForm = (): ReportForm => ({
         <p class="hint">ثبات ساختار: دکمۀ «📋 از روی آخرین گزارش» بالا، الگو و سبک و ساختار همان گزارش را می‌آورد.</p>
       </div>
 
-      <div style="display: flex; gap: 10px; margin-top: 18px; justify-content: flex-end; flex-wrap: wrap">
+      <div style="display: flex; gap: 10px; margin-top: 18px; justify-content: flex-end; flex-wrap: wrap; align-items: center">
         <button type="button" class="btn btn-secondary" (click)="cancel()">انصراف</button>
+        <app-help-tip text="بدون ذخیرۀ سروری به فهرست گزارش‌ها برمی‌گردید؛ پیش‌نویس خودکار محلی حفظ است و دفعۀ بعد ادامه می‌دهید." />
         <button type="button" class="btn btn-secondary" [disabled]="busy()" (click)="saveDraftLocal()" *ngIf="!editId()">💾 فعلاً همین؛ ادامه می‌دهم</button>
+        <app-help-tip *ngIf="!editId()" text="وضعیت فعلی فرم را در همین مرورگر ذخیره می‌کند (روی سرور نه) تا بعداً از همان نقطه ادامه دهید؛ با بستن مرورگر هم نمی‌پرد." />
         <button type="button" class="btn btn-secondary" [disabled]="busy()" (click)="submitAs('DRAFT')">ذخیره پیش‌نویس</button>
+        <app-help-tip text="گزارش با وضعیت «پیش‌نویس» روی سرور ذخیره می‌شود؛ فقط خودتان می‌بینیدش و هر وقت خواستید ثبت نهایی می‌کنید." />
         <button type="button" class="btn" [disabled]="busy()" (click)="submitAs('SUBMITTED')">{{ busy() ? 'در حال ذخیره...' : (editId() ? 'ذخیره تغییرات' : '✓ ثبت گزارش') }}</button>
+        <app-help-tip text="ثبت نهایی با وضعیت «ثبت‌شده»؛ برای ارزیاب و مدیران قابل‌مشاهده می‌شود. بی‌اتصال هم نمی‌پرد — در صف ارسال می‌ماند و با آمدن اینترنت خودکار فرستاده می‌شود." />
       </div>
     </form>
 
@@ -431,12 +463,14 @@ const emptyForm = (): ReportForm => ({
           هفتۀ قبل نوشتی: «{{ pj.next || pj.better }}» — اگر محقق شد، آفرین؛ اگر نشد، همین‌جا نسخهٔ بهتری بنویس.
         </p>
         <p class="hint">اختیاری — ده ثانیه وقت بگذار؛ هفتهٔ بعد از همین‌جا ادامه می‌دهی:</p>
-        <div class="field"><label>یک چیز که خوب بود</label><input name="rg" [(ngModel)]="reflectGood" /></div>
-        <div class="field"><label>یک چیز که بهتر شود</label><input name="rb" [(ngModel)]="reflectBetter" /></div>
-        <div class="field"><label>برای هفتهٔ بعد…</label><input name="rn" [(ngModel)]="reflectNext" /></div>
-        <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap">
+        <div class="field"><label>یک چیز که خوب بود <app-help-tip text="یک نکتهٔ مثبت از همین هفته ثبت کنید؛ هفتهٔ بعد به‌عنوان نقطۀ شروع پیش‌تان می‌گذارندش."></app-help-tip></label><input name="rg" [(ngModel)]="reflectGood" /></div>
+        <div class="field"><label>یک چیز که بهتر شود <app-help-tip text="یک ایراد که می‌خواهید دفعۀ بعد کمترش کنید؛ همین سه خط دفتر بازاندیشی مربی را می‌سازد."></app-help-tip></label><input name="rb" [(ngModel)]="reflectBetter" /></div>
+        <div class="field"><label>برای هفتهٔ بعد… <app-help-tip text="یک اقدام مشخص برای هفتهٔ بعد؛ دفعۀ بعد همینجا یادآوری می‌شود تا ببینید محقق شده یا نه."></app-help-tip></label><input name="rn" [(ngModel)]="reflectNext" /></div>
+        <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap;align-items:center">
           <button type="button" class="btn btn-secondary" (click)="finishJournal(false)">بی‌خیال، فقط برو</button>
+          <app-help-tip text="بدون ثبت بازاندیشی به صفحۀ گزارش می‌روید؛ گزارش ثبت‌شدۀ شما دست‌نخورده است." />
           <button type="button" class="btn" (click)="finishJournal(true)">ثبت بازاندیشی و ادامه</button>
+          <app-help-tip text="سه خط بالا را در دفتر بازاندیشی ذخیره می‌کند و به صفحۀ همان گزارش می‌رود." />
         </div>
       </div>
     </div>
@@ -510,6 +544,46 @@ export class ReportFormComponent implements OnInit, OnDestroy {
     return speechSupported();
   }
   readonly toFa = toFaDigits;
+
+  // ——— تبدیل فایل صوت/تصویر با AI سرور (server-side) ———
+  readonly aiBusy = signal<null | 'audio' | 'ocr'>(null);
+
+  onAiFile(ev: Event, kind: 'audio' | 'ocr'): void {
+    const input = ev.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    if (file.size > (kind === 'ocr' ? 10 : 25) * 1024 * 1024) {
+      this.error.set('حجم فایل بیش از حد مجاز است.');
+      return;
+    }
+    this.aiBusy.set(kind);
+    this.error.set(null);
+    const req = kind === 'audio' ? this.auth.aiTranscribe(file) : this.auth.aiOcr(file);
+    req.subscribe({
+      next: (r) => {
+        this.aiBusy.set(null);
+        const text = (r.text ?? '').trim();
+        if (!text) {
+          this.error.set('متنی از فایل خوانده نشد.');
+          return;
+        }
+        const cur = this.form.content ?? '';
+        this.form.content = (cur ? cur.replace(/\s*$/, '') + '\n\n' : '') + text;
+      },
+      error: (e) => {
+        this.aiBusy.set(null);
+        const st = e?.status;
+        this.error.set(
+          st === 503
+            ? 'سرویس AI پیکربندی نشده یا در دسترس نیست.'
+            : st === 502
+              ? 'سرویس AI خطا داد.'
+              : e?.error?.message ?? 'تبدیل فایل ناموفق بود.'
+        );
+      }
+    });
+  }
 
   toggleVoice(field: 'content'): void {
     if (this.listening()) {

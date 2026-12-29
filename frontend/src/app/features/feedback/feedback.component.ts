@@ -3,6 +3,7 @@ import { Component, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AuthService } from '../../core/services/api.service';
 import { FeedbackDigest, FeedbackItem, FeedbackListResult, FeedbackStats } from '../../core/models/morabbi.models';
+import { HelpTipComponent } from '../../shared/help-tip.component';
 import {
   FEEDBACK_CATEGORY_LABELS,
   FEEDBACK_PRIORITY_LABELS,
@@ -19,7 +20,7 @@ import {
  */
 @Component({
   selector: 'app-feedback',
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, HelpTipComponent],
   template: `
     <div class="page-header">
       <h1 class="page-title">بازخورد</h1>
@@ -35,11 +36,12 @@ import {
     <!-- ===== صف تریاژ مدیر ===== -->
     <div class="card" *ngIf="auth.isAdminManager()">
       <div class="card-head">
-        <h2>صف رسیدگی</h2>
-        <span class="muted">دسته‌بندی، اولویت و وضعیت هر بازخورد را اینجا تعیین کنید.</span>
+        <h2>صف رسیدگی <app-help-tip text="اینجا صف تریاژ مدیر است؛ می‌توانید وضعیت، اولویت و یادداشت هر بازخورد را تعیین کنید. رنگ چیپ وضعیت‌ها: آبی=جدید/در برنامه، زرد=در حال بررسی، سبز=انجام‌شده، قرمز=ردشده."></app-help-tip></h2>
+        <span class="muted">دسته‌بندی، اولویت و وضعیت هر بازخورد را اینجا تعیین کنید. <app-help-tip text="در هر ردیف می‌توانید وضعیت و اولویت را عوض کنید، یادداشتی بنویسید (به فرستنده اعلان می‌شود)، تیک «مفید بود» را بزنید (۵ امتیاز تشویقی به فرستنده می‌دهد) و تصویر پیوست را ببینید؛ تغییرات فقط با دکمه «ذخیره» همان ردیف روی سرور ثبت می‌شود."></app-help-tip></span>
       </div>
 
       <div class="stats" *ngIf="stats() as s">
+        <app-help-tip text="آمارهای بالا یعنی: کل بازخوردهای ثبت‌شده، تعداد در جریان، انجام‌شدۀ همین ماه، میانگین روزها تا انجام، و نرخ رسیدگی (درصد انجام‌شده از کل). بهتان می‌گوید صف چقدر سبک یا سنگین است."></app-help-tip>
         <div class="stat">
           <span class="stat-num">{{ s.total }}</span>
           <span class="stat-cap">کل بازخوردها</span>
@@ -65,7 +67,7 @@ import {
       <div class="digest" *ngIf="digest() as d" [class.due]="digestDue()">
         <div class="digest-head">
           <div>
-            <h3>خلاصهٔ هفتگی</h3>
+            <h3>خلاصهٔ هفتگی <app-help-tip text="برگهٔ کاری یک هفتهٔ اخیر: تعداد بازخورد تازه، انجام‌شده، رأی‌ها و بازهای باقی‌مانده به‌همراه مهم‌ترین بازخوردهای باز. اگر کادر زرد/نارنجی شد، یعنی وقت ارسال خلاصه به مدیران رسیده است."></app-help-tip></h3>
             <span class="muted">
               آخرین ارسال: {{ d.lastSentAt ? formatDate(d.lastSentAt) : 'هنوز ارسال نشده' }}
             </span>
@@ -73,6 +75,7 @@ import {
           <button class="btn btn-sm" type="button" [disabled]="sendingDigest()" (click)="sendDigest()">
             {{ sendingDigest() ? 'در حال ارسال…' : 'ارسال خلاصه به مدیران' }}
           </button>
+          <app-help-tip text="خلاصهٔ همین هفته را با ایمیل/پیامک برای همهٔ مدیران می‌فرستد و تاریخ «آخرین ارسال» را به‌روز می‌کند. خودِ خلاصه چیزی را تغییر نمی‌دهد، فقط اطلاع‌رسانی است." />
         </div>
         <div class="digest-nums">
           <span>۷ روز اخیر: <strong>{{ d.newCount }}</strong> تازه</span>
@@ -91,7 +94,7 @@ import {
 
       <div class="report-row" *ngIf="stats() as s">
         <div class="mini-report">
-          <h3>به تفکیک دسته</h3>
+          <h3>به تفکیک دسته <app-help-tip text="می‌بینید هر دسته (باگ، ایده،…) چند بازخورد دارد و چندتایش هنوز باز است؛ اینجا سریع مشخص می‌شود درد اصلی سامانه کجاست."></app-help-tip></h3>
           <div class="cat-chips">
             <span class="chip" *ngFor="let c of s.byCategory">
               {{ categoryLabel(c.category) }}: {{ c.total }} <small>({{ c.open }} باز)</small>
@@ -99,7 +102,7 @@ import {
           </div>
         </div>
         <div class="mini-report">
-          <h3>شش ماه اخیر</h3>
+          <h3>شش ماه اخیر <app-help-tip text="روند دریافت و انجام بازخوردها را ماه‌به‌ماه نشان می‌دهد؛ ستون «دریافتی» چند بازخورد آمده و «انجام‌شده» چندتایش بسته شده است."></app-help-tip></h3>
           <table class="mini-table">
             <thead>
               <tr><th>ماه</th><th>دریافتی</th><th>انجام‌شده</th></tr>
@@ -120,6 +123,7 @@ import {
           <div class="shot-head">
             <strong>تصویر پیوست #{{ shotFor() }}</strong>
             <button class="btn btn-secondary btn-sm" type="button" (click)="closeScreenshot()">بستن</button>
+            <app-help-tip text="پنجرۀ نمایش تصویر را می‌بندد و به همان صفحۀ بازخورد برمی‌گردید؛ هیچ داده‌ای پاک یا تغییر نمی‌کند." />
           </div>
           <img [src]="src" alt="تصویر پیوست بازخورد" />
         </div>
@@ -127,25 +131,25 @@ import {
 
       <div class="filters">
         <div class="field">
-          <label>جستجو</label>
+          <label>جستجو <app-help-tip text="اینجا کلمه‌ای از متن بازخورد، یادداشت مدیر یا نام فرستنده را بنویسید؛ لیست خودکار (کمی بعد از تایپ) فیلتر می‌شود."></app-help-tip></label>
           <input name="fbQ" [(ngModel)]="search" (ngModelChange)="applySearch()" placeholder="متن، یادداشت یا نام فرستنده" />
         </div>
         <div class="field">
-          <label>وضعیت</label>
+          <label>وضعیت <app-help-tip text="فقط بازخوردهای با وضعیت انتخابی را ببینید؛ مثلاً «جدید» برای کارهای نرسیده‌به‌صف. گزینهٔ خالی یعنی همه."></app-help-tip></label>
           <select name="fbStatus" [(ngModel)]="statusFilter" (ngModelChange)="reloadAdmin()">
             <option value="">همه</option>
             <option *ngFor="let s of statuses" [value]="s.value">{{ s.label }}</option>
           </select>
         </div>
         <div class="field">
-          <label>دسته</label>
+          <label>دسته <app-help-tip text="بازخوردها را بر اساس موضوع (باگ، ایده، محتوای تربیتی و…) فیلتر می‌کند؛ اگر چیزی انتخاب نکنید همهٔ دسته‌ها نمایش داده می‌شود."></app-help-tip></label>
           <select name="fbCategory" [(ngModel)]="categoryFilter" (ngModelChange)="reloadAdmin()">
             <option value="">همه</option>
             <option *ngFor="let c of categories" [value]="c.value">{{ c.label }}</option>
           </select>
         </div>
         <div class="field">
-          <label>ترتیب</label>
+          <label>ترتیب <app-help-tip text="«تازه‌ترین» بر اساس تاریخ ارسال و «پررأی‌ترین» بر اساس تعداد رأی‌های متربی‌ها مرتب می‌کند؛ پررأی‌ترین یعنی پرتقاضاترین خواسته."></app-help-tip></label>
           <select name="fbSort" [(ngModel)]="sort" (ngModelChange)="reloadAdmin()">
             <option value="newest">تازه‌ترین</option>
             <option value="votes">پررأی‌ترین</option>
@@ -205,6 +209,7 @@ import {
         <button class="btn btn-secondary btn-sm" type="button" [disabled]="page <= 1" (click)="goPage(page - 1)">
           قبلی
         </button>
+        <app-help-tip text="می‌روید به صفحۀ قبل از بازخوردها؛ اگر غیرفعال است یعنی در اولین صفحه‌اید." />
         <span>صفحهٔ {{ page }} از {{ totalPages() }}</span>
         <button
           class="btn btn-secondary btn-sm"
@@ -214,13 +219,14 @@ import {
         >
           بعدی
         </button>
+        <app-help-tip text="صفحۀ بعدی از همان فیلترها را بارگذاری می‌کند (هر صفحه ۲۵ بازخورد)؛ چیزی ذخیره یا حذف نمی‌شود." />
       </div>
     </div>
 
     <!-- ===== رأی‌گیری روی بازخوردهای در جریان ===== -->
     <div class="card">
       <div class="card-head">
-        <h2>بازخوردهای در جریان</h2>
+        <h2>بازخوردهای در جریان <app-help-tip text="اینجا بازخوردهای سایر کاربران را می‌بینید؛ با کلیک روی دکمۀ ▲ «من هم این را می‌خواهم» رأی می‌دهید و اولویت آن بازخورد برای مدیر بالا می‌رود (به بازخورد خودتان نمی‌توانید رأی دهید). رنگ وضعیت‌ها: آبی=جدید، زرد=در حال بررسی، سبز=انجام‌شده، قرمز=ردشده."></app-help-tip></h2>
         <span class="muted">اگر مشکلی را شما هم دارید، رأی دهید تا اولویت پیدا کند.</span>
       </div>
       <div class="empty" *ngIf="community().length === 0">فعلاً بازخورد در جریانی نیست.</div>
@@ -251,7 +257,7 @@ import {
     <!-- ===== بازخوردهای من ===== -->
     <div class="card">
       <div class="card-head">
-        <h2>بازخوردهای من</h2>
+        <h2>بازخوردهای من <app-help-tip text="فهرست بازخوردهای خودتان با وضعیت رسیدگی و پاسخ مدیر. با «تصویر ارسالی» پیوست را دوباره می‌بینید؛ با «ویرایش متن» تا وقتی بازخورد بسته نشده (انجام‌شده/ردشده) می‌توانید متنش را اصلاح کنید."></app-help-tip></h2>
         <span class="muted">وضعیت رسیدگی و پاسخ مدیر؛ پاسخ‌ها تنها برای شما و مسؤول سامانه قابل مشاهده است.</span>
       </div>
       <div class="empty" *ngIf="mine().length === 0">هنوز بازخوردی نفرستاده‌اید.</div>
@@ -279,11 +285,14 @@ import {
               maxlength="4000"
               placeholder="متن بازخورد را ویرایش کنید…"
             ></textarea>
+            <app-help-tip text="متن جدید بازخورد را اینجا بنویسید (حداکثر ۴۰۰۰ کاراکتر)؛ فقط وقتی ذخیره کنید روی سرور جایگزین متن قبلی می‌شود."></app-help-tip>
             <div class="edit-actions">
               <button class="btn btn-sm" type="button" [disabled]="savingEditId() === f.id" (click)="saveEdit(f)">
                 {{ savingEditId() === f.id ? 'ذخیره…' : 'ذخیره تغییرات' }}
               </button>
+              <app-help-tip text="متن ویرایش‌شده را روی سرور ذخیره می‌کند و به همان فهرست برمی‌گردید؛ مدیر آخرین متن را می‌بیند." />
               <button class="btn btn-secondary btn-sm" type="button" (click)="cancelEdit()">انصراف</button>
+              <app-help-tip text="از ویرایش می‌گذرد؛ متن اصلی بازخورد دست‌نخورده می‌ماند و کادر ویرایش بسته می‌شود." />
             </div>
           </div>
           <div class="admin-note" *ngIf="f.adminNote">یادداشت مدیر: {{ f.adminNote }}</div>

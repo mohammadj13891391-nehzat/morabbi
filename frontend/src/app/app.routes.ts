@@ -101,6 +101,12 @@ export const appRoutes: Routes = [
           import('./features/organization/organization.component').then((m) => m.OrganizationComponent)
       },
       {
+        path: 'criteria',
+        canActivate: [roleGuard('admin', 'manager')],
+        loadComponent: () =>
+          import('./features/criteria/criteria-manage.component').then((m) => m.CriteriaManageComponent)
+      },
+      {
         path: 'policies',
         loadComponent: () => import('./features/policies/policies.component').then((m) => m.PoliciesComponent)
       },
@@ -204,6 +210,15 @@ export const appRoutes: Routes = [
       {
         path: 'hadiths/:id',
         loadComponent: () => import('./features/hadiths/hadith-form.component').then((m) => m.HadithFormComponent)
+      },
+      {
+        path: 'analytics',
+        loadComponent: () => import('./features/analytics/analytics.component').then((m) => m.AnalyticsComponent)
+      },
+      {
+        path: 'reference-books',
+        loadComponent: () =>
+          import('./features/reference-books/reference-books.component').then((m) => m.ReferenceBooksComponent)
       },
       {
         path: 'stt-training',

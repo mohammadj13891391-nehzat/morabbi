@@ -277,6 +277,129 @@ export interface AiLessonPlanResult {
   hadithSources: string[];
 }
 
+export interface CommentAuthor {
+  id: number;
+  name: string;
+}
+
+export interface Comment {
+  id: number;
+  targetType: string;
+  targetId: number;
+  authorId: number;
+  author: CommentAuthor | null;
+  body: string;
+  anchor: string | null;
+  parentId: number | null;
+  createdAt: string;
+}
+
+export interface CreateCommentPayload {
+  targetType: string;
+  targetId: number;
+  body: string;
+  anchor?: string | null;
+  parentId?: number | null;
+}
+
+// ---- Analytics (backend AnalyticsDtos.cs) ----
+export interface CriterionAnalysis {
+  criterionId: number;
+  title: string;
+  type: string;
+  weight: number;
+  averagePercent: number;
+  evaluatedCount: number;
+  isWeakness: boolean;
+}
+export interface AnalyticsResult {
+  scope: string;
+  totalEvaluations: number;
+  criteriaAnalysis: CriterionAnalysis[];
+  weaknesses: CriterionAnalysis[];
+  message: string | null;
+}
+export interface MonthPoint {
+  month: string;
+  year: number;
+  total: number;
+  approved: number;
+  pending: number;
+  returned: number;
+}
+export interface StatusDistribution {
+  draft: number;
+  submitted: number;
+  underReview: number;
+  approved: number;
+  returned: number;
+}
+export interface MaktabComparison {
+  id: number;
+  name: string;
+  reportCount: number;
+  planCount: number;
+}
+export interface TopPerformer {
+  id: number;
+  name: string;
+  role: string;
+  branchName: string | null;
+  totalPoints: number;
+  recognitionsCount: number;
+}
+export interface ChartsResult {
+  monthlyTrend: MonthPoint[];
+  statusDistribution: StatusDistribution;
+  maktabComparison: MaktabComparison[];
+  topPerformers: TopPerformer[];
+}
+export interface InstructorStat {
+  id: number;
+  name: string;
+  branchName: string | null;
+  totalReports: number;
+  approvedReports: number;
+  totalPlans: number;
+  approvedPlans: number;
+  averageEvaluationPercent: number | null;
+  totalPoints: number;
+  recognitionsCount: number;
+}
+
+// ---- Reference books (backend RefBook + ReferenceBooksController) ----
+export interface RefBook {
+  id: number;
+  externalRef: string;
+  title: string;
+  author: string | null;
+  category: string | null;
+  source: string | null;
+  textPath: string | null;
+  chunkCount: number;
+  volume: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+export interface RefBookChunk {
+  id: string;
+  text: string;
+  textHl?: string | null;
+  title?: string | null;
+  meta: string | null;
+}
+export interface RefBookSearchResult {
+  book: RefBook;
+  total: number;
+  page: number;
+  take: number;
+  chunks: RefBookChunk[];
+}
+export interface RefBookChunksResult {
+  total: number;
+  chunks: RefBookChunk[];
+}
+
 export interface SearchHit {
   type: string;
   id: number;
@@ -596,6 +719,35 @@ export interface EvaluationTrendPoint {
   evaluatedAt: string;
   percent: number | null;
   status: string;
+}
+
+/** خلاصهٔ ارزیابی یک هدف — endpoint: GET /api/evaluations/summary. */
+export interface EvaluationSummary {
+  targetType: string;
+  targetId: number;
+  weightedPercent: number | null;
+  criteriaCount: number;
+  scoredCount: number;
+  evaluations: Evaluation[];
+}
+
+/** پاسخ POST /api/ai/transcribe. */
+export interface AiTranscribeResult {
+  text: string;
+  confidence: number | null;
+}
+
+/** پاسخ POST /api/ai/ocr. */
+export interface AiOcrResult {
+  text: string;
+}
+
+/** یک نمونهٔ صوتی ذخیره‌شدهٔ تمرین — endpoint: GET /api/training/samples. */
+export interface TrainingSample {
+  audio: string;
+  text: string;
+  user: string | null;
+  at: string;
 }
 
 export interface UpdateEvaluationPayload {

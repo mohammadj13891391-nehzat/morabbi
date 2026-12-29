@@ -7,10 +7,11 @@ import { notificationTypeLabel as notificationTypeLabelFn, roleLabel as roleLabe
 import { JournalEntry, journalAnniversaries, readJournal } from '../../core/utils/journal';
 import { WeeklyGoal, goalProgress, readWeeklyGoal, saveWeeklyGoal, setWeeklyGoalAchieved } from '../../core/utils/weekly-goal';
 import { toFaDigits } from '../../core/utils/jalali';
+import { HelpTipComponent } from '../../shared/help-tip.component';
 
 @Component({
   selector: 'app-dashboard',
-  imports: [CommonModule, RouterLink],
+  imports: [CommonModule, RouterLink, HelpTipComponent],
   template: `
     <div class="page-header">
       <div>
@@ -27,15 +28,19 @@ import { toFaDigits } from '../../core/utils/jalali';
       <h3 class="card-title">اقدام سریع</h3>
       <div class="quick-actions">
         <a routerLink="/daily-tracker" class="btn btn-sm">ثبت ردیاب روزانه</a>
+        <app-help-tip text="صفحۀ ردیاب امروز را باز می‌کند؛ ده آیتم (نمازها، ذکر صبح و عصر، قرآن، روزه، مطالعه) را تیک بزنید تا امتیاز امروزتان پر شود." />
         <a routerLink="/reports/new" class="btn btn-sm btn-secondary">ثبت گزارش روزانه</a>
+        <app-help-tip text="فرم گزارش روزانۀ جدید را باز می‌کند. می‌توانید پیش‌نویس بنویسید، بعداً کامل و ثبت نهایی کنید." />
         <a routerLink="/tasks" class="btn btn-sm btn-secondary">وظایف من</a>
+        <app-help-tip text="فهرست کامل وظایف شما را باز می‌کند؛ آنجا می‌توانید کار جدید اضافه کنید یا کارهای انجام‌شده را تیک بزنید." />
         <a routerLink="/sessions" class="btn btn-sm btn-secondary">جلسات</a>
+        <app-help-tip text="بخش جلسات را باز می‌کند؛ فهرست جلسات برگزارشده و ثبت جلسۀ جدید با حاضرین همین‌جاست." />
       </div>
     </div>
 
     <!-- Branch team monitoring (staff only) -->
     <div class="card" style="margin-top: 16px" *ngIf="auth.isStaff() && team()">
-      <h3 class="card-title">نظارت تیم شعبه</h3>
+      <h3 class="card-title">نظارت تیم شعبه <app-help-tip text="وضعیت مربیان شعبۀ شما در یک نگاه: تعداد کل، فعال (دارای اقدام در ۷ روز اخیر)، کم‌فعال/بدون گزارش و مجموع گزارش ۳۰ روز اخیر. برای پیگیری مربی کم‌فعال، ردیفش را در جدول پایین ببینید." /></h3>
       <div class="today-row">
         <div class="today-metric">
           <div class="today-num">{{ team()!.totalCoaches }}</div>
@@ -63,7 +68,7 @@ import { toFaDigits } from '../../core/utils/jalali';
               <th>گزارش (۳۰ روز)</th>
               <th>آخرین گزارش</th>
               <th>ردیاب (۷ روز)</th>
-              <th>وضعیت</th>
+              <th>وضعیت <app-help-tip text="نشان سبز «فعال» یعنی مربی در ۷ روز اخیر فعالیت داشته؛ نشان نارنجی «کم‌فعال» هشدار پیگیری است — با او تماس بگیرید." /></th>
             </tr>
           </thead>
           <tbody>
@@ -86,7 +91,7 @@ import { toFaDigits } from '../../core/utils/jalali';
 
     <!-- Weekly KPIs (staff only) -->
     <div class="card" style="margin-top: 16px" *ngIf="auth.isStaff() && kpis()">
-      <h3 class="card-title">شاخص‌های هفتگی</h3>
+      <h3 class="card-title">شاخص‌های هفتگی <app-help-tip text="شاخص‌های هفتهٔ جاری شعبه (بازۀ اعلام‌شده زیر تیتر): درصد پوشش ردیاب، تعداد گزارش، روند نسبت به هفته قبل، طرح‌ها و جلسات. عدد نارنجی «روند» یعنی افت نسبت به هفتهٔ گذشته؛ پیام ⚠ پایین کارت جای نیازمند پیگیری را نشان می‌دهد." /></h3>
       <p class="hint" style="margin: 0 0 10px">دوره: {{ kpis()!.period.from }} تا {{ kpis()!.period.to }}</p>
       <div class="today-row">
         <div class="today-metric">
@@ -125,7 +130,7 @@ import { toFaDigits } from '../../core/utils/jalali';
 
     <!-- Evaluation Metrics (staff only) -->
     <div class="card" style="margin-top: 16px" *ngIf="auth.isStaff() && evalMetrics()">
-      <h3 class="card-title">شاخص‌های ارزیابی</h3>
+      <h3 class="card-title">شاخص‌های ارزیابی <app-help-tip text="آمار ارزیابی‌های انجام‌شدۀ شعبه در دورۀ اعلام‌شده: تعداد کل، تأییدشده، ارزیابی این ماه، میانگین نمره و پوشش جلسات. ⚠ نارنجی یعنی نرخ حضور زیر ۷۰٪ است و پیگیری شاگردان توصیه می‌شود؛ «—» در میانگین نمره یعنی هنوز نمره‌ای ثبت نشده." /></h3>
       <p class="hint" style="margin: 0 0 10px">دوره: {{ evalMetrics()!.period.from }} تا {{ evalMetrics()!.period.to }}</p>
       <div class="today-row">
         <div class="today-metric">
@@ -162,14 +167,16 @@ import { toFaDigits } from '../../core/utils/jalali';
     <!-- Training report (manager / branch manager) -->
     <div class="card" style="margin-top: 16px" *ngIf="auth.isStaff() && trainingReport()">
       <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap">
-        <h3 class="card-title" style="margin: 0">گزارش آماری تربیتی</h3>
+        <h3 class="card-title" style="margin: 0">گزارش آماری تربیتی <app-help-tip text="خلاصۀ عملکرد تربیتی در دورۀ انتخابی (هرچه داخل پرانتز نوشته شده، تفکیک وضعیت همان عدد است): گزارش و طرح‌های درس با شمارۀ ثبت‌شده/تأیید، جلسات، نرخ حضور، ارزیابی با میانگین نمره، مربیان فعال و تشویق‌ها." /></h3>
         <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center">
           <button class="btn btn-sm" [class.btn-secondary]="trainingPeriod()!=='week'" (click)="setTrainingPeriod('week')">هفتگی</button>
           <button class="btn btn-sm" [class.btn-secondary]="trainingPeriod()!=='biweek'" (click)="setTrainingPeriod('biweek')">دو هفتگی</button>
           <button class="btn btn-sm" [class.btn-secondary]="trainingPeriod()!=='month'" (click)="setTrainingPeriod('month')">ماهانه</button>
+          <app-help-tip text="این سه دکمه دورۀ آمار را عوض می‌کند: هفتگی، دو هفتگی یا ماهانه. دکمۀ پررنگ، دورۀ فعلی است و اعداد کارت بلافاصله به‌روز می‌شوند." />
           <button class="btn btn-sm" *ngIf="auth.isAdminManager()" (click)="sendTrainingReport()" [disabled]="trainingBusy()">
             {{ trainingBusy() ? 'در حال ارسال…' : 'ارسال به مدیر/مسئول شعبه' }}
           </button>
+          <app-help-tip text="همین خلاصه را برای مدیر/مسئول شعبه ارسال می‌کند و پیام نتیجه زیر کارت نمایش داده می‌شود؛ در جدول نیز آخرین زمان ارسال ثبت می‌ماند." />
         </div>
       </div>
       <p class="hint" style="margin: 6px 0 10px">
@@ -213,10 +220,11 @@ import { toFaDigits } from '../../core/utils/jalali';
     <!-- Branch comparison (staff only) -->
     <div class="card" style="margin-top: 16px" *ngIf="auth.isStaff() && branchCompare()">
       <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap">
-        <h3 class="card-title">مقایسه شعبه‌ها</h3>
+        <h3 class="card-title">مقایسه شعبه‌ها <app-help-tip text="عملکرد همهٔ شعبه‌ها را کنار هم نشان می‌دهد: تعداد مربیان، فعال ۳۰ روز اخیر، گزارش‌های ۳۰ روز، ردیاب ۷ روز و پوشش ردیاب. پوشش ردیاب زیر ۵۰٪ با نشان نارنجی هشدار داده می‌شود." /></h3>
         <button class="btn btn-sm" (click)="sendReminders()" [disabled]="reminderBusy()">
           {{ reminderBusy() ? 'در حال ارسال…' : 'ارسال یادآوری هوشمند' }}
         </button>
+        <app-help-tip text="برای مربیان کم‌فعال (بدون گزارش یا ردیاب) یادآوری خودکار ارسال می‌کند؛ مربیان فعال یا کسی که اخیراً یادآوری گرفته رد می‌شود. نتیجه با ✅ و فهرست نام‌ها زیر جدول مشخص می‌شود." />
       </div>
       <div class="table-wrap" *ngIf="branchCompare()!.branches.length > 0">
         <table class="lp-table">
@@ -261,7 +269,7 @@ import { toFaDigits } from '../../core/utils/jalali';
 
     <!-- Strategic overview (staff only, phase 3) -->
     <div class="card" style="margin-top: 16px" *ngIf="auth.isStaff() && strategy()">
-      <h3 class="card-title">نمای استراتژیک سازمان</h3>
+      <h3 class="card-title">نمای استراتژیک سازمان <app-help-tip text="نمای کلی کل سازمان: تعداد شعبه، مربی فعال و شاگرد، گزارش و ارزیابی این ماه با روند ماهانه (عدد نارنجی = افت نسبت به ماه قبل). ✅ یعنی وضعیت مطلوب؛ ⚠ تعداد مربیان بدون گزارش/ردیاب و درخواست‌های تأیید معوق را هشدار می‌دهد. در جدول رتبه‌بندی، نرخ فعالیت زیر ۵۰٪ نارنجی است." /></h3>
       <div class="today-row">
         <div class="today-metric">
           <div class="today-num">{{ strategy()!.organization.branches }}</div>
@@ -292,7 +300,7 @@ import { toFaDigits } from '../../core/utils/jalali';
       </div>
 
       <div class="trend-wrap" *ngIf="strategy()!.weeklyTrend.length > 0">
-        <div class="trend-title">روند ۸ هفته اخیر (گزارش‌ها)</div>
+        <div class="trend-title">روند ۸ هفته اخیر (گزارش‌ها) <app-help-tip text="ارتفاع هر ستون، تعداد گزارش آن هفته نسبت به پرتراکم‌ترین هفته است؛ با بردن نشانگر روی ستون، عدد دقیق گزارش و ردیاب آن هفته را می‌بینید." /></div>
         <div class="trend-bars">
           <div class="trend-col" *ngFor="let w of strategy()!.weeklyTrend" [title]="w.week + ' — ' + w.reports + ' گزارش / ' + w.trackers + ' ردیاب'">
             <div class="trend-num">{{ w.reports }}</div>
@@ -345,7 +353,7 @@ import { toFaDigits } from '../../core/utils/jalali';
 
     <div class="grid-2" style="margin-top: 16px">
       <div class="card">
-        <h3 class="card-title">وضعیت امروز من</h3>
+        <h3 class="card-title">وضعیت امروز من <app-help-tip text="وضعیت خودتان امروز: امتیاز ردیاب از ۱۰ (هر آیتم یک امتیاز: پنج نماز، ذکر صبح و عصر، قرآن، روزه، مطالعه)، روزهایی از ۷ که ردیاب پر کرده‌اید و تعداد وظایف باز. نوار سبز، درصد تکمیل ردیاب امروز است؛ کادر سبز یعنی ثبت شده و زرد یعنی هنوز ثبت نشده — با لینک آبی مستقیم به ردیاب بروید." /></h3>
         <div class="today-row">
           <div class="today-metric">
             <div class="today-num">{{ todayScore() }}/10</div>
@@ -379,7 +387,7 @@ import { toFaDigits } from '../../core/utils/jalali';
       </div>
 
       <div class="card" *ngIf="data()?.user">
-        <h3 class="card-title">امتیاز و تشویق</h3>
+        <h3 class="card-title">امتیاز و تشویق <app-help-tip text="جمع امتیازهای شما از فعالیت‌های تأییدشده، تعداد تشویق‌های دریافتی و میانگین امتیاز ردیاب ۷ روز اخیر." /></h3>
         <div class="stats">
           <div class="stat">
             <div class="stat-num">{{ data()!.user!.totalPoints }}</div>
@@ -395,12 +403,13 @@ import { toFaDigits } from '../../core/utils/jalali';
           </div>
         </div>
         <a routerLink="/recognition" class="btn btn-sm">مشاهده کتابخانه</a>
+        <app-help-tip text="کتابخانۀ تشویق‌ها را باز می‌کند؛ نشان‌ها، جوایز و جزئیات امتیازهایتان آنجا نمایش داده می‌شود." />
       </div>
     </div>
 
     <div class="grid-2" style="margin-top: 16px" *ngIf="data()">
       <div class="card">
-        <h3 class="card-title">گزارش‌های روزانه</h3>
+        <h3 class="card-title">گزارش‌های روزانه <app-help-tip text="جمع گزارش‌های خودتان به تفکیک وضعیت: کل، ثبت‌شده (منتظر بررسی ارزیاب)، تأییدشده و بازگشتی (نیازمند اصلاح)." /></h3>
         <div class="stats">
           <div class="stat">
             <div class="stat-num">{{ data()!.reports.total }}</div>
@@ -420,10 +429,11 @@ import { toFaDigits } from '../../core/utils/jalali';
           </div>
         </div>
         <a routerLink="/reports" class="btn btn-sm">مشاهده گزارش‌ها</a>
+        <app-help-tip text="فهرست کامل گزارش‌هایتان را باز می‌کند؛ آنجا می‌توانید گزارش جدید ثبت یا موارد بازگشتی را اصلاح کنید." />
       </div>
 
       <div class="card">
-        <h3 class="card-title">طرح‌های درس</h3>
+        <h3 class="card-title">طرح‌های درس <app-help-tip text="جمع طرح‌های درس خودتان به تفکیک وضعیت: کل، ثبت‌شده (منتظر بررسی)، تأییدشده و بازگشتی (نیازمند اصلاح)." /></h3>
         <div class="stats">
           <div class="stat">
             <div class="stat-num">{{ data()!.lessonPlans.total }}</div>
@@ -443,28 +453,33 @@ import { toFaDigits } from '../../core/utils/jalali';
           </div>
         </div>
         <a routerLink="/lesson-plans" class="btn btn-sm">مشاهده طرح‌ها</a>
+        <app-help-tip text="فهرست کامل طرح‌های درستان را باز می‌کند؛ می‌توانید طرح جدید بسازید یا طرح بازگشتی را ویرایش کنید." />
       </div>
     </div>
 
     <!-- حلقۀ معنا: هدف هفتگی + جمع‌بندی هفته (بازخورد #۷) -->
     <div class="grid-2" style="margin-top: 16px" *ngIf="!auth.isStaff()">
       <div class="card">
-        <h3 class="card-title">🎯 هدف هفتگی من</h3>
+        <h3 class="card-title">🎯 هدف هفتگی من <app-help-tip text="برای همین هفتهٔ خودتان یک هدف کوچک تعیین کنید؛ فقط در همین دستگاه شما ذخیره می‌شود. حلقۀ سبز، نسبت هدف‌های محققشدۀ ۸ هفتهٔ اخیرتان است." /></h3>
         <div class="goal-row" *ngIf="!weeklyGoal()">
           <input
             #goalInput
             placeholder="این هفته فقط یک چیز… مثلاً: هر روز ۵ دقیقه قرآن با بچه‌ها"
             (keyup.enter)="goalText = goalInput.value; saveGoal()"
           />
+          <app-help-tip text="اینجا یک هدف ساده و قابل‌اندازه‌گیری برای همین هفته بنویسید؛ مثلاً «هر روز ۵ دقیقه قرآن با بچه‌ها»." />
           <button class="btn btn-sm" (click)="goalText = goalInput.value; saveGoal()">ثبت</button>
+          <app-help-tip text="هدف را ذخیره و همین‌جا نمایش می‌دهد؛ تا آخر هفته بالای کارت می‌ماند." />
         </div>
         <div *ngIf="weeklyGoal() as g">
           <div class="goal-current" [class.done]="g.achieved">
             <label class="goal-check">
               <input type="checkbox" [checked]="g.achieved" (change)="toggleGoalDone()" />
               <span>{{ g.text }}</span>
+              <app-help-tip text="اگر به هدفتان رسیدید این تیک را بزنید؛ متن خط‌خورده و کادر سبز می‌شود و در حلقۀ پیشرفت حساب می‌گردد." />
             </label>
             <button class="btn btn-secondary btn-sm" (click)="clearGoal()"> عوض کردن هدف</button>
+            <app-help-tip text="هدف فعلی پاک می‌شود تا یکی جدید بنویسید؛ سابقۀ هدف‌های ۸ هفته برای حلقۀ پیشرفت حفظ می‌ماند." />
           </div>
         </div>
         <div class="goal-ring-wrap" *ngIf="goalRing().total > 0">
@@ -481,7 +496,7 @@ import { toFaDigits } from '../../core/utils/jalali';
       </div>
 
       <div class="card">
-        <h3 class="card-title">🧺 جمع‌بندی این هفته</h3>
+        <h3 class="card-title">🧺 جمع‌بندی این هفته <app-help-tip text="جمع کارهای خودتان در ۷ روز گذشته: تعداد گزارش، طرح درس، جلسه، روزهایی که ردیاب پر کرده‌اید (از ۷) و بازاندیشی‌های این هفته." /></h3>
         <div class="stats">
           <div class="stat">
             <div class="stat-num">{{ toFa(weekReports()) }}</div>
@@ -505,13 +520,14 @@ import { toFaDigits } from '../../core/utils/jalali';
           </div>
         </div>
         <button class="btn btn-sm" (click)="printWeek()">🖨 چاپ / PDF</button>
+        <app-help-tip text="برگۀ جمع‌بندی هفته را در پنجرۀ جدید باز و منوی چاپ را نشان می‌دهد؛ می‌توانید به‌جای چاپ، PDF بگیرید. اگر پنجره باز نشد، pop-up این سایت را اجازه بدهید." />
         <p class="hint">این برگه، آینۀ هفتۀ توست — نه برای قضاوت، برای دیدن.</p>
       </div>
     </div>
 
     <div class="grid-2" style="margin-top: 16px" *ngIf="!auth.isStaff()">
       <div class="card">
-        <h3 class="card-title">🌱 یک سال قبل، امروز</h3>
+        <h3 class="card-title">🌱 یک سال قبل، امروز <app-help-tip text="نمونۀ نوشتۀ یک سال قبلِ همین روز از دفتر بازاندیشی محلی‌تان؛ نشان «طرح/گزارش» منبع نوشته را مشخص می‌کند و «→ آن روز نوشتی … شد؟» یعنی برای هفته بعد تعهدی گذاشته بودید — ببینید عملی شد یا نه." /></h3>
         <div *ngIf="anniversaries().length === 0" class="empty">
           هنوز «پارسالِ» نوشتنی نداری. امروز یک خط بنویس؛ سالِ بعد همین‌جا قد می‌کشد.
         </div>
@@ -531,7 +547,7 @@ import { toFaDigits } from '../../core/utils/jalali';
       </div>
 
       <div class="card">
-        <h3 class="card-title">🤝 حلقۀ تو</h3>
+        <h3 class="card-title">🤝 حلقۀ تو <app-help-tip text="چهرۀ حلقۀ تربیتی‌ات در ۳۰ روز اخیر: تعداد جلسات برگزارشده و شمار نام‌های متفاوتی که به‌عنوان حاضرین در جلسات ثبت کرده‌ای." /></h3>
         <div class="stats">
           <div class="stat">
             <div class="stat-num">{{ toFa(loopSessions30()) }}</div>
@@ -544,12 +560,13 @@ import { toFaDigits } from '../../core/utils/jalali';
         </div>
         <p class="hint">هر اسمِ «حاضرین»، یک نفرِ واقعی است که منتظرِ توست.</p>
         <a routerLink="/sessions" class="btn btn-sm">جلسات را ببین</a>
+        <app-help-tip text="فهرست جلسات و حاضرین را باز می‌کند؛ جزئیات هر جلسه و ثبت جلسۀ جدید همان‌جاست." />
       </div>
     </div>
 
     <!-- دفتر بازاندیشی: حاصل همان آیین ۳ خطیِ پایانِ کار -->
     <div class="card" style="margin-top: 16px">
-      <h3 class="card-title">دفتر بازاندیشی من</h3>
+      <h3 class="card-title">دفتر بازاندیشی من <app-help-tip text="آخرین چهار بازاندیشی شما پس از ثبت هر طرح یا گزارش؛ ✓ سبز = چیزی که خوب بود، ↻ نارنجی = چیزی که بهتر شود، → آبی = تعهد برای هفتهٔ بعد." /></h3>
       <p class="hint" *ngIf="journal().length === 0">
         پس از هر ثبت، سه خط بنویس (چه خوب بود / چه بهتر شود / برای هفتهٔ بعد). این‌جا مجموعهٔ همان خط‌هاست —
         آینهٔ رشد خودت، نه کاری اضافه.
@@ -575,7 +592,7 @@ import { toFaDigits } from '../../core/utils/jalali';
 
     <!-- روند امتیازها: حلقۀ بستهٔ ارزیابی — مربی رشد خودش را می‌بیند -->
     <div class="card" style="margin-top: 16px" *ngIf="!auth.isStaff()">
-      <h3 class="card-title">روند امتیازهای من</h3>
+      <h3 class="card-title">روند امتیازهای من <app-help-tip text="آخرین دوازده ارزیابی‌ات به‌صورت ستونی؛ ارتفاع هر ستون درصد آن ارزیابی است (با نشانگر روی ستون، عنوان و عدد را ببینید). میانگین کل، سه ارزیابی اخیر با ▲ سبز (رشد نسبت به ارزیابی قبلی) و ▼ قرمز (افت) و مقایسۀ نخستین با آخرین همین‌جا نمایش داده می‌شود." /></h3>
       <div *ngIf="trend().length === 0" class="empty">
         هنوز ارزیابی‌ای برای تو ثبت نشده. اولین بازخورد که برسد، نمودار همین‌جا شروع می‌شود.
       </div>
@@ -615,7 +632,7 @@ import { toFaDigits } from '../../core/utils/jalali';
 
     <div class="grid-2" style="margin-top: 16px">
       <div class="card">
-        <h3 class="card-title">وظایف اخیر</h3>
+        <h3 class="card-title">وظایف اخیر <app-help-tip text="آخرین پنج وظیفۀ شما؛ متن خط‌خورده با نشان «انجام‌شده» یعنی تکمیل شده و نشان «باز» یعنی هنوز انجام نشده است." /></h3>
         <div *ngIf="tasks().length === 0" class="empty">وظیفه‌ای ثبت نشده است.</div>
         <ul class="simple-list" *ngIf="tasks().length > 0">
           <li *ngFor="let t of tasks().slice(0, 5)" class="simple-item">
@@ -624,10 +641,11 @@ import { toFaDigits } from '../../core/utils/jalali';
           </li>
         </ul>
         <a routerLink="/tasks" class="btn btn-sm" style="margin-top: 10px">مدیریت وظایف</a>
+        <app-help-tip text="صفحۀ کامل وظایف را باز می‌کند؛ افزودن وظیفۀ جدید، تیک زدن کارها و مشاهدهٔ همهٔ موارد همان‌جاست." />
       </div>
 
       <div class="card" *ngIf="auth.canApprove()">
-        <h3 class="card-title">درخواست‌های در انتظار</h3>
+        <h3 class="card-title">درخواست‌های در انتظار <app-help-tip text="تعداد کاربرانی که ثبت‌نامشان منتظر تأیید شماست؛ اگر عدد صفر است یعنی کار باز ندارید." /></h3>
         <div class="stats">
           <div class="stat">
             <div class="stat-num">{{ data()?.pendingApprovals ?? 0 }}</div>
@@ -635,11 +653,12 @@ import { toFaDigits } from '../../core/utils/jalali';
           </div>
         </div>
         <a routerLink="/approvals" class="btn btn-sm">مدیریت تأییدها</a>
+        <app-help-tip text="صفحۀ تأیید کاربرها را باز می‌کند؛ جزئیات هر درخواست را ببینید و تأیید یا رد کنید." />
       </div>
     </div>
 
     <div class="card" style="margin-top: 16px" *ngIf="data()">
-      <h3 class="card-title">اعلان‌های اخیر</h3>
+      <h3 class="card-title">اعلان‌های اخیر <app-help-tip text="آخرین اعلان‌های سیستم برای شما با نوع و توضیح؛ مثلاً اعلان «تأیید گزارش» یعنی ارزیاب گزارش شما را بررسی و تأیید کرده است." /></h3>
       <div *ngIf="data()!.recentNotifications.length === 0" class="empty">اعلانی وجود ندارد.</div>
       <table class="lp-table" *ngIf="data()!.recentNotifications.length > 0">
         <thead>

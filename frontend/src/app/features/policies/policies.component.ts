@@ -3,6 +3,7 @@ import { Component, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AuthService } from '../../core/services/api.service';
 import { Branch, PolicyItem, PolicyListResult } from '../../core/models/morabbi.models';
+import { HelpTipComponent } from '../../shared/help-tip.component';
 
 const CATEGORY_LABELS: Record<string, string> = {
   training: 'آموزش',
@@ -27,16 +28,18 @@ const PRIORITY_LABELS: Record<string, string> = {
 
 @Component({
   selector: 'app-policies',
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, HelpTipComponent],
   template: `
     <div class="page-header">
       <div>
-        <h1 class="page-title">سیاست‌ها و خط‌مربیان</h1>
+        <h1 class="page-title">سیاست‌ها و خط‌مربیان <app-help-tip text="این فهرست سیاست‌های ابلاغی و وضعیت اجرای آن‌ها در شعب است. رنگ برچسب‌ها: قرمز = اولویت بالا، سبز = تکمیل‌شده، و «مهلت گذشته» یعنی سررسید اجرا رد شده است."></app-help-tip></h1>
         <p class="page-subtitle">پیگیری اجرای سیاست‌های ستادی در شعب</p>
+        <app-help-tip text="روی هر کارت: دکمه «حذف» مخصوص مدیر و مسئول است و پس از تأیید، سیاست با سابقۀ اجرای آن حذف می‌شود؛ مسئول هر شعبه هم می‌تواند درصد پیشرفت را وارد کرده و با «ثبت» ذخیره کند تا در نوار سبز آن شعبه دیده شود." />
       </div>
       <button class="btn" type="button" *ngIf="canManage()" (click)="showForm.set(!showForm())">
         {{ showForm() ? 'بستن فرم' : '+ سیاست جدید' }}
       </button>
+      <app-help-tip text="فرم تعریف سیاست جدید را باز (و با «بستن فرم» دوباره ببندید)؛ این دکمه را فقط مدیر و مسئول سامانه می‌بینند." />
     </div>
 
     <div class="alert alert-error" *ngIf="error()">{{ error() }}</div>
@@ -44,14 +47,14 @@ const PRIORITY_LABELS: Record<string, string> = {
 
     <!-- Create form (admin/manager) -->
     <div class="card" *ngIf="canManage() && showForm()" style="margin-bottom: 16px">
-      <h3 class="card-title">تعریف سیاست و ابلاغ به شعب</h3>
+      <h3 class="card-title">تعریف سیاست و ابلاغ به شعب <app-help-tip text="اینجا سیاست جدید را تعریف و همان لحظه به شعبه‌هایی که انتخاب می‌کنید ابلاغ می‌نمایید؛ پس از ثبت، کارت سیاست در فهرست پایین ظاهر می‌شود."></app-help-tip></h3>
       <div class="form-grid">
         <label class="field">
-          <span>عنوان *</span>
+          <span>عنوان * <app-help-tip text="یک عنوان کوتاه و گویا بنویسید تا شعب بدانند دقیقاً چه چیزی از آن‌ها خواسته شده؛ مثلاً «تقویت نماز صبح»."></app-help-tip></span>
           <input type="text" [(ngModel)]="fTitle" placeholder="مثلاً: تقویت نماز صبح" />
         </label>
         <label class="field">
-          <span>حوزه</span>
+          <span>حوزه <app-help-tip text="حوزۀ سیاست را انتخاب کنید (آموزش، ارزیابی، فرهنگی، اداری یا سایر) تا در فهرست و گزارش‌ها درست دسته‌بندی شود."></app-help-tip></span>
           <select [(ngModel)]="fCategory">
             <option value="training">آموزش</option>
             <option value="evaluation">ارزیابی</option>
@@ -61,7 +64,7 @@ const PRIORITY_LABELS: Record<string, string> = {
           </select>
         </label>
         <label class="field">
-          <span>اولویت</span>
+          <span>اولویت <app-help-tip text="اهمیت اجرای سیاست را مشخص می‌کند؛ «بالا» با برچسب قرمز روی کارت برجسته می‌شود تا شعب زودتر سراغش بروند."></app-help-tip></span>
           <select [(ngModel)]="fPriority">
             <option value="HIGH">بالا</option>
             <option value="MED">متوسط</option>
@@ -69,15 +72,15 @@ const PRIORITY_LABELS: Record<string, string> = {
           </select>
         </label>
         <label class="field">
-          <span>مهلت اجرا</span>
+          <span>مهلت اجرا <app-help-tip text="آخرین مهلت اجرای سیاست را از تقویم انتخاب کنید؛ پس از آن تاریخ، کارت سیاست برچسب هشدار «مهلت گذشته» می‌گیرد."></app-help-tip></span>
           <input type="date" [(ngModel)]="fDue" />
         </label>
         <label class="field field-wide">
-          <span>شرح سیاست</span>
+          <span>شرح سیاست <app-help-tip text="هدف و نحوۀ اجرای سیاست را توضیح دهید؛ هرچه دقیق‌تر بنویسید، شعب بهتر و یکسان‌تر اجرا می‌کنند."></app-help-tip></span>
           <textarea rows="2" [(ngModel)]="fDesc" placeholder="اهداف و نحوه اجرا..."></textarea>
         </label>
         <div class="field field-wide">
-          <span>ابلاغ به شعب</span>
+          <span>ابلاغ به شعب <app-help-tip text="با تیک زدن، شعبه‌هایی که باید این سیاست را اجرا کنند مشخص کنید؛ اگر هیچ شعبه‌ای را انتخاب نکنید، سیاست ثبت می‌شود ولی برای شعبه‌ای ابلاغ نمی‌شود."></app-help-tip></span>
           <div class="branch-checks">
             <label class="branch-check" *ngFor="let b of branches()">
               <input type="checkbox" [checked]="fBranches.includes(b.id)" (change)="toggleBranch(b.id)" />
@@ -90,6 +93,7 @@ const PRIORITY_LABELS: Record<string, string> = {
         <button class="btn" type="button" [disabled]="busy() || !fTitle.trim()" (click)="create()">
           {{ busy() ? 'در حال ثبت...' : 'ثبت و ابلاغ' }}
         </button>
+        <app-help-tip text="سیاست ساخته و برای شعبۀ انتخابی ارسال می‌شود؛ فرم بسته می‌شود و پیام تأیید سبز را در بالای صفحه می‌بینید." />
       </div>
     </div>
 
@@ -97,6 +101,7 @@ const PRIORITY_LABELS: Record<string, string> = {
     <div class="filters" *ngIf="auth.isStaff()">
       <button class="chip" *ngFor="let s of statusFilters" [class.chip-on]="status() === s.key"
         (click)="setStatus(s.key)">{{ s.label }}</button>
+      <app-help-tip text="با این دکمه‌ها فهرست را بر اساس وضعیت فیلتر می‌کنید (مثلاً فقط «جاری»)؛ دوباره زدن روی «همه» همه سیاست‌ها را برمی‌گرداند." />
     </div>
 
     <div class="empty card" *ngIf="!loading() && list().length === 0">سیاستی ثبت نشده است.</div>

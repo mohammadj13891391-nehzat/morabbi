@@ -15,6 +15,7 @@ import {
   toFaDigits,
   toJalali
 } from '../../core/utils/jalali';
+import { HelpTipComponent } from '../../shared/help-tip.component';
 
 type BoolKey = Exclude<keyof UpsertTrackerPayload, 'date'>;
 
@@ -33,7 +34,7 @@ const ITEMS: Array<{ key: BoolKey; label: string }> = [
 
 @Component({
   selector: 'app-daily-tracker',
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, HelpTipComponent],
   template: `
     <div class="page-header">
       <h1 class="page-title">ردیاب روزانه</h1>
@@ -41,13 +42,17 @@ const ITEMS: Array<{ key: BoolKey; label: string }> = [
         <select class="jd-select" [ngModel]="jd" (ngModelChange)="setJalaliDay($event)" aria-label="روز">
           <option *ngFor="let d of dayOptions()" [ngValue]="d">{{ toFa(d) }}</option>
         </select>
+        <app-help-tip text="روزِ ماه را انتخاب کنید تا ردیاب همان روز را ببینید و در صورت نیاز اصلاحش کنید." />
         <select class="jm-select" [ngModel]="jm" (ngModelChange)="setJalaliMonth($event)" aria-label="ماه">
           <option *ngFor="let m of months; let i = index" [ngValue]="i + 1">{{ m }}</option>
         </select>
+        <app-help-tip text="ماه شمسی مورد نظر را انتخاب کنید؛ فهرست روزها خودکار به تعداد روزهای همان ماه تنظیم می‌شود." />
         <select class="jy-select" [ngModel]="jy" (ngModelChange)="setJalaliYear($event)" aria-label="سال">
           <option *ngFor="let y of yearOptions()" [ngValue]="y">{{ toFa(y) }}</option>
         </select>
+        <app-help-tip text="سال شمسی را انتخاب کنید تا روزهای همان سال را مرور یا ثبت کنید." />
         <button type="button" class="btn btn-secondary btn-sm" (click)="goToday()">امروز</button>
+        <app-help-tip text="شما را به ردیاب همین روز برمی‌گرداند؛ مفید وقتی روزهای قبل را نگاه می‌کردید و خواستید امروز را ثبت کنید." />
       </div>
     </div>
 
@@ -57,7 +62,7 @@ const ITEMS: Array<{ key: BoolKey; label: string }> = [
     <div class="card">
       <div class="tracker-head">
         <div>
-          <h3 class="card-title" style="margin-bottom: 4px">ثبت روز {{ heading() }}</h3>
+          <h3 class="card-title" style="margin-bottom: 4px">ثبت روز {{ heading() }} <app-help-tip text="فعالیت‌های امروز را با تیک زدن یا کلیک روی هر کارت علامت بزنید؛ کارت تیک‌خورده پررنگ می‌شود و کادر «پیشرفت امروز» تعداد انجام‌شده‌ها را از ۱۰ نشان می‌دهد. اگر روز دیگری را از بالا انتخاب کرده باشید، همان روز را ویرایش می‌کنید." /></h3>
           <p class="hint" style="margin: 0">هر موردی که تازه تیک بخورد، یک امتیاز به شما تعلق می‌گیرد.</p>
         </div>
         <div class="score-box">
@@ -72,8 +77,11 @@ const ITEMS: Array<{ key: BoolKey; label: string }> = [
 
       <div class="quick-actions">
         <button type="button" class="btn btn-secondary btn-sm" (click)="selectPrayers()">همه نمازها</button>
+        <app-help-tip text="هر پنج نماز روزانه را یک‌جا تیک می‌زند؛ بقیهٔ موارد دست‌نخورده می‌مانند." />
         <button type="button" class="btn btn-secondary btn-sm" (click)="selectAll()">انتخاب همه</button>
+        <app-help-tip text="هر ده مورد را تیک می‌زند — برای روزهایی که همهٔ برنامه انجام شده است." />
         <button type="button" class="btn btn-secondary btn-sm" (click)="clearAll()">پاک کردن</button>
+        <app-help-tip text="همهٔ تیک‌های همین صفحه را برمی‌دارد؛ تا «ثبت فعالیت‌ها» را نزنید، روی سرور چیزی عوض نمی‌شود." />
       </div>
 
       <div class="tracker-grid">
@@ -87,12 +95,13 @@ const ITEMS: Array<{ key: BoolKey; label: string }> = [
         <button class="btn" [disabled]="busy()" (click)="save()">
           {{ busy() ? 'در حال ثبت...' : 'ثبت فعالیت‌ها' }}
         </button>
+        <app-help-tip text="تیک‌های این روز را روی سرور ذخیره می‌کند؛ اگر دوباره ثبت کنید، همان روز جایگزین می‌شود و نمره در تاریخچه به‌روز می‌گردد." />
         <span class="hint" *ngIf="selectedCount() === items().length">همه موارد امروز تکمیل شده است.</span>
       </div>
     </div>
 
     <div class="card" style="margin-top: 16px">
-      <h3 class="card-title">تاریخچه (۱۴ روز اخیر)</h3>
+      <h3 class="card-title">تاریخچه (۱۴ روز اخیر) <app-help-tip text="کارنامۀ ۱۴ روز اخیر شما؛ در جدول، ✓ سبز یعنی آن فعالیت انجام شده و · خاکستری یعنی انجام نشده. ستون آخر، مجموع امتیاز همان روز از ۱۰ است." /></h3>
       <div class="empty" *ngIf="history().length === 0">رویدادی ثبت نشده است.</div>
       <div class="table-wrap" *ngIf="history().length > 0">
         <table class="lp-table">

@@ -43,13 +43,19 @@ import {
   PolicyItem,
   PolicyListResult,
   CreatePolicyPayload,
+  Comment,
+  CreateCommentPayload,
   UpdatePolicyPayload,
   DailyReport,
   DailyTracker,
   DeleteUserResult,
   Evaluation,
   EvaluationCriteria,
+  EvaluationSummary,
   EvaluationTrendPoint,
+  AiTranscribeResult,
+  AiOcrResult,
+  TrainingSample,
   FeedbackItem,
   FeedbackDigest,
   FeedbackDigestSendResult,
@@ -91,6 +97,12 @@ import {
   UserRoleItem,
   UserRolesResult,
   RoleMatrixResult,
+  AnalyticsResult,
+  ChartsResult,
+  InstructorStat,
+  RefBook,
+  RefBookSearchResult,
+  RefBookChunksResult,
   AcademyCertification,
   AcademyCourseDetail,
   AcademyCourseSummary,
@@ -582,6 +594,68 @@ export class AuthService {
     return this.http.post<{ message: string }>(`${this.base}/api/reports/${id}/return`, { comment });
   }
 
+  getComments(targetType: string, targetId: number): Observable<Comment[]> {
+    const params = new HttpParams().set('targetType', targetType).set('targetId', String(targetId));
+    return this.http.get<Comment[]>(`${this.base}/api/comments`, { params });
+  }
+
+  addComment(payload: CreateCommentPayload): Observable<{ comment: Comment }> {
+    return this.http.post<{ comment: Comment }>(`${this.base}/api/comments`, payload);
+  }
+
+  deleteComment(id: number): Observable<unknown> {
+    return this.http.delete(`${this.base}/api/comments/${id}`);
+  }
+
+  // ---- Analytics ----
+  getAnalytics(scope?: string, maktabId?: number): Observable<AnalyticsResult> {
+    let p = new HttpParams();
+    if (scope) p = p.set('scope', scope);
+    if (maktabId) p = p.set('maktabId', maktabId.toString());
+    return this.http.get<AnalyticsResult>(`${this.base}/api/analytics`, { params: p });
+  }
+
+  getAnalyticsCharts(): Observable<ChartsResult> {
+    return this.http.get<ChartsResult>(`${this.base}/api/analytics/charts`);
+  }
+
+  getAnalyticsInstructors(branchId?: number, maktabId?: number): Observable<InstructorStat[]> {
+    let p = new HttpParams();
+    if (branchId) p = p.set('branchId', branchId.toString());
+    if (maktabId) p = p.set('maktabId', maktabId.toString());
+    return this.http.get<InstructorStat[]>(`${this.base}/api/analytics/instructors`, { params: p });
+  }
+
+  // ---- Reference books ----
+  getRefBooks(search?: string, take = 100): Observable<RefBook[]> {
+    let p = new HttpParams().set('take', take.toString());
+    if (search) p = p.set('search', search);
+    return this.http.get<RefBook[]>(`${this.base}/api/reference-books`, { params: p });
+  }
+
+  getRefBook(id: number): Observable<RefBook> {
+    return this.http.get<RefBook>(`${this.base}/api/reference-books/${id}`);
+  }
+
+  searchRefBook(id: number, q: string, take = 10, page = 0): Observable<RefBookSearchResult> {
+    const p = new HttpParams().set('q', q).set('take', take.toString()).set('page', page.toString());
+    return this.http.get<RefBookSearchResult>(`${this.base}/api/reference-books/${id}/search`, { params: p });
+  }
+
+  refBookChunks(id: number, take = 20, page = 0): Observable<RefBookChunksResult> {
+    const p = new HttpParams().set('take', take.toString()).set('page', page.toString());
+    return this.http.get<RefBookChunksResult>(`${this.base}/api/reference-books/${id}/chunks`, { params: p });
+  }
+
+  // ---- PDF export (blob) ----
+  downloadReportPdf(id: number): Observable<Blob> {
+    return this.http.get(`${this.base}/api/reports/${id}/pdf`, { responseType: 'blob' });
+  }
+
+  downloadLessonPlanPdf(id: number): Observable<Blob> {
+    return this.http.get(`${this.base}/api/lesson-plans/${id}/pdf`, { responseType: 'blob' });
+  }
+
   /** گنجینۀ گزارش‌های الگو — برخلاف گنجینۀ طرح‌ها فقط مدیران می‌خوانند (نام متربی در گزارش است) */
   getReportModels(): Observable<DailyReport[]> {
     return this.http.get<DailyReport[]>(`${this.base}/api/reports/models`);
@@ -892,6 +966,75 @@ export class AuthService {
       grade: grade ?? null,
       sessionCount: sessionCount ?? 1
     });
+  }
+
+  /** ترنسکرایب صوت با مدل AI سرور (POST multipart). */
+  aiTranscribe(file: File): Observable<AiTranscribeResult> {
+    const form = new FormData();
+    form.append('file', file, file.name);
+    return this.http.post<AiTranscribeResult>(`${this.base}/api/ai/transcribe`, form);
+  }
+
+  /** OCR تصویر دست‌نویس/مدرک با مدل AI سرور (POST multipart). */
+  aiOcr(file: File): Observable<AiOcrResult> {
+    const form = new FormData();
+    form.append('file', file, file.name);
+    return this.http.post<AiOcrResult>(`${this.base}/api/ai/ocr`, form);
+  }
+
+  // ===== تمرین صوتی (Whisper محلی) =====
+  getTrainingSamples(limit = 50): Observable<TrainingSample[]> {
+    return this.http.get<TrainingSample[]>(`${this.base}/api/training/samples`, {
+      params: new HttpParams().set('limit', limit.toString())
+    });
+  }
+
+  trainingLocalTranscribe(file: File, language = 'fa'): Observable<{ text: string }> {
+    const form = new FormData();
+    form.append('file', file, file.name);
+    form.append('language', language);
+    return this.http.post<{ text: string }>(`${this.base}/api/training/local-transcribe`, form);
+  }
+
+  trainingSaveSample(file: File, text: string): Observable<{ id: string; audioPath: string }> {
+    const form = new FormData();
+    form.append('file', file, file.name);
+    form.append('text', text);
+    return this.http.post<{ id: string; audioPath: string }>(`${this.base}/api/training/samples`, form);
+  }
+
+  // ===== خلاصهٔ ارزیابی =====
+  getEvaluationSummary(targetType: string, targetId: number): Observable<EvaluationSummary> {
+    return this.http.get<EvaluationSummary>(`${this.base}/api/evaluations/summary`, {
+      params: new HttpParams().set('targetType', targetType).set('targetId', targetId.toString())
+    });
+  }
+
+  createCriterion(payload: {
+    type: string;
+    title: string;
+    description?: string | null;
+    weight?: number;
+    rubricLevels?: string | null;
+  }): Observable<EvaluationCriteria> {
+    return this.http.post<EvaluationCriteria>(`${this.base}/api/evaluation-criteria`, payload);
+  }
+
+  updateCriterion(
+    id: number,
+    payload: { title?: string | null; description?: string | null; weight?: number; rubricLevels?: string | null; active?: boolean }
+  ): Observable<EvaluationCriteria> {
+    return this.http.put<EvaluationCriteria>(`${this.base}/api/evaluation-criteria/${id}`, payload);
+  }
+
+  deleteCriterion(id: number): Observable<void> {
+    return this.http.delete<void>(`${this.base}/api/evaluation-criteria/${id}`);
+  }
+
+  /** PDF گزارش‌های یک ماه (فقط نقش‌های مدیریتی). */
+  downloadMonthlyPdf(year: number, month: number): Observable<Blob> {
+    const p = new HttpParams().set('year', year.toString()).set('month', month.toString());
+    return this.http.get(`${this.base}/api/reports/monthly-pdf`, { params: p, responseType: 'blob' });
   }
 
   // ===== Book =====

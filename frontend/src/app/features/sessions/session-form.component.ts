@@ -3,15 +3,17 @@ import { Component, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AuthService } from '../../core/services/api.service';
+import { HelpTipComponent } from '../../shared/help-tip.component';
 import { CreateSessionPayload } from '../../core/models/morabbi.models';
 
 @Component({
   selector: 'app-session-form',
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, HelpTipComponent],
   template: `
     <div class="page-header">
       <h1 class="page-title">{{ isEdit() ? 'ویرایش جلسه' : 'ثبت جلسه' }}</h1>
       <button class="btn btn-secondary" (click)="back()">بازگشت</button>
+      <app-help-tip text="بدون ذخیره به فهرست جلسات برمی‌گردید؛ چیزی که اینجا نوشته‌اید ذخیره نمی‌شود." />
     </div>
 
     <div class="alert alert-error" *ngIf="error()">{{ error() }}</div>
@@ -20,39 +22,40 @@ import { CreateSessionPayload } from '../../core/models/morabbi.models';
     <div class="card">
       <div class="grid-2">
         <div class="field">
-          <label>عنوان *</label>
+          <label>عنوان * <app-help-tip text="عنوان جلسه را کوتاه و گویا بنویسید؛ مثلاً «جلسه برنامه‌ریزی هفتگی». تنها کادر اجباری همین است و در فهرست جلسات نمایش داده می‌شود."></app-help-tip></label>
           <input [(ngModel)]="form.title" placeholder="مثلا: جلسه برنامه‌ریزی هفتگی" />
         </div>
         <div class="field">
-          <label>تاریخ</label>
+          <label>تاریخ <app-help-tip text="تاریخ برگزاری جلسه را از تقویم انتخاب کنید؛ پیش‌فرض روی امروز است. اگر یادداشتِ روزهای قبل را ثبت می‌کنید، تاریخ واقعی را بگذارید تا در گزارش‌ها جا نیفتد."></app-help-tip></label>
           <input type="date" [(ngModel)]="form.date" dir="ltr" />
         </div>
         <div class="field">
-          <label>مکان</label>
+          <label>مکان <app-help-tip text="محل برگزاری جلسه را بنویسید؛ مثلاً «حسینیه محله» یا «کلاس ۳». اگر جلسه آنلاین بوده، نام فضا را وارد کنید."></app-help-tip></label>
           <input [(ngModel)]="form.place" />
         </div>
         <div class="field">
-          <label>حاضرین</label>
+          <label>حاضرین <app-help-tip text="نام افراد حاضر را با ویرگول جدا کنید؛ مثلاً «علی، رضا، مهدی». فقط حاضران را بنویسید، غایبان در گزارش جلسه ثبت می‌شوند."></app-help-tip></label>
           <input [(ngModel)]="form.attendees" placeholder="نام افراد حاضر" />
         </div>
       </div>
       <div class="field">
-        <label>روزنامه / دستور جلسه</label>
+        <label>روزنامه / دستور جلسه <app-help-tip text="محورهایی که در جلسه مطرح شد را اینجا بنویسید؛ همان‌هایی که قرار بود درباره‌شان صحبت کنید. بعداً در نوشتن گزارش به دردتان می‌خورد."></app-help-tip></label>
         <textarea [(ngModel)]="form.agenda"></textarea>
       </div>
       <div class="field">
-        <label>مصوبات</label>
+        <label>مصوبات <app-help-tip text="تصمیم‌هایی که در جلسه گرفته شد را ثبت کنید؛ مثلاً «برنامۀ اردو برای هفتهٔ بعد تصویب شد». این ستون حافظۀ جمعی حلقه است."></app-help-tip></label>
         <textarea [(ngModel)]="form.decisions"></textarea>
       </div>
       <div class="field">
-        <label>پیگیری‌ها</label>
+        <label>پیگیری‌ها <app-help-tip text="کارهایی که باید بعد از جلسه انجام شوند را بنویسید تا فراموش نشوند؛ مثلاً «تماس با والدین امیر تا فردا»."></app-help-tip></label>
         <textarea [(ngModel)]="form.followup"></textarea>
       </div>
       <div class="field">
-        <label>یادداشت</label>
+        <label>یادداشت <app-help-tip text="هر نکتهٔ تکمیلی که در کادرهای بالا جا مانده اینجا بنویسید؛ فقط برای خودتان ثبت می‌شود."></app-help-tip></label>
         <textarea [(ngModel)]="form.note"></textarea>
       </div>
       <button class="btn" [disabled]="busy()" (click)="save()">{{ isEdit() ? 'ذخیره' : 'ثبت جلسه' }}</button>
+      <app-help-tip text="جلسه را ذخیره می‌کند و به فهرست جلسات می‌برد؛ اگر عنوان خالی باشد پیام «عنوان جلسه الزامی است» را می‌بینید." />
     </div>
   `
 })

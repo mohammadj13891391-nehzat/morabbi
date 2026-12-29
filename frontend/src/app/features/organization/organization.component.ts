@@ -11,6 +11,7 @@ import {
 } from '../../core/models/morabbi.models';
 import { roleLabel as roleLabelFn } from '../../core/utils/labels';
 import { normalizePhone } from '../../core/utils/phone';
+import { HelpTipComponent } from '../../shared/help-tip.component';
 
 interface MaktabForm {
   name: string;
@@ -30,7 +31,7 @@ interface BranchForm {
 
 @Component({
   selector: 'app-organization',
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, HelpTipComponent],
   template: `
     <div class="page-header">
       <h1 class="page-title">مکتب‌ها و شعب</h1>
@@ -45,36 +46,39 @@ interface BranchForm {
         <form (ngSubmit)="saveMaktab()" *ngIf="maktabEditing()">
           <div class="grid-2">
             <div class="field">
-              <label>نام *</label>
+              <label>نام * <app-help-tip text="نام کامل مکتب را بنویسید؛ همین نام در فهرست شعب، گزارش‌ها و انتخابگرها نمایش داده می‌شود."></app-help-tip></label>
               <input name="mName" [(ngModel)]="maktabForm.name" required />
             </div>
             <div class="field">
-              <label>کد *</label>
+              <label>کد * <app-help-tip text="کد یکتای مکتب (مثلاً «MKTB-01»)؛ برای شناسایی سریع و یکپارچگی با نهضت‌پلاس استفاده می‌شود، پس تکراری نباشد."></app-help-tip></label>
               <input name="mCode" [(ngModel)]="maktabForm.code" required />
             </div>
           </div>
           <div class="field">
-            <label>توضیحات</label>
+            <label>توضیحات <app-help-tip text="در صورت نیاز توضیح کوتاهی درباره مکتب بنویسید؛ فقط برای یادآوری و نمایش در جزییات است و در عملکرد تاثیری ندارد."></app-help-tip></label>
             <input name="mDesc" [(ngModel)]="maktabForm.description" />
           </div>
           <div class="field" style="display: flex; align-items: center; gap: 8px">
             <input name="mActive" type="checkbox" [(ngModel)]="maktabForm.active" style="width: auto" />
-            <label style="margin: 0">فعال</label>
+            <label style="margin: 0">فعال <app-help-tip text="تیک را بردارید اگر مکتب از چرخه خارج شده؛ مکتب‌های غیرفعال در فهرست با نشان قرمز «غیرفعال» دیده می‌شوند و برای کارهای جدید پیشنهاد نمی‌شوند."></app-help-tip></label>
           </div>
           <div style="display: flex; gap: 8px">
             <button class="btn btn-sm" [disabled]="busy()">ذخیره</button>
+            <app-help-tip text="فرم را ذخیره می‌کند؛ اگر در حال افزودن باشید مکتب جدید ساخته و اگر در حال ویرایش باشید تغییرات همان مکتب روی سرور ثبت می‌شود." />
             <button type="button" class="btn btn-secondary btn-sm" (click)="cancelMaktab()">انصراف</button>
+            <app-help-tip text="بدون ذخیره از فرم بیرون می‌آیید؛ تغییرات نیمه‌کاره پاک می‌شود و فهرست مکتب‌ها دست‌نخورده می‌ماند." />
           </div>
         </form>
         <button class="btn btn-secondary btn-sm" (click)="startMaktab()" *ngIf="!maktabEditing()">+ مکتب جدید</button>
+        <app-help-tip *ngIf="!maktabEditing()" text="فرم افزودن مکتب را باز می‌کند؛ مکتب مجموعهٔ بالادست شعب است و هر مکتب می‌تواند چند شعبه داشته باشد." />
 
         <table class="lp-table" style="margin-top: 14px">
           <thead>
             <tr>
               <th>نام</th>
               <th>کد</th>
-              <th>وضعیت</th>
-              <th></th>
+              <th>وضعیت <app-help-tip text="«فعال» سبز یعنی مکتب در دسترس انتخاب است؛ «غیرفعال» قرمز یعنی از چرخه خارج شده — با تیک «فعال» در فرم ویرایش می‌توانید عوضش کنید."></app-help-tip></th>
+              <th><app-help-tip text="برای هر مکتب دو دکمه هست: «ویرایش» فرم را با اطلاعات همان مکتب باز می‌کند؛ «حذف» پس از تأیید شما، مکتب را برای همیشه حذف می‌کند — اگر شعبه‌ای به آن وصل باشد ممکن است خطا بگیرید."></app-help-tip></th>
             </tr>
           </thead>
           <tbody>
@@ -100,34 +104,34 @@ interface BranchForm {
         <form (ngSubmit)="saveBranch()" *ngIf="branchEditing()">
           <div class="grid-2">
             <div class="field">
-              <label>نام *</label>
+              <label>نام * <app-help-tip text="نام شعبه را بنویسید؛ این نام در دامنهٔ دسترسی مدیر شعبه، گزارش‌ها و فهرست‌ها دیده می‌شود."></app-help-tip></label>
               <input name="bName" [(ngModel)]="branchForm.name" required />
             </div>
             <div class="field">
-              <label>کد *</label>
+              <label>کد * <app-help-tip text="کد یکتای شعبه (مثلاً «QOM-01»)؛ برای شناسایی سریع و یکپارچگی با نهضت‌پلاس استفاده می‌شود، پس تکراری وارد نکنید."></app-help-tip></label>
               <input name="bCode" [(ngModel)]="branchForm.code" required />
             </div>
           </div>
           <div class="grid-2">
             <div class="field">
-              <label>آدرس</label>
+              <label>آدرس <app-help-tip text="نشانی فیزیکی شعبه را کامل بنویسید؛ فقط برای نمایش و مراجعۀ بعدی است و در دسترسی‌ها تاثیری ندارد."></app-help-tip></label>
               <input name="bAddress" [(ngModel)]="branchForm.address" />
             </div>
             <div class="field">
-              <label>تلفن</label>
+              <label>تلفن <app-help-tip text="شماره تماس شعبه را با پیش‌شماره وارد کنید؛ هنگام خروج از این فیلد، اعداد فارسی و فرمت‌های نامنظم به‌صورت خودکار یکدست می‌شوند."></app-help-tip></label>
               <input name="bPhone" [(ngModel)]="branchForm.phone" dir="ltr" (blur)="normalizeBranchPhone()" />
             </div>
           </div>
           <div class="grid-2">
             <div class="field">
-              <label>مکتب</label>
+              <label>مکتب <app-help-tip text="مکتبِ بالادست این شعبه را انتخاب کنید؛ با «—» شعبه بدون مکتب (مستقل) می‌ماند ولی برای ساختار سازمانی وصل‌کردنش پیشنهاد می‌شود."></app-help-tip></label>
               <select name="bMaktab" [(ngModel)]="branchForm.maktabId">
                 <option [ngValue]="null">—</option>
                 <option *ngFor="let m of maktabs()" [ngValue]="m.id">{{ m.name }}</option>
               </select>
             </div>
             <div class="field">
-              <label>جنسیت</label>
+              <label>جنسیت <app-help-tip text="جنسیت مخاطب شعبه را مشخص کنید (پسرانه/دخترانه)؛ در گزارش‌ها و فیلترها برای تفکیک حلقه‌ها به کار می‌آید."></app-help-tip></label>
               <select name="bBoys" [(ngModel)]="branchForm.isBoys">
                 <option [ngValue]="true">پسرانه</option>
                 <option [ngValue]="false">دخترانه</option>
@@ -136,10 +140,13 @@ interface BranchForm {
           </div>
           <div style="display: flex; gap: 8px">
             <button class="btn btn-sm" [disabled]="busy()">ذخیره</button>
+            <app-help-tip text="شعبه را روی سرور ذخیره می‌کند (جدید یا ویرایش‌شده) و فرم بسته می‌شود؛ اگر نام/کد لازم را خالی گذاشته‌اید ذخیره نمی‌شود." />
             <button type="button" class="btn btn-secondary btn-sm" (click)="cancelBranch()">انصراف</button>
+            <app-help-tip text="فرم را بدون ذخیره می‌بندد؛ فهرست شعب دست‌نخورده می‌ماند." />
           </div>
         </form>
         <button class="btn btn-secondary btn-sm" (click)="startBranch()" *ngIf="!branchEditing()">+ شعبه جدید</button>
+        <app-help-tip *ngIf="!branchEditing()" text="فرم افزودن شعبه را باز می‌کند؛ شعبه واحد اجرایی سامانه است و مربیان و متربی‌ها زیرمجموعهٔ آن قرار می‌گیرند." />
 
         <table class="lp-table" style="margin-top: 14px">
           <thead>
@@ -148,7 +155,7 @@ interface BranchForm {
               <th>کد</th>
               <th>مکتب</th>
               <th>جنسیت</th>
-              <th></th>
+              <th><app-help-tip text="برای هر شعبه دو دکمه هست: «ویرایش» فرم را با همان شعبه باز می‌کند؛ «حذف» پس از تأیید، شعبه را برای همیشه حذف می‌کند — پیش از حذف، کاربران و حلقه‌های وابسته به آن را منتقل یا تکلیف کنید."></app-help-tip></th>
             </tr>
           </thead>
           <tbody>
@@ -168,7 +175,7 @@ interface BranchForm {
     </div>
 
     <div class="card" style="margin-top: 16px">
-      <h3 class="card-title">مربیان و حلقهٔ تربیتی</h3>
+      <h3 class="card-title">مربیان و حلقهٔ تربیتی <app-help-tip text="با کشوی ستون آخر، برای هر مربی حلقهٔ تربیتی (مبانی/تأسیس/تعالی) را انتخاب کنید؛ انتخاب بلافاصله ذخیره می‌شود و همان کتاب‌ها در فرم طرح‌درس او نمایش داده می‌شود. «— بدون حلقه —» یعنی هنوز مشخص نشده و کتابی پیشنهاد نمی‌شود."></app-help-tip></h3>
       <small style="color: var(--lp-muted); display: block; margin-bottom: 10px">
         حلقهٔ تربیتی تعیین می‌کند کدام کتاب‌های آموزشی در فرم طرح‌درس به مربی نمایش داده می‌شود.
       </small>

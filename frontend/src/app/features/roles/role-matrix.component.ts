@@ -3,6 +3,7 @@ import { Component, inject, OnInit, signal } from '@angular/core';
 import { AuthService } from '../../core/services/api.service';
 import { RoleMatrixCapability, RoleMatrixResult } from '../../core/models/morabbi.models';
 import { roleLabel as roleLabelFn } from '../../core/utils/labels';
+import { HelpTipComponent } from '../../shared/help-tip.component';
 
 /**
  * راهنمای نقش‌ها — ماتریس رسمی «هر نقش چه کاری می‌تواند بکند».
@@ -11,7 +12,7 @@ import { roleLabel as roleLabelFn } from '../../core/utils/labels';
  */
 @Component({
   selector: 'app-role-matrix',
-  imports: [CommonModule],
+  imports: [CommonModule, HelpTipComponent],
   template: `
     <div class="page-header">
       <h1 class="page-title">راهنمای نقش‌ها</h1>
@@ -27,7 +28,7 @@ import { roleLabel as roleLabelFn } from '../../core/utils/labels';
     <ng-container *ngIf="!loading() && matrix()">
       <!-- نقش‌های من -->
       <div class="card my-card">
-        <h3 class="card-title">نقش‌های شما</h3>
+        <h3 class="card-title">نقش‌های شما <app-help-tip text="نقش‌هایی که روی حساب شما فعال‌اند (برچسب‌های سبز). اگر بیش از یکی دارید، از انتخابگر «تغییر نقش» در سایدبار بدون خروج بینشان سوییچ کنید؛ در هر لحظه فقط دسترسیِ نقش انتخابی روی سرور فعال می‌ماند."></app-help-tip></h3>
         <div class="my-roles">
           <span class="my-chip" *ngFor="let r of matrix()!.myRoles">{{ roleLabel(r) }}</span>
         </div>
@@ -39,7 +40,7 @@ import { roleLabel as roleLabelFn } from '../../core/utils/labels';
 
       <!-- توانایی‌های من -->
       <div class="card">
-        <h3 class="card-title">دسترسی‌های فعال شما ({{ mineCount() }})</h3>
+        <h3 class="card-title">دسترسی‌های فعال شما ({{ mineCount() }}) <app-help-tip text="فهرست کارهایی که همین الان — در مجموع نقش‌های فعال‌تان — می‌توانید انجام دهید. هر مورد یک «توانایی» است (مثلاً ثبت گزارش یا مدیریت کاربران)؛ اگر کاری را در این فهرست ندارید، با مدیر سامانه یا مسئول شعبه هماهنگ کنید."></app-help-tip></h3>
         <ul class="mine-list">
           <li *ngFor="let cap of myCapabilities()">
             <strong>{{ cap.label }}</strong>
@@ -50,7 +51,7 @@ import { roleLabel as roleLabelFn } from '../../core/utils/labels';
 
       <!-- ماتریس کامل -->
       <div class="card matrix-card">
-        <h3 class="card-title">ماتریس کامل (نقش × توانایی)</h3>
+        <h3 class="card-title">ماتریس کامل (نقش × توانایی) <app-help-tip text="هر سطر یک «توانایی» و هر ستون یک «نقش» است؛ خانهِ وسط یعنی آیا آن نقش، آن توانایی را دارد یا نه. ✓ سبز = دارد، دایره خاکستریِ بدون علامت = ندارد. توضیح هر توانایی زیر نامش نوشته شده و با بردن ماوس روی علامت‌ها هم «دارد/ندارد» را می‌بینید."></app-help-tip></h3>
         <div class="matrix-wrap">
           <table class="lp-table matrix-table">
             <thead>
@@ -78,7 +79,7 @@ import { roleLabel as roleLabelFn } from '../../core/utils/labels';
 
       <!-- دامنهٔ هر نقش -->
       <div class="card">
-        <h3 class="card-title">دامنهٔ دادهٔ هر نقش</h3>
+        <h3 class="card-title">دامنهٔ دادهٔ هر نقش <app-help-tip text="نشان می‌دهد هر نقش چه داده‌ای را می‌بیند و مدیریت می‌کند (مثلاً فقط خودش، شعبۀ خودش، یا سراسر سامانه). «نیاز به شعبه: بله» یعنی کاربرِ آن نقش حتماً باید به یک شعبه وصل باشد، وگرنه سامانه پیام دسترسی می‌دهد."></app-help-tip></h3>
         <table class="lp-table">
           <thead>
             <tr>

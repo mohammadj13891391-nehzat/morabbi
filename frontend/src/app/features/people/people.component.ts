@@ -4,16 +4,18 @@ import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/services/api.service';
 import { AuthUserDto, Branch, Person } from '../../core/models/morabbi.models';
+import { HelpTipComponent } from '../../shared/help-tip.component';
 import { groupLabel, roleLabel as roleLabelFn, userSecondRole, COACH_LIKE } from '../../core/utils/labels';
 
 @Component({
   selector: 'app-people',
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [CommonModule, FormsModule, RouterLink, HelpTipComponent],
   template: `
     <div class="page-header">
       <h1 class="page-title">افراد</h1>
       <div class="toolbar">
         <input type="search" placeholder="جستجو..." [(ngModel)]="search" (ngModelChange)="applyFilter()" />
+        <app-help-tip text="اینجا نام، تلفن یا کد ملی را تایپ کنید؛ همان‌طور که می‌نویسید فهرست فیلتر می‌شود." />
         <select
           *ngIf="isCentral()"
           [ngModel]="branchFilter()"
@@ -24,7 +26,9 @@ import { groupLabel, roleLabel as roleLabelFn, userSecondRole, COACH_LIKE } from
           <option [ngValue]="0">بدون تخصیص</option>
           <option *ngFor="let b of branches()" [ngValue]="b.id">{{ b.name }}</option>
         </select>
+        <app-help-tip *ngIf="isCentral()" text="این کشو فقط برای کادر مرکزی است: فهرست را محدود به یک شعبه کنید؛ «همهٔ شعب» یعنی بدون فیلتر و «بدون تخصیص» یعنی افرادی که به شعبه‌ای وصل نشده‌اند." />
         <button routerLink="/people/new" class="btn" *ngIf="tab() === 'people'">افزودن فرد</button>
+        <app-help-tip *ngIf="tab() === 'people'" text="فرم افزودن فرد جدید (شاگرد) را باز می‌کند؛ نام و نام خانوادگی کادر اجباری است، بقیه را بعداً هم می‌توانید کامل کنید." />
       </div>
     </div>
 
@@ -33,6 +37,7 @@ import { groupLabel, roleLabel as roleLabelFn, userSecondRole, COACH_LIKE } from
     <div class="tabs" *ngIf="auth.isAdminManager()">
       <button class="tab" [class.tab-on]="tab() === 'people'" (click)="setTab('people')">شاگردان</button>
       <button class="tab" [class.tab-on]="tab() === 'coaches'" (click)="setTab('coaches')">مربیان</button>
+      <app-help-tip text="بین دو فهرست جابه‌جا می‌شوید: «شاگردان» متربی‌های ثبت‌شده و «مربیان» مربیان و مسئولان حلقه‌ها با نقش، شعبه و وضعیت تأییدشان." />
     </div>
 
     <div class="card" *ngIf="tab() === 'people'">
@@ -48,7 +53,7 @@ import { groupLabel, roleLabel as roleLabelFn, userSecondRole, COACH_LIKE } from
             <th>گروه</th>
             <th *ngIf="isCentral()">شعبه</th>
             <th>تاریخ پیوست</th>
-            <th></th>
+            <th><app-help-tip text="در هر ردیف: «ویرایش» فرم همان فرد را با اطلاعاتش باز می‌کند؛ «حذف» پس از تأیید شما، فرد را برای همیشه از فهرست می‌برد."></app-help-tip></th>
           </tr>
         </thead>
         <tbody>
@@ -85,7 +90,7 @@ import { groupLabel, roleLabel as roleLabelFn, userSecondRole, COACH_LIKE } from
             <th>نقش</th>
             <th>شعبه</th>
             <th>حلقهٔ تربیتی</th>
-            <th>وضعیت</th>
+            <th>وضعیت <app-help-tip text="وضعیت تأیید مربی: نشانۀ سبز یعنی «تأییدشده»؛ «در انتظار» یعنی هنوز بررسی نشده و «ردشده» یعنی تأیید نگرفته — تا تأیید نشود دسترسی کامل فعال نمی‌شود."></app-help-tip></th>
             <th>امتیاز</th>
           </tr>
         </thead>

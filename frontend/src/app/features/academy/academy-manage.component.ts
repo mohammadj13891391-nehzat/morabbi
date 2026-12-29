@@ -10,6 +10,7 @@ import {
   UserListItem
 } from '../../core/models/morabbi.models';
 import { academyGradeLabel, formatDate as formatDateFn, roleLabel } from '../../core/utils/labels';
+import { HelpTipComponent } from '../../shared/help-tip.component';
 import { toFaDigits } from '../../core/utils/jalali';
 
 /**
@@ -19,7 +20,7 @@ import { toFaDigits } from '../../core/utils/jalali';
  */
 @Component({
   selector: 'app-academy-manage',
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, HelpTipComponent],
   template: `
     <div class="page-header">
       <h1 class="page-title">مدیریت آکادمی</h1>
@@ -32,6 +33,7 @@ import { toFaDigits } from '../../core/utils/jalali';
       </button>
       <button type="button" class="tab" [class.on]="tab() === 'enroll'" (click)="tab.set('enroll')">ثبت‌نام و مدارک</button>
       <button type="button" class="tab" [class.on]="tab() === 'courses'" (click)="tab.set('courses')">دوره‌ها</button>
+      <app-help-tip text="سه تب این پنل: «بررسی تمرینات» صف تمرین‌های رسیده به ارزیاب، «ثبت‌نام و مدارک» افزودن مربیان به دوره و صدور مدرک، و «دوره‌ها» ساخت دوره و افزودن هفته‌هایش. عدد قرمز روی تب اول تعداد تمرین‌های در انتظار را نشان می‌دهد." />
     </div>
 
     <div class="alert alert-error" *ngIf="error()">{{ error() }}</div>
@@ -39,6 +41,10 @@ import { toFaDigits } from '../../core/utils/jalali';
 
     <!-- ===== صف بررسی ===== -->
     @if (tab() === 'review') {
+      <p class="hint" style="margin: 0 0 10px">
+        راهنمای صف بررسی:
+        <app-help-tip text="هر کارت یک تمرین رسیدۀ مربی است. «✅ به‌موقع» یعنی پیش از مهلت ارسال شده، «↩ ارسال مجدد» یعنی قبلاً برگشته بود. در کادر «نمره» اگر لازم دیدید نمرۀ خودتان (۰ تا ۱۰۰) را وارد کنید — اگر خالی بماند نمرۀ ارزیابی سامانه ملاک است. در کادر «نظر» توضیح بدهید چرا قبول یا برگشت خورد (برای بازگشتادن تقریباً لازم است). دکمۀ «قبول» تمرین را تأیید و از صف خارج می‌کند، «بازگرداندن» آن را با نظر شما به مربی پس می‌دهد تا اصلاح و دوباره بفرستد، و «دیدن رکورد» خودِ طرح درس یا گزارش را در صفحۀ خودش باز می‌کند." />
+      </p>
       <div class="card empty" *ngIf="!loading()">تمرینی در صف نیست.</div>
       <div class="card sub-row" *ngFor="let s of pending(); track s.id">
         <div class="row">
@@ -77,7 +83,7 @@ import { toFaDigits } from '../../core/utils/jalali';
     <!-- ===== ثبت‌نام و مدارک ===== -->
     @if (tab() === 'enroll') {
       <div class="card" style="margin-bottom: 14px">
-        <h3 class="card-title">ثبت‌نام گروهی</h3>
+        <h3 class="card-title">ثبت‌نام گروهی <app-help-tip text="اینجا چند مربی را یک‌جا در یک دوره ثبت‌نام می‌کنید تا از همان هفتهٔ اول بتوانند تمرین وصل کنند؛ برای افراد فقط همین‌جا (یا توسط مسئول شعبه) ثبت‌نام ممکن است." /></h3>
         <div class="row">
           <select [(ngModel)]="enrollCourseId">
             <option [ngValue]="null">— دوره —</option>
@@ -85,19 +91,26 @@ import { toFaDigits } from '../../core/utils/jalali';
               <option [ngValue]="c.id">{{ c.title }} ({{ fa(c.lessonCount) }} هفته)</option>
             }
           </select>
+          <app-help-tip text="اول دورۀ مقصد را از این کشو انتخاب کنید؛ فهرست، دوره‌های ساخته‌شدۀ آکادمی با تعداد هفته‌شان است." />
           <select multiple size="6" [(ngModel)]="enrollUserIds" style="flex: 1; min-width: 240px">
             @for (u of coaches(); track u.id) {
               <option [ngValue]="u.id">{{ u.name }} — {{ roleLabelFn(u.role) }}</option>
             }
           </select>
+          <app-help-tip text="مربیان موجود را می‌بینید؛ با نگه‌داشتن Ctrl می‌توانید چند نفر را هم‌زمان انتخاب کنید." />
           <button type="button" class="btn btn-primary" [disabled]="!enrollCourseId || !enrollUserIds.length" (click)="enroll()">
             ثبت‌نام ({{ fa(enrollUserIds.length) }} نفر)
           </button>
+          <app-help-tip text="با این دکمه همهٔ نفراتِ انتخاب‌شده در دورۀ بالا ثبت‌نام می‌شوند و در جدول زیر ظاهر می‌گردند؛ تا وقتی دوره یا نفری انتخاب نشده، دکمه غیرفعال است." />
         </div>
         <p class="hint">با Ctrl چند نفر را انتخاب کنید.</p>
       </div>
 
       <div class="card empty" *ngIf="!loading() && enrollments().length === 0">هنوز کسی ثبت‌نام نکرده است.</div>
+      <p class="hint" style="margin: 0 0 6px" *ngIf="enrollments().length">
+        راهنمای جدول:
+        <app-help-tip text="هر ردیف یک مربی در یک دوره است: «پیشرفت» تعداد هفته‌های قبول‌شده از کل هفته‌ها، «میانگین» متوسط نمرۀ تمرینات. از کشو «سطح» می‌توانید کاربر را کارآموز/مربی‌یار/مربی کنید. در ستون وضعیت «آمادۀ مدرک» یعنی همهٔ شرط‌ها فراهم است؛ با دکمۀ «صدور مدرک» نمرۀ نهایی محاسبه، مدرک صادر و سطح کارآموز خودکار به مربی‌یار ارتقا می‌یابد." />
+      </p>
       <table class="tbl" *ngIf="enrollments().length">
         <thead>
           <tr>
@@ -153,16 +166,23 @@ import { toFaDigits } from '../../core/utils/jalali';
     <!-- ===== دوره‌ها ===== -->
     @if (tab() === 'courses') {
       <div class="card" style="margin-bottom: 14px">
-        <h3 class="card-title">دورۀ جدید</h3>
+        <h3 class="card-title">دورۀ جدید <app-help-tip text="یک دورۀ ۸ هفته‌ای بسازید؛ فعلاً پیش‌نویس است و فقط شما می‌بینید. بعد از ساخت، با دکمۀ «+ هفته» در کارت همان دوره هفته‌هایش را اضافه کنید و در پایان «انتشار» بزنید تا مربیان ببینندش." /></h3>
         <div class="grid">
           <input placeholder="عنوان دوره" [(ngModel)]="nc.title" />
+          <app-help-tip text="نام کامل دوره را بنویسید؛ همین عنوان در صفحۀ مربیان نمایش داده می‌شود." />
           <input placeholder="توضیح کوتاه (اختیاری)" [(ngModel)]="nc.description" />
-          <label class="hint">شروع: <input type="date" [(ngModel)]="nc.startsAt" /></label>
-          <label class="hint">حد قبولی: <input type="number" min="50" max="100" [(ngModel)]="nc.passScore" style="width: 70px" /></label>
+          <app-help-tip text="یک یا دو جمله دربارهٔ هدف و محتوای دوره بنویسید تا مربیان بدانند این دوره برای چیست." />
+          <label class="hint">شروع: <input type="date" [(ngModel)]="nc.startsAt" /><app-help-tip text="تاریخ آغاز دوره را انتخاب کنید؛ مهلت هر هفته از همین تاریخ حساب می‌شود (شروع + شمارهٔ هفته × ۷ روز)." /></label>
+          <label class="hint">حد قبولی: <input type="number" min="50" max="100" [(ngModel)]="nc.passScore" style="width: 70px" /><app-help-tip text="حداقل نمره‌ای که مربی برای گرفتن مدرک لازم دارد؛ عددی بین ۵۰ تا ۱۰۰ — پیش‌فرض ۸۰ مناسب است." /></label>
         </div>
         <button type="button" class="btn btn-primary btn-sm" style="margin-top: 10px" (click)="createCourse()">ساخت دوره (پیش‌نویس)</button>
+        <app-help-tip text="دوره ساخته و به فهرست پایین اضافه می‌شود، ولی منتشر نمی‌شود؛ تا «انتشار» نزنید مربیان آن را نمی‌بینند." />
       </div>
 
+      <p class="hint" style="margin: 0 0 8px">
+        راهنمای کارت دوره‌ها:
+        <app-help-tip text="برای هر دوره: «انتشار» آن را برای مربیان قابل‌مشاهده و قابل‌ثبت‌نام می‌کند؛ «پیش‌نویس» دوباره از دید مربیان پنهانش می‌کند؛ «+ هفته» فرم افزودن هفته را زیر همان کارت باز می‌کند (و با «بستن» می‌بندد)." />
+      </p>
       <div class="card course-row" *ngFor="let c of courses(); track c.id">
         <div class="row">
           <div>
@@ -189,6 +209,7 @@ import { toFaDigits } from '../../core/utils/jalali';
             <input placeholder="شرح تکلیف (اختیاری)" [(ngModel)]="nl.taskNote" />
             <textarea placeholder="متن درس این هفته (اختیاری)" rows="3" [(ngModel)]="nl.contentMd"></textarea>
             <button type="button" class="btn btn-sm btn-primary" (click)="addLesson(c)">افزودن هفته</button>
+            <app-help-tip text="شمارۀ هفته (مثلاً ۱)، عنوان آن، نوع تمرین (گزارش روزانه یا طرح درس)، شرح تکلیف و متن درس را پر کنید و این دکمه را بزنید؛ هفته به همان دوره اضافه و شمارهٔ هفته بعدی خودکار آماده می‌شود. شرح تکلیف و متن درس اختیاری‌اند." />
           </div>
         }
       </div>

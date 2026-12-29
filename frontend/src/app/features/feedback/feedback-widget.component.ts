@@ -5,6 +5,7 @@ import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/services/api.service';
 import { FeedbackUiService } from '../../core/services/feedback-ui.service';
 import { FEEDBACK_CATEGORY_LABELS } from '../../core/utils/labels';
+import { HelpTipComponent } from '../../shared/help-tip.component';
 
 /**
  * ویجت شناور بازخورد در همۀ صفحه‌ها (از جمله صفحهٔ ورود):
@@ -13,7 +14,7 @@ import { FEEDBACK_CATEGORY_LABELS } from '../../core/utils/labels';
  */
 @Component({
   selector: 'app-feedback-widget',
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [CommonModule, FormsModule, RouterLink, HelpTipComponent],
   template: `
     <!-- حباب راهنما: فقط نمایش داده می‌شود (pointer-events: none) تا هیچ دکمه‌ای زیر آن کلیک‌ناپذیر نشود -->
     <div class="fb-nudge" *ngIf="ui.nudge() && !open()">
@@ -25,16 +26,17 @@ import { FEEDBACK_CATEGORY_LABELS } from '../../core/utils/labels';
       <span class="fb-fab-label">{{ open() ? 'بستن' : 'بازخورد' }}</span>
       <span class="fb-badge" *ngIf="unread() > 0 && !open()">{{ unread() }}</span>
     </button>
+    <app-help-tip text="اینجا بازخورد بنویسید؛ عدد قرمز یعنی پاسخ تازهٔ مدیر را هنوز نخوانده‌اید." />
 
     <div class="fb-panel" *ngIf="open()">
       <div class="fb-head">
-        <strong>بازخورد به مدیر سامانه</strong>
+        <strong>بازخورد به مدیر سامانه <app-help-tip text="پیام شما مستقیم به مدیران مورابی می‌رسد و وضعیت رسیدگی‌اش را در صفحۀ بازخورد دنبال کنید."></app-help-tip></strong>
         <span class="fb-sub">هر مشکلی دیدید یا ایده‌ای داشتید، همین‌جا بنویسید.</span>
       </div>
 
       <div class="fb-body">
         <div class="fb-field">
-          <span>دسته</span>
+          <span>دسته <app-help-tip text="یکی از چیپ‌ها را انتخاب کنید تا بدانیم بازخوردتان باگ است، ایده یا…, این‌طور زودتر به دست مسؤول درست می‌رسد."></app-help-tip></span>
           <div class="fb-chips">
             <button
               type="button"
@@ -49,7 +51,7 @@ import { FEEDBACK_CATEGORY_LABELS } from '../../core/utils/labels';
         </div>
 
         <label class="fb-field">
-          <span>متن بازخورد</span>
+          <span>متن بازخورد <app-help-tip text="مشکل یا پیشنهادتان را ساده و مشخص بنویسید؛ کجا بود و چه شد کافی است (حداکثر ۴۰۰۰ کاراکتر)."></app-help-tip></span>
           <textarea
             #fbMessage
             name="fbMessage"
@@ -65,22 +67,24 @@ import { FEEDBACK_CATEGORY_LABELS } from '../../core/utils/labels';
           <button class="fb-mini-btn" type="button" [disabled]="listening()" (click)="startVoice()">
             {{ listening() ? 'در حال شنیدن…' : '🎙 دیکتهٔ صوتی' }}
           </button>
+          <app-help-tip text="شروع می‌کند به شنیدن صدایتان و گفتۀ شما را به متن بازخورد اضافه می‌کند." />
           <span class="fb-hint">با میکروفن می‌توانید بازخورد را بگویید.</span>
         </div>
 
         <label class="fb-field" *ngIf="!auth.isAuthenticated()">
-          <span>راه تماس (اختیاری)</span>
+          <span>راه تماس (اختیاری) <app-help-tip text="شماره یا ایمیل خود را بنویسید تا مدیر بتواند پاسخ دهد؛ اگر وارد نشده‌اید بازخورد شما بی‌نام می‌ماند."></app-help-tip></span>
           <input name="fbContact" [(ngModel)]="contact" placeholder="شماره یا ایمیل برای پاسخ" />
         </label>
 
         <label class="fb-field" *ngIf="auth.isAuthenticated()">
-          <span>تصویر پیوست (اختیاری، حداکثر ۲ مگابایت)</span>
+          <span>تصویر پیوست (اختیاری، حداکثر ۲ مگابایت) <app-help-tip text="از صفحه‌ای که مشکل دارد اسکرین‌شات بگیرید و اینجا ضمیمه کنید؛ فهمیدن باگ را خیلی سریع‌تر می‌کند."></app-help-tip></span>
           <input type="file" accept="image/png,image/jpeg,image/webp" (change)="onFile($event)" />
         </label>
 
         <div class="fb-error-context" *ngIf="ui.lastError() as le">
           <span>آخرین خطا: {{ le }}</span>
           <button class="fb-mini-btn" type="button" (click)="reportLastError()">گزارش این مشکل</button>
+          <app-help-tip text="متن خطا را داخل کادر بازخورد می‌گذارد تا فقط توضیح تکمیلی‌تان را بنویسید و ارسال کنید." />
         </div>
 
         <div class="fb-error" *ngIf="error()">{{ error() }}</div>
@@ -90,9 +94,11 @@ import { FEEDBACK_CATEGORY_LABELS } from '../../core/utils/labels';
           <button class="btn btn-sm" type="button" [disabled]="busy()" (click)="submit()">
             {{ busy() ? 'در حال ارسال…' : 'ارسال بازخورد' }}
           </button>
+          <app-help-tip text="بازخورد را با دسته، تصویر و صفحۀ فعلی برای مدیر می‌فرستد و پیام «ثبت شد» را نشان می‌دهد." />
           <a *ngIf="auth.isAuthenticated()" class="fb-link" routerLink="/feedback" (click)="ui.close()">
             پیگیری بازخوردها
           </a>
+          <app-help-tip text="صفحۀ کامل بازخورد را باز می‌کند؛ وضعیت رسیدگی، پاسخ مدیر و بازخوردهای خودتان آنجاست." />
         </div>
       </div>
     </div>

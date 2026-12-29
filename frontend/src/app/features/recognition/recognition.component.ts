@@ -1,13 +1,14 @@
 import { CommonModule } from '@angular/common';
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { HelpTipComponent } from '../../shared/help-tip.component';
 import { AuthService } from '../../core/services/api.service';
 import { AwardRecognitionPayload, BoardEntry, PointTransaction, Recognition } from '../../core/models/morabbi.models';
 import { formatDate as formatDateFn, roleLabel as roleLabelFn } from '../../core/utils/labels';
 
 @Component({
   selector: 'app-recognition',
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, HelpTipComponent],
   template: `
     <div class="page-header">
       <h1 class="page-title">تشویق‌ها و امتیازها</h1>
@@ -23,9 +24,11 @@ import { formatDate as formatDateFn, roleLabel as roleLabelFn } from '../../core
         اعطای تشویق
       </button>
       <button [class.active]="tab() === 'points'" (click)="tab.set('points')" *ngIf="auth.isStaff()">امتیازها</button>
+      <app-help-tip text="این دکمه‌ها فقط بین بخش‌ها جابه‌جا می‌کنند: «تابلو افتخارات» رتبه‌بندی افراد بر اساس امتیاز، «فهرست تشویق‌ها» تاریخچۀ تمام تشویق‌های اهداشده، و اگر مجاز باشید «اعطای تشویق» برای ثبت تشویق جدید و «امتیازها» برای دیدن ریز تراکنش‌های امتیازی یک کاربر." />
     </div>
 
     <div class="card" *ngIf="tab() === 'board'">
+      <app-help-tip text="رتبه‌بندی بر اساس مجموع امتیاز: هر نفر چند امتیاز از طرح‌درس، گزارش، ارزیابی و تشویق‌ها گرفته است. ستون «تشویق» تعداد تشویق‌های اهداشده به آن فرد است؛ برای ریز امتیازهای هر نفر به تب «امتیازها» بروید." />
       <div class="empty" *ngIf="board().length === 0">ورودی‌ای یافت نشد.</div>
       <table class="lp-table" *ngIf="board().length > 0">
         <thead>
@@ -54,6 +57,7 @@ import { formatDate as formatDateFn, roleLabel as roleLabelFn } from '../../core
     </div>
 
     <div class="card" *ngIf="tab() === 'list'">
+      <app-help-tip text="تاریخچۀ تمام تشویق‌های اهداشده: چه کسی، چه عنوانی، در چه سطحی و توسط چه کسی اعطا کرده. برچسب «سطح» مراتب تشویق را نشان می‌دهد (مثلاً ممتاز، برگزیده و…)." />
       <div class="empty" *ngIf="recognitions().length === 0">تشویقی ثبت نشده است.</div>
       <table class="lp-table" *ngIf="recognitions().length > 0">
         <thead>
@@ -84,7 +88,7 @@ import { formatDate as formatDateFn, roleLabel as roleLabelFn } from '../../core
     <div class="card" *ngIf="tab() === 'award'">
       <h3 class="card-title">اعطای تشویق</h3>
       <div class="field">
-        <label>دریافت‌کننده</label>
+        <label>دریافت‌کننده <app-help-tip text="فرد مورد نظر را از فهرست شعب/کاربران انتخاب کنید؛ فقط کسی می‌تواند تشویق بگیرد که در این فهرست دیده می‌شود." /></label>
         <select [(ngModel)]="awardForm.userId">
           <option [ngValue]="null">انتخاب کنید</option>
           <option *ngFor="let u of board()" [ngValue]="u.id">{{ u.name }} — {{ roleLabel(u.role) }}</option>
@@ -92,34 +96,35 @@ import { formatDate as formatDateFn, roleLabel as roleLabelFn } from '../../core
       </div>
       <div class="grid-2">
         <div class="field">
-          <label>عنوان *</label>
+          <label>عنوان * <app-help-tip text="نام تشویق را بنویسید؛ کوتاه و افتخارآمیز. مثلاً «مربی برتر ماه» یا «پیگیرترین مربی حلقه». این عنوان در تابلو و فهرست تشویق‌ها نمایش داده می‌شود." /></label>
           <input [(ngModel)]="awardForm.title" />
         </div>
         <div class="field">
-          <label>سطح</label>
+          <label>سطح <app-help-tip text="مرتبۀ تشویق را بنویسید؛ مثلاً «برنزی/نقره‌ای/طلایی» یا «ممتاز». اگر خالی بگذارید، تشویق بدون سطح ثبت می‌شود." /></label>
           <input [(ngModel)]="awardForm.level" placeholder="مثلا: ممتاز" />
         </div>
       </div>
       <div class="field">
-        <label>توضیحات</label>
+        <label>توضیحات <app-help-tip text="دلیل تشویق را در یکی دو جمله بنویسید؛ مثلاً «به‌خاطر حضور کامل در جلسات و پیگیری تکالیف». این متن به‌عنوان یادبود برای دریافت‌کننده می‌ماند." /></label>
         <textarea [(ngModel)]="awardForm.description"></textarea>
       </div>
       <div class="grid-2">
         <div class="field">
-          <label>دوره</label>
+          <label>دوره <app-help-tip text="بازۀ زمانی تشویق را بنویسید تا بعداً مشخص باشد مربوط به کدام دوره است؛ معمولاً سال/ماه شمسی، مثلاً «۱۴۰۴/۰۷»." /></label>
           <input [(ngModel)]="awardForm.period" placeholder="مثلا: ۱۴۰۴/۰۷" />
         </div>
         <div class="field">
-          <label>امتیاز</label>
+          <label>امتیاز <app-help-tip text="اگر این تشویق همراه با امتیاز است، عدد آن را وارد کنید تا به مجموع امتیازات فرد اضافه شود؛ اگر تشویق صرفاً معنوی است صفر بگذارید." /></label>
           <input type="number" [(ngModel)]="awardForm.points" dir="ltr" />
         </div>
       </div>
       <button class="btn" [disabled]="busy()" (click)="award()">اعطا</button>
+      <app-help-tip text="تشویق را ثبت می‌کند: به فهرست تشویق‌ها و تابلو اضافه می‌شود، به دریافت‌کننده اطلاع داده می‌شود و اگر امتیاز وارد کرده باشید به مجموع امتیازاتش افزوده می‌گردد. فرم هم برای اعطای بعدی پاک می‌شود." />
     </div>
 
     <div class="card" *ngIf="tab() === 'points'">
       <div class="field" style="max-width: 320px">
-        <label>کاربر</label>
+        <label>کاربر <app-help-tip text="با انتخاب یک نفر، ریز تمام تراکنش‌های امتیازی او نمایش داده می‌شود؛ عدد سبز یعنی امتیاز گرفته و قرمز یعنی از امتیازاتش کم شده است." /></label>
         <select [(ngModel)]="pointsUserId" (change)="loadPoints()">
           <option [ngValue]="null">انتخاب کنید</option>
           <option *ngFor="let u of board()" [ngValue]="u.id">{{ u.name }} — {{ roleLabel(u.role) }}</option>

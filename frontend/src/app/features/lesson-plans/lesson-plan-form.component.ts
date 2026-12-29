@@ -2,6 +2,7 @@ import { CommonModule } from '@angular/common';
 import { Component, inject, OnDestroy, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
+import { HelpTipComponent } from '../../shared/help-tip.component';
 import { AuthService } from '../../core/services/api.service';
 import { OfflineQueueService } from '../../core/services/offline-queue.service';
 import { FeedbackUiService } from '../../core/services/feedback-ui.service';
@@ -67,6 +68,8 @@ interface FieldDef {
   ta?: boolean;
   /** در حالت ساده (بازخورد #۷) فقط فیلدهای core نمایش داده می‌شوند */
   core?: boolean;
+  /** راهنمای تولتیپ: کاربر با این فیلد چه کاری می‌تواند بکند */
+  hint: string;
 }
 
 /** پیشنهاد حاشیه‌ای AI — هرگز خودش متن را جایگزین نمی‌کند. */
@@ -87,54 +90,189 @@ const SECTIONS: SectionDef[] = [
   {
     title: 'حوزه‌های عمومی',
     fields: [
-      { key: 'generalObjective', label: 'هدف کلی', ta: true, core: true },
-      { key: 'objectives', label: 'اهداف (با ویرگول جدا کنید)', core: true },
-      { key: 'behavioralObjectives', label: 'اهداف رفتاری', ta: true },
-      { key: 'subHeadings', label: 'زیرمباحث', ta: true },
-      { key: 'prerequisites', label: 'پیش‌نیازها', ta: true },
-      { key: 'diagnosticEvaluation', label: 'ارزیابی تشخیصی' }
+      {
+        key: 'generalObjective',
+        label: 'هدف کلی',
+        ta: true,
+        core: true,
+        hint: 'پیام اصلی جلسه را در یک جمله بنویسید؛ همان چیزی که می‌خواهید پایان جلسه در دل و رفتار متربی بنشیند. بقیهٔ اهداف باید به این هدف وصل باشند.'
+      },
+      {
+        key: 'objectives',
+        label: 'اهداف (با ویرگول جدا کنید)',
+        core: true,
+        hint: 'اهداف میانی و کوچک‌تر را یکی‌یکی بنویسید و با ویرگول جدا کنید؛ مثلاً «آشنایی با مفهوم توحید، توانایی بیان دو نمونه در زندگی». هر هدف بهتر است قابل‌سنجش باشد.'
+      },
+      {
+        key: 'behavioralObjectives',
+        label: 'اهداف رفتاری',
+        ta: true,
+        hint: 'رفتار مشخص و قابل‌مشاهده‌ای که انتظار دارید متربی انجام دهد بنویسید؛ نه حس و نگرش، بلکه کار عینی. مثلاً «در هفته سه نماز جماعت شرکت کند».'
+      },
+      {
+        key: 'subHeadings',
+        label: 'زیرمباحث',
+        ta: true,
+        hint: 'سرفصل‌های محتوای جلسه را فهرست کنید تا مشخص باشد درس قرار است از چه مسیرهایی رد شود؛ هر خط یک سرفصل.'
+      },
+      {
+        key: 'prerequisites',
+        label: 'پیش‌نیازها',
+        ta: true,
+        hint: 'بنویسید متربی‌ها پیش از این جلسه چه چیزهایی باید بدانند یا چه چیزی همراه داشته باشند (پیش‌دانسته‌ها، ابزارها، تکالیف قبلی).'
+      },
+      {
+        key: 'diagnosticEvaluation',
+        label: 'ارزیابی تشخیصی',
+        hint: 'پرسش یا فعالیت کوتاهی که اول جلسه مطرح می‌کنید تا سطح فعلی متربی‌ها را بسنجید و بدانید از کجا شروع کنید.'
+      }
     ]
   },
   {
     title: 'حوزه‌های اجرایی',
     fields: [
-      { key: 'preparationPhase', label: 'مرحله آمادگی', ta: true },
-      { key: 'introductionPhase', label: 'مرحله مقدمه‌سازی', ta: true },
-      { key: 'presentationPhase', label: 'مرحله ارائه', ta: true, core: true },
-      { key: 'summaryPhase', label: 'مرحله جمع‌بندی', ta: true, core: true },
-      { key: 'evaluationPhase', label: 'مرحله ارزشیابی', ta: true },
-      { key: 'supplementaryActivities', label: 'فعالیت‌های تکمیلی', ta: true }
+      {
+        key: 'preparationPhase',
+        label: 'مرحله آمادگی',
+        ta: true,
+        hint: 'کارهایی که پیش از شروع جلسه باید انجام دهید را بنویسید: چیدمان محل، آماده‌کردن وسایل، یادآوری به متربی‌ها و…'
+      },
+      {
+        key: 'introductionPhase',
+        label: 'مرحله مقدمه‌سازی',
+        ta: true,
+        hint: 'بنویسید جلسه را چگونه آغاز می‌کنید تا توجه و دل‌ها جلب شود: سلام و احوالپرسی، سؤال چالشی، داستان، قرائت و…'
+      },
+      {
+        key: 'presentationPhase',
+        label: 'مرحله ارائه',
+        ta: true,
+        core: true,
+        hint: 'بدنهٔ اصلی تدریس: چه محتوایی، به چه ترتیبی و با چه مثال‌هایی ارائه می‌کنید. مهم‌ترین کادر طرح درس همین است.'
+      },
+      {
+        key: 'summaryPhase',
+        label: 'مرحله جمع‌بندی',
+        ta: true,
+        core: true,
+        hint: 'بنویسید پایان جلسه چه پیامی را تکرار یا خلاصه می‌کنید و چگونه جلسه را می‌بندید (دعای پایانی، تکلیف هفته…).'
+      },
+      {
+        key: 'evaluationPhase',
+        label: 'مرحله ارزشیابی',
+        ta: true,
+        hint: 'چگونه در پایان جلسه می‌فهمید هدف محقق شده است: پرسش شفاهی، مشاهدهٔ رفتار، تمرین عملی و…'
+      },
+      {
+        key: 'supplementaryActivities',
+        label: 'فعالیت‌های تکمیلی',
+        ta: true,
+        hint: 'فعالیت‌های فراتر از جلسهٔ اصلی: تکلیف هفته، بازدید، مسابقه، کار گروهی و… که یاد را به زندگی روزمره وصل می‌کند.'
+      }
     ]
   },
   {
     title: 'روش تدریس',
     fields: [
-      { key: 'teachingMethod', label: 'روش تدریس', core: true },
-      { key: 'teachingAids', label: 'وسایل کمک‌آموزشی' },
-      { key: 'evaluationQuestions', label: 'سؤالات ارزشیابی', ta: true },
-      { key: 'contentOutline', label: 'طرح محتوا', ta: true },
-      { key: 'evaluationMethod', label: 'روش ارزشیابی' }
+      {
+        key: 'teachingMethod',
+        label: 'روش تدریس',
+        core: true,
+        hint: 'روش اصلی انتقال مطلب را بنویسید: پرسش‌وپاسخ، قصه، بحث گروهی، ایفای نقش، پروژه و… . اگر چند روش دارید، ترتیبشان را مشخص کنید.'
+      },
+      {
+        key: 'teachingAids',
+        label: 'وسایل کمک‌آموزشی',
+        hint: 'ابزارهایی که برای این جلسه لازم دارید را فهرست کنید: وایت‌بورد، کلیپ، کارت، کتاب، پوشه و…'
+      },
+      {
+        key: 'evaluationQuestions',
+        label: 'سؤالات ارزشیابی',
+        ta: true,
+        hint: 'سؤالات مشخصی که حین یا پایان جلسه می‌پرسید را بنویسید؛ هر سؤال یک خط. این‌ها همان ابزار مرحلهٔ ارزشیابی‌اند.'
+      },
+      {
+        key: 'contentOutline',
+        label: 'طرح محتوا',
+        ta: true,
+        hint: 'نقشهٔ راه محتوا: سرفصل‌ها و ترتیب پیشرفت درس را با جزئیات بنویسید. اگر متنی بدون تیتر وارد کنید، اینجا ذخیره می‌شود.'
+      },
+      {
+        key: 'evaluationMethod',
+        label: 'روش ارزشیابی',
+        hint: 'شکل ارزشیابی را مشخص کنید: شفاهی، کتبی، عملکردی، مشاهده‌ای، خودارزیابی متربی و…'
+      }
     ]
   },
   {
     title: 'منابع',
     fields: [
-      { key: 'quranRefs', label: 'ارجاعات قرآنی (با ویرگول جدا کنید)' },
-      { key: 'hadithRefs', label: 'ارجاعات حدیثی (با ویرگول جدا کنید)' },
-      { key: 'sources', label: 'منابع (با ویرگول جدا کنید)', core: true }
+      {
+        key: 'quranRefs',
+        label: 'ارجاعات قرآنی (با ویرگول جدا کنید)',
+        hint: 'آیات مرتبط با درس را بنویسید و با ویرگول جدا کنید؛ مثلاً «بقره ۱۵۳، حج ۷۷».'
+      },
+      {
+        key: 'hadithRefs',
+        label: 'ارجاعات حدیثی (با ویرگول جدا کنید)',
+        hint: 'احادیث مرتبط (منبع + عنوان، مثلاً «کافی، ج۲، باب صبر») را با ویرگول از هم جدا کنید.'
+      },
+      {
+        key: 'sources',
+        label: 'منابع (با ویرگول جدا کنید)',
+        core: true,
+        hint: 'کتاب‌ها و منابعی که طرح را از آن‌ها نوشته‌اید بنویسید. از کارت «کتابخانهٔ آموزشی» همین صفحه هم با دکمۀ «افزودن به منابع» می‌توانید کتاب اضافه کنید.'
+      }
     ]
   },
   {
     title: 'مراحل اجرا',
     fields: [
-      { key: 'stagePresentation', label: 'ارائه', ta: true },
-      { key: 'stageThinking', label: 'تفکر', ta: true },
-      { key: 'stageDiscussion', label: 'بحث و گفت‌وگو', ta: true },
-      { key: 'stageReporting', label: 'گزارش‌گیری', ta: true },
-      { key: 'groupEndurance', label: 'گروهی — استقامت' },
-      { key: 'groupSemiSpeed', label: 'گروهی — نیم‌سریع' },
-      { key: 'groupSpeed', label: 'گروهی — سریع' },
-      { key: 'evaluationSelf', label: 'ارزیابی خود', ta: true }
+      {
+        key: 'stagePresentation',
+        label: 'ارائه',
+        ta: true,
+        hint: 'در این مرحله چه ارائه‌ای دارید: مطلب، سؤال آغازین یا روایتی که بحث را باز می‌کند.'
+      },
+      {
+        key: 'stageThinking',
+        label: 'تفکر',
+        ta: true,
+        hint: 'سؤال یا موضوعی که مطرح می‌کنید تا متربی‌ها چند دقیقه درباره‌اش فکر کنند؛ نوشتن دقیق همین سؤال کمک می‌کند در جلسه جا نماند.'
+      },
+      {
+        key: 'stageDiscussion',
+        label: 'بحث و گفت‌وگو',
+        ta: true,
+        hint: 'محورهایی که درباره‌شان گفت‌وگوی گروهی شکل می‌گیرد را بنویسید؛ چه پرسش‌هایی مطرح و چه جمع‌بندی‌هایی از دل بحث درمی‌آید.'
+      },
+      {
+        key: 'stageReporting',
+        label: 'گزارش‌گیری',
+        ta: true,
+        hint: 'مشخص کنید از چه فرد یا گروهی گزارش می‌خواهید و چه خروجی‌ای انتظار دارید (خلاصهٔ حرف‌های گروه، پاسخ به سؤال…).'
+      },
+      {
+        key: 'groupEndurance',
+        label: 'گروهی — استقامت',
+        hint: 'تکلیف یا فعالیت گروهی برای متربی‌هایی که با سرعت کمتری پیش می‌روند؛ سطح ساده‌تر و تمرکزی بیشتر.'
+      },
+      {
+        key: 'groupSemiSpeed',
+        label: 'گروهی — نیم‌سریع',
+        hint: 'فعالیت گروهی برای متربی‌های متوسط؛ نه خیلی ساده، نه خیلی چالشی.'
+      },
+      {
+        key: 'groupSpeed',
+        label: 'گروهی — سریع',
+        hint: 'فعالیت گروهی برای متربی‌هایی که زودتر می‌گیرند؛ معمولاً تکلیف عمیق‌تر و چالشی‌تر برای جلوگیری از حوصله‌سررفتگی.'
+      },
+      {
+        key: 'evaluationSelf',
+        label: 'ارزیابی خود',
+        ta: true,
+        hint: 'بعد از برگزاری جلسه، عملکرد خودتان را در چند خط بنویسید (چه خوب بود، چه کم بود). این کادر برای ارزیاب و برای بازاندیشی خودتان طلاست.'
+      }
     ]
   }
 ];
@@ -181,7 +319,7 @@ const emptyForm = (): PlanForm => ({
 
 @Component({
   selector: 'app-lesson-plan-form',
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, HelpTipComponent],
   styles: [
     `
       .autosave-chip { font-size: 12px; color: #2e7d32; margin-top: 4px; }
@@ -261,7 +399,7 @@ const emptyForm = (): PlanForm => ({
     <div class="card why-card" style="margin-top: 12px">
       <div class="why-quote">{{ quote().text }} <span class="why-src">— {{ quote().source }}</span></div>
       <div class="why-term">📖 واژۀ تربیتی امروز: «{{ term().term }}» — {{ term().meaning }}</div>
-      <button type="button" class="why-toggle" (click)="toggleWhy()">
+      <button type="button" class="why-toggle" (click)="toggleWhy()" title="باز و بسته کردن فهرست فایده‌ها">
         {{ whyOpen() ? '▾ بستن «چرا طرح درس می‌نویسیم؟»' : '▸ چرا اصلاً طرح درس می‌نویسیم؟' }}
       </button>
       <ul class="why-list" *ngIf="whyOpen()">
@@ -383,13 +521,14 @@ const emptyForm = (): PlanForm => ({
         <div class="grid-2">
           <div class="field" *ngFor="let f of visibleFields(s)">
             <div class="label-row">
-              <label>{{ f.label }}</label>
+              <label>{{ f.label }} <app-help-tip [text]="f.hint"></app-help-tip></label>
               <button
                 *ngIf="f.ta && voiceOk() && VOICE_KEYS.has(f.key)"
                 type="button"
                 class="voice-btn"
                 [class.rec]="listening()"
                 (click)="toggleVoice(f.key)"
+                title="تبدیل گفتار به متن"
               >
                 {{ listening() ? '🔴 در حال شنیدن… (برای توقف بزنید)' : '🎙 گفتار' }}
               </button>
@@ -404,24 +543,24 @@ const emptyForm = (): PlanForm => ({
         <h3 class="card-title">سایر</h3>
         <div class="grid-2">
           <div class="field">
-            <label>نوع طرح</label>
+            <label>نوع طرح <app-help-tip text="بازۀ زمانی طرح را انتخاب کنید: دو‌هفتگی، هفتگی، ماهانه و… اگر مقدار دیگری دارید با برچسب «سایر» نگه داشته می‌شود. این کشویی همان «طرح برای چه دوره‌ای است» را مشخص می‌کند."></app-help-tip></label>
             <select name="planType" [(ngModel)]="form.planType">
               <option *ngFor="let o of planTypeOptions; trackBy: trackPlanType" [value]="o.value">{{ o.label }}</option>
             </select>
             <p class="hint">این طرح برای چه دوره‌ای نوشته شده؟</p>
           </div>
           <div class="field">
-            <label>رویکرد</label>
+            <label>رویکرد <app-help-tip text="رویکرد تربیتی/آموزشی غالب بر طرح را بنویسید؛ مثلاً «قصه‌محور»، «پرسش‌وپاسخ»، «خدمت‌محور». یک یا دو کلمه کافی است."></app-help-tip></label>
             <input name="approach" [(ngModel)]="form.approach" />
           </div>
         </div>
         <div class="grid-2">
           <div class="field">
-            <label>تعداد فراگیران</label>
+            <label>تعداد فراگیران <app-help-tip text="تعداد متربی‌های حاضر در حلقه را عددی وارد کنید. در پیام‌های انگیزشی («برنامه برای N متربی آماده شد») و در گزارش‌ها استفاده می‌شود."></app-help-tip></label>
             <input name="traineeCount" type="number" min="0" [(ngModel)]="form.traineeCount" dir="ltr" />
           </div>
           <div class="field">
-            <label>وضعیت</label>
+            <label>وضعیت <app-help-tip text="«پیش‌نویس» یعنی هنوز در حال نوشتن است و کسی جز شما نمی‌بیند؛ «ثبت‌شده» یعنی نهایی شده و برای ارزیابی و مدیران ارسال می‌شود. هر وقت خواستید می‌توانید ویرایش و دوباره ثبت کنید."></app-help-tip></label>
             <select name="status" [(ngModel)]="form.status">
               <option value="DRAFT">پیش‌نویس</option>
               <option value="SUBMITTED">ثبت‌شده</option>
@@ -430,11 +569,15 @@ const emptyForm = (): PlanForm => ({
         </div>
       </div>
 
-      <div style="display: flex; gap: 10px; margin-top: 18px; justify-content: flex-end; flex-wrap: wrap">
+      <div style="display: flex; gap: 10px; margin-top: 18px; justify-content: flex-end; flex-wrap: wrap; align-items: center">
         <button type="button" class="btn btn-secondary" (click)="cancel()">انصراف</button>
+        <app-help-tip text="بدون ذخیرۀ سروری به فهرست طرح‌ها برمی‌گردید؛ نگران نباشید — پیش‌نویس خودکارِ محلی تا ۱۰ ثانیه یک‌بار حفظ شده و دفعۀ بعد همین‌جا ادامه می‌دهید." />
         <button *ngIf="!editId()" type="button" class="btn btn-secondary" [disabled]="busy()" (click)="saveDraftLocal()">💾 فعلاً همین؛ ادامه می‌دهم</button>
+        <app-help-tip *ngIf="!editId()" text="وضعیت فعلی فرم را در همین مرورگر ذخیره می‌کند (روی سرور نه) تا بعداً از همان نقطه ادامه دهید. برای دستگاه دیگر منتقل نمی‌شود." />
         <button type="button" class="btn btn-secondary" [disabled]="busy()" (click)="submitAs('DRAFT')">ذخیره پیش‌نویس</button>
+        <app-help-tip text="طرح را با وضعیت «پیش‌نویس» روی سرور ذخیره می‌کند؛ فقط خودتان می‌بینید و هر وقت خواستید ویرایش و ثبت نهایی می‌کنید." />
         <button class="btn" [disabled]="busy()" (click)="submitAs('SUBMITTED')">{{ busy() ? 'در حال ذخیره...' : (editId() ? 'ذخیره تغییرات' : '✓ ثبت طرح') }}</button>
+        <app-help-tip text="ثبت نهایی با وضعیت «ثبت‌شده»؛ طرح برای ارزیابی و مدیران قابل‌مشاهده می‌شود. اگر اینترنت نداشته باشید، در صف ارسال می‌ماند و خودکار فرستاده می‌شود." />
       </div>
     </form>
 
@@ -448,12 +591,14 @@ const emptyForm = (): PlanForm => ({
           آخرین بازاندیشی‌ات: «{{ pj.next || pj.better }}» — اگر محقق شد، آفرین؛ اگر نشد، همین‌جا نسخهٔ بهتری بنویس.
         </p>
         <p class="hint">اختیاری — ده ثانیه وقت بگذار؛ هفتهٔ بعد از همین‌جا ادامه می‌دهی:</p>
-        <div class="field"><label>یک چیز که خوب بود</label><input name="rg" [(ngModel)]="reflectGood" /></div>
-        <div class="field"><label>یک چیز که بهتر شود</label><input name="rb" [(ngModel)]="reflectBetter" /></div>
-        <div class="field"><label>برای هفتهٔ بعد…</label><input name="rn" [(ngModel)]="reflectNext" /></div>
-        <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap">
+        <div class="field"><label>یک چیز که خوب بود <app-help-tip text="یک نکته از اجرای این طرح که خوب از آب درآمد؛ ثبتش می‌شود تا هفتهٔ بعد یادآوری‌ات کنند."></app-help-tip></label><input name="rg" [(ngModel)]="reflectGood" /></div>
+        <div class="field"><label>یک چیز که بهتر شود <app-help-tip text="یک ایراد یا کمبود که هفتهٔ بعد می‌خواهید بهترش کنید. همین سه خط، دفتر بازاندیشی مربی را می‌سازد."></app-help-tip></label><input name="rb" [(ngModel)]="reflectBetter" /></div>
+        <div class="field"><label>برای هفتهٔ بعد… <app-help-tip text="یک اقدام مشخص برای هفتهٔ بعد بنویسید؛ آخرین بازاندیشی‌تان در انتهای طرح بعدی دوباره به شما نشان داده می‌شود تا ببینید محقق شده یا نه."></app-help-tip></label><input name="rn" [(ngModel)]="reflectNext" /></div>
+        <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap;align-items:center">
           <button type="button" class="btn btn-secondary" (click)="finishJournal(false)">بی‌خیال، فقط برو</button>
+          <app-help-tip text="بدون ثبت بازاندیشی به صفحۀ طرح می‌روید؛ سه خط بالا پاک می‌شود ولی طرح ثبت‌شدۀ شما دست‌نخورده است." />
           <button type="button" class="btn" (click)="finishJournal(true)">ثبت بازاندیشی و ادامه</button>
+          <app-help-tip text="سه خط بالا را در دفتر بازاندیشی ذخیره می‌کند و به صفحۀ طرح می‌رود؛ هفتهٔ بعد همان‌جا پیش‌تان می‌گذارندش." />
         </div>
       </div>
     </div>

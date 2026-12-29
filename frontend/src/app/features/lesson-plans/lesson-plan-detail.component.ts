@@ -11,16 +11,21 @@ import {
   planTypeLabel as planTypeLabelFn,
   statusLabel as statusLabelFn
 } from '../../core/utils/labels';
+import { CommentsComponent } from '../../shared/components/comments.component';
+import { HelpTipComponent } from '../../shared/help-tip.component';
+import { saveBlob } from '../../core/utils/download';
 
 @Component({
   selector: 'app-lesson-plan-detail',
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, CommentsComponent, HelpTipComponent],
   template: `
     <div class="page-header">
       <h1 class="page-title">طرح درس: {{ plan()?.title ?? '...' }}</h1>
       <div class="toolbar">
         <span class="badge badge-{{ plan()?.status || 'draft' }}">{{ statusLabel(plan()?.status) }}</span>
+        <app-help-tip text="این نشان وضعیت طرح را نشان می‌دهد: «پیش‌نویس» فقط پیش خودتان است، «ثبت‌شده» برای ارزیابی ارسال شده، «بازگردانده‌شده» یعنی ارزیاب اصلاح خواسته، و «تأییدشده» یعنی نهایی شده." />
         <span class="badge" *ngIf="plan()?.isModel" title="طرح الگو">⭐ الگو</span>
+        <app-help-tip *ngIf="plan()?.isModel" text="این با نشان «⭐ الگو» یعنی مدیر این طرح را به گنجینۀ الگوها اضافه کرده تا مربی‌های دیگر از روی آن الگو بگیرند." />
         <button
           *ngIf="canEdit()"
           class="btn btn-secondary btn-sm"
@@ -28,15 +33,23 @@ import {
         >
           ویرایش
         </button>
+        <app-help-tip *ngIf="canEdit()" text="شما را به فرم ویرایش همین طرح می‌برد؛ تغییرات پس از ذخیره روی سرور ثبت می‌شود. اگر طرح ثبت‌شده باشد، پس از ویرایش دوباره باید ثبتش کنید." />
         <button *ngIf="canReturn()" class="btn btn-danger btn-sm" (click)="returnMode.set(!returnMode())">
           {{ returnMode() ? 'انصراف' : 'بازگردانی' }}
         </button>
+        <app-help-tip *ngIf="canReturn()" text="اگر طرح نیاز به اصلاح دارد، با این دکمه کادر دلیل بازگردانی باز می‌شود؛ پس از تأیید، طرح به حالت «بازگردانده‌شده» می‌رود و مربی اعلان می‌گیرد." />
         <button *ngIf="plan()?.isModel" class="btn btn-secondary btn-sm" (click)="useAsModel()">
           📄 برداشت از این الگو
         </button>
+        <app-help-tip *ngIf="plan()?.isModel" text="محتوای این طرح به فرم «طرح جدید» بارگذاری می‌شود تا به‌عنوان نقطۀ شروع ویرایشش کنید؛ خودِ الگو دست‌نخورده می‌ماند." />
         <button *ngIf="canManage() && plan()" class="btn btn-secondary btn-sm" (click)="toggleModel()">
           {{ plan()!.isModel ? 'برداشتن نشان الگو' : '⭐ طرح الگو کن' }}
         </button>
+        <app-help-tip *ngIf="canManage() && plan()" text="این طرح را به (یا از) گنجینۀ الگوها اضافه یا حذف می‌کند؛ با ثبت در گنجینه، از طرف شما وارد فهرست الگوهای شعبه می‌شود." />
+        <button class="btn btn-secondary btn-sm" [disabled]="pdfBusy()" (click)="downloadPdf()">
+          {{ pdfBusy() ? 'در حال ساخت PDF...' : '⬇ دانلود PDF' }}
+        </button>
+        <app-help-tip text="نسخۀ چاپی کامل این طرح درس را با فرمت PDF روی دستگاه شما ذخیره می‌کند؛ برای جلسه یا بایگانی مناسب است." />
       </div>
     </div>
 
@@ -44,23 +57,26 @@ import {
     <div class="alert alert-success" *ngIf="info()">{{ info() }}</div>
 
     <div class="card" *ngIf="returnMode()">
-      <h3 class="card-title">بازگردانی طرح درس</h3>
+      <h3 class="card-title">بازگردانی طرح درس <app-help-tip text="این کادر وقتی باز می‌شود که بخواهید طرح را برای اصلاح به مربی برگردانید؛ دلیل را بنویسید تا مربی بداند دقیقاً چه چیزی را درست کند."></app-help-tip></h3>
       <div class="field">
-        <label>توضیحات / دلایل بازموردانی</label>
+        <label>توضیحات / دلایل بازموردانی <app-help-tip text="بنویسید کدام بخش‌ها نیاز به اصلاح دارد و چرا؛ این متن برای مربی ارسال می‌شود، پس دوستانه و مشخص باشد."></app-help-tip></label>
         <textarea [(ngModel)]="returnComment" name="returnComment"></textarea>
       </div>
       <button class="btn btn-danger btn-sm" [disabled]="busy()" (click)="doReturn()">تأیید بازموردانی</button>
+      <app-help-tip text="طرح به حالت «بازگردانده‌شده» می‌رود و مربی با اعلان خبردار می‌شود؛ تا وقتی اصلاح نکند در وضعیت ارزیابی نمی‌ماند." />
     </div>
 
     <div class="card" *ngIf="markMode()">
-      <h3 class="card-title">⭐ افزودن به گنجینۀ الگوها</h3>
+      <h3 class="card-title">⭐ افزودن به گنجینۀ الگوها <app-help-tip text="اگر این طرح کیفیت خوبی دارد، با ثبت در گنجینه آن را به الگویی برای سایر مربی‌ها تبدیل کنید؛ در فهرست الگوها نمایش داده می‌شود."></app-help-tip></h3>
       <div class="field">
-        <label>این طرح چرا الگو است؟ (یک خط — در گنجینه و اعلان نویسنده نمایش داده می‌شود)</label>
+        <label>این طرح چرا الگو است؟ (یک خط — در گنجینه و اعلان نویسنده نمایش داده می‌شود) <app-help-tip text="در یک خط بگویید کدام ویژگی این طرح را ارزشمند کرده؛ مثلاً «نحوۀ جمع‌بندی کاربردی و متناسب با نوجوان». همین متن را نویسنده هم در اعلان می‌بیند."></app-help-tip></label>
         <textarea [(ngModel)]="modelNote" name="modelNote" rows="2"></textarea>
       </div>
       <div style="display: flex; gap: 8px">
         <button class="btn btn-sm" [disabled]="busy()" (click)="confirmMark()">ثبت در گنجینه</button>
+        <app-help-tip text="نشان «⭐ الگو» روی طرح می‌نشیند و نویسنده با یک اعلان خبردار می‌شود؛ طرح در گنجینۀ الگوهای شعبه قابل دیدن می‌شود." />
         <button class="btn btn-secondary btn-sm" (click)="markMode.set(false)">انصراف</button>
+        <app-help-tip text="بدون هیچ تغییری به صفحۀ طرح برمی‌گردید؛ نشان الگو زده نمی‌شود." />
       </div>
     </div>
 
@@ -118,7 +134,7 @@ import {
     </div>
 
     <div class="card" style="margin-top: 16px" *ngIf="plan()">
-      <div class="section-title">حوزه‌های اجرایی</div>
+      <div class="section-title">حوزه‌های اجرایی <app-help-tip text="مراحل اجرای جلسه را به ترتیب نشان می‌دهد: از آماده‌سازی و مقدمه تا ارائه، جمع‌بندی و ارزشیابی؛ اگر بخشی خالی باشد یعنی مربی برایش برنامه‌ای ننوشته."></app-help-tip></div>
       <dl class="kv">
         <dt>مرحله آمادگی</dt>
         <dd>{{ plan()!.preparationPhase || '—' }}</dd>
@@ -140,7 +156,7 @@ import {
     </div>
 
     <div class="card" style="margin-top: 16px" *ngIf="plan()">
-      <div class="section-title">مراحل اجرا</div>
+      <div class="section-title">مراحل اجرا <app-help-tip text="چهار phase اجرای حلقه (ارائه، تفکر، بحث، گزارش) و زمان‌بندی گروه‌بندی متربی‌ها را نشان می‌دهد؛ «استقامت/نیم‌سریع/سریع» سطح سرعت کار هر گروه است."></app-help-tip></div>
       <dl class="kv">
         <dt>ارائه</dt>
         <dd>{{ plan()!.stagePresentation || '—' }}</dd>
@@ -163,10 +179,11 @@ import {
 
     <div class="card" style="margin-top: 16px" *ngIf="canEvaluate()">
       <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap">
-        <h3 class="card-title" style="margin: 0">{{ editingEvalId() ? 'ویرایش ارزیابی' : 'ارزیابی جدید' }}</h3>
+        <h3 class="card-title" style="margin: 0">{{ editingEvalId() ? 'ویرایش ارزیابی' : 'ارزیابی جدید' }} <app-help-tip text="به هر معیار امتیاز ۰ تا ۱۰۰ بدهید و دیدگاه کلی بنویسید؛ وضعیت «پیش‌نویس» فقط ذخیره می‌شود، «نهایی» طرح را تأیید و «اصلاح‌شده» یعنی پس از بازگشت، اصلاح را دیدید."></app-help-tip></h3>
         <button class="btn btn-secondary btn-sm" [disabled]="aiBusy() || busy()" (click)="runAiEvaluate()">
           {{ aiBusy() ? 'در حال ارزیابی هوشمند...' : 'ارزیابی هوشمند (AI)' }}
         </button>
+        <app-help-tip text="متن طرح را تحلیل می‌کند و امتیاز پیشنهادی برای هر معیار به‌همراه جمع‌بندی می‌دهد و همان‌جا در فرم می‌نشاند؛ شما می‌توانید قبل از ثبت هر امتیازی را دستی عوض کنید."></app-help-tip>
       </div>
       <div class="alert alert-info ai-result" *ngIf="aiResult()">
         <div *ngIf="aiResult()!.suggestedPercent !== null" class="ai-percent">
@@ -192,11 +209,11 @@ import {
         />
       </div>
       <div class="field">
-        <label>دیدگاه کلی</label>
+        <label>دیدگاه کلی <app-help-tip text="جمع‌بندی نظر خود را دربارهٔ کل طرح بنویسید؛ نقاط قوت و موارد قابل‌بهتر شدن. این متن برای مربی و مدیران قابل خواندن است."></app-help-tip></label>
         <textarea [(ngModel)]="overallComment" name="overallComment"></textarea>
       </div>
       <div class="field">
-        <label>وضعیت ارزیابی</label>
+        <label>وضعیت ارزیابی <app-help-tip text="«پیش‌نویس» یعنی هنوز قطعی نیست و فقط ذخیره می‌شود؛ «نهایی (تأیید طرح)» یعنی طرح را تأیید کرده‌اید و وضعیت طرح هم تغییر می‌کند؛ «اصلاح‌شده» برای ارزیابی دوم پس از بازگردانی است."></app-help-tip></label>
         <select [(ngModel)]="evalStatus" name="evalStatus">
           <option value="DRAFT">پیش‌نویس</option>
           <option value="FINAL">نهایی (تأیید طرح)</option>
@@ -207,14 +224,16 @@ import {
         <button class="btn btn-sm" [disabled]="busy()" (click)="saveEvaluation()">
           {{ editingEvalId() ? 'ذخیره ارزیابی' : 'ثبت ارزیابی' }}
         </button>
+        <app-help-tip text="امتیازها و دیدگاه را روی سرور ذخیره می‌کند؛ اگر وضعیت «نهایی» باشد طرح تأیید و برای مربی قابل مشاهده می‌شود، سپس فرم برای ارزیابی بعدی پاک می‌شود." />
         <button *ngIf="editingEvalId()" class="btn btn-secondary btn-sm" (click)="resetEvalForm()">
           آغاز ارزیابی جدید
         </button>
+        <app-help-tip text="ویرایش ارزیابی قبلی را رها می‌کند و فرم را برای ثبت یک ارزیابی تازه پاک می‌کند؛ ارزیابی قبلی روی سرور دست‌نخورده می‌ماند." />
       </div>
     </div>
 
     <div class="card" style="margin-top: 16px" *ngIf="evaluations().length > 0">
-      <h3 class="card-title">سابقه ارزیابی</h3>
+      <h3 class="card-title">سابقه ارزیابی <app-help-tip text="فهرست همهٔ ارزیابی‌های انجام‌شده با امتیاز، تاریخ و وضعیت؛ دکمۀ «ویرایش» هر ردیف، همان ارزیابی را دوباره در فرم بالا باز می‌کند تا امتیاز یا دیدگاهش را اصلاح کنید."></app-help-tip></h3>
       <table class="lp-table">
         <thead>
           <tr>
@@ -240,6 +259,8 @@ import {
         </tbody>
       </table>
     </div>
+
+    <app-comments *ngIf="plan()" [targetType]="'lesson_plan'" [targetId]="id()"></app-comments>
   `
 })
 export class LessonPlanDetailComponent implements OnInit {
@@ -258,6 +279,7 @@ export class LessonPlanDetailComponent implements OnInit {
   readonly editingEvalId = signal<number | null>(null);
   readonly returnMode = signal(false);
   readonly busy = signal(false);
+  readonly pdfBusy = signal(false);
   readonly error = signal<string | null>(null);
   readonly info = signal<string | null>(null);
   readonly objectives = signal<string[]>([]);
@@ -469,6 +491,22 @@ export class LessonPlanDetailComponent implements OnInit {
         this.load();
       },
       error: (err) => this.fail(err)
+    });
+  }
+
+  downloadPdf(): void {
+    const p = this.plan();
+    if (!p) return;
+    this.pdfBusy.set(true);
+    this.auth.downloadLessonPlanPdf(this.id()).subscribe({
+      next: (blob) => {
+        saveBlob(blob, `lesson-plan-${p.id}.pdf`);
+        this.pdfBusy.set(false);
+      },
+      error: () => {
+        this.pdfBusy.set(false);
+        this.error.set('دریافت PDF ناموفق بود.');
+      }
     });
   }
 

@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/services/api.service';
 import { AcademyCourseSummary, AcademyCertification, MyAcademyResult } from '../../core/models/morabbi.models';
 import { SkeletonRowsComponent } from '../../shared/skeleton-rows.component';
+import { HelpTipComponent } from '../../shared/help-tip.component';
 import { academyGradeLabel, coachLevelLabel, formatDate as formatDateFn } from '../../core/utils/labels';
 import { toFaDigits } from '../../core/utils/jalali';
 
@@ -13,7 +14,7 @@ import { toFaDigits } from '../../core/utils/jalali';
  */
 @Component({
   selector: 'app-academy-courses',
-  imports: [CommonModule, RouterLink, SkeletonRowsComponent],
+  imports: [CommonModule, RouterLink, SkeletonRowsComponent, HelpTipComponent],
   template: `
     <div class="page-header">
       <h1 class="page-title">آکادمی مربی</h1>
@@ -30,7 +31,7 @@ import { toFaDigits } from '../../core/utils/jalali';
       @if (m.enrollment) {
         <div class="card" style="margin-bottom: 16px">
           <div class="row">
-            <h3 class="card-title" style="margin: 0">📗 دورۀ من: {{ m.enrollment.courseTitle }}</h3>
+            <h3 class="card-title" style="margin: 0">📗 دورۀ من: {{ m.enrollment.courseTitle }} <app-help-tip text="این کارت وضعیت فعلی دورۀ شما را نشان می‌دهد: سطح مربی، حد قبولی از ۱۱۵ نمره و نمرۀ نهایی. برچسب رنگی کنارش می‌گوید «در حال دوره» (زرد)، «مدرک گرفت» (سبز) یا «ناموفق» (قرمز)." /></h3>
             <span class="pill" [class]="statusClass(m.enrollment.status)">{{ statusLabel(m.enrollment.status) }}</span>
           </div>
           <p class="hint" style="margin-top: 6px">
@@ -41,6 +42,7 @@ import { toFaDigits } from '../../core/utils/jalali';
             }
           </p>
 
+          <app-help-tip text="این خانه‌ها ۸ هفتهٔ دوره‌اند. رنگ هر هفته وضعیت تمرین را می‌گوید: سبز = قبول، آبی = در صف بررسی ارزیاب، قرمز = برگشته (باید دوباره وصل کنید)، خاکستری = انجام نشده. با تکمیل هر هفته، جلوۀ دوره کامل‌تر می‌شود." />
           <div class="weeks">
             @for (w of m.enrollment.lessons; track w.id) {
               <div class="week" [class]="weekClass(w.submission?.status)">
@@ -52,12 +54,13 @@ import { toFaDigits } from '../../core/utils/jalali';
           </div>
 
           <a class="btn btn-primary btn-sm" [routerLink]="['/academy/course', m.enrollment.courseId]">ادامۀ دوره</a>
+          <app-help-tip text="شما را به صفحۀ همان دوره می‌برد تا هفته‌ها را ببینید و تمرین هر هفته (طرح درس یا گزارش واقعی) را به آن وصل کنید." />
         </div>
       }
 
       @if (m.certifications.length) {
         <div class="card" style="margin-bottom: 16px">
-          <h3 class="card-title">🎓 مدارک من</h3>
+          <h3 class="card-title">🎓 مدارک من <app-help-tip text="لیست مدارکی که پس از قبولی در دوره‌ها برای شما صادر شده است؛ شمارهٔ مدرک، رتبه (مقبول/خوب/عالی/ممتاز)، نمرۀ نهایی و اجزای آن (نمرۀ پایه + پاداش) و تاریخ صدور را اینجا می‌بینید." /></h3>
           @for (c of m.certifications; track c.id) {
             <div class="cert">
               <strong>{{ c.certificateNo }}</strong>
@@ -69,7 +72,7 @@ import { toFaDigits } from '../../core/utils/jalali';
       }
     }
 
-    <h3 class="card-title" *ngIf="!loading()">دوره‌ها</h3>
+    <h3 class="card-title" *ngIf="!loading()">دوره‌ها <app-help-tip text="فهرست دوره‌های اعلام‌شده آکادمی. دکمۀ هر کارت اگر در آن دوره ثبت‌نام باشید «ورود به دوره» است و شما را به صفحۀ هفته‌ها می‌برد؛ اگر نباشید «مشاهده» است و فقط توضیح دوره را می‌بینید (ثبت‌نام با مسئول شعبه است)." /></h3>
     <div class="card empty" *ngIf="!loading() && courses().length === 0">هنوز دورۀ عمومی‌ای اعلام نشده است.</div>
     <div class="card course-card" *ngFor="let c of courses(); track c.id">
       <div class="row">

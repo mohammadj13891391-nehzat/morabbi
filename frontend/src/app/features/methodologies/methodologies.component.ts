@@ -3,21 +3,24 @@ import { Component, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/services/api.service';
+import { HelpTipComponent } from '../../shared/help-tip.component';
 import { Methodology } from '../../core/models/morabbi.models';
 
 @Component({
   selector: 'app-methodologies',
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [CommonModule, FormsModule, RouterLink, HelpTipComponent],
   template: `
     <div class="page-header">
-      <h1 class="page-title">روش‌های تربیتی</h1>
+      <h1 class="page-title">روش‌های تربیتی <app-help-tip text="اینجا فهرست روش‌هایی است که در تربیت و تدریس به کار می‌روند؛ هر کارت نام، توضیح و مراحل روش را نشان می‌دهد. اگر مدیر باشید کنار هر روش دکمۀ «ویرایش» (باز کردن همان روش در فرم اصلاح) و «حذف» (پاک کردن همیشگی پس از تأیید) دارد." /></h1>
       <p class="page-sub">
         در معنای اعمِ تربیت، شامل روش‌های تدریس و آموزش هم می‌شود؛ روش‌هایی که در معنای اخص
         تربیت ظهور دارند.
       </p>
       <div class="toolbar">
         <input type="search" placeholder="جستجو..." [(ngModel)]="search" (ngModelChange)="applyFilter()" />
+        <app-help-tip text="می‌توانید نام یا بخشی از توضیح روش را بنویسید؛ فهرست همان لحظه فیلتر می‌شود و فقط روش‌های هم‌نام باقی می‌مانند." />
         <button routerLink="/methodologies/new" class="btn" *ngIf="auth.isAdminManager()">افزودن روش</button>
+        <app-help-tip *ngIf="auth.isAdminManager()" text="شما را به فرم «افزودن روش» می‌برد؛ با پر کردن نام و مراحل و زدن دکمۀ افزودن، روش تازه در همین فهرست ظاهر می‌شود." />
       </div>
     </div>
 

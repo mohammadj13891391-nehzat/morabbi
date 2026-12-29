@@ -3,15 +3,17 @@ import { Component, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AuthService } from '../../core/services/api.service';
+import { HelpTipComponent } from '../../shared/help-tip.component';
 import { CreateMethodologyPayload } from '../../core/models/morabbi.models';
 
 @Component({
   selector: 'app-methodology-form',
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, HelpTipComponent],
   template: `
     <div class="page-header">
       <h1 class="page-title">{{ isEdit() ? 'ویرایش روش' : 'افزودن روش' }}</h1>
       <button class="btn btn-secondary" (click)="back()">بازگشت</button>
+      <app-help-tip text="به فهرست روش‌های تربیتی برمی‌گردید؛ اگر چیزی نوشته و هنوز ذخیره نکرده‌اید، از بین می‌رود." />
     </div>
 
     <div class="alert alert-error" *ngIf="error()">{{ error() }}</div>
@@ -19,18 +21,19 @@ import { CreateMethodologyPayload } from '../../core/models/morabbi.models';
 
     <div class="card">
       <div class="field">
-        <label>نام روش *</label>
+        <label>نام روش * <app-help-tip text="یک نام کوتاه و گویا برای روش بنویسید (مثلاً «روش گفتگو»)؛ همین نام در فهرست و کارت‌ها نمایش داده می‌شود. این کادر الزامی است." /></label>
         <input [(ngModel)]="form.name" placeholder="مثلا: روش گفتگو" />
       </div>
       <div class="field">
-        <label>توضیح</label>
+        <label>توضیح <app-help-tip text="بگویید این روش چیست و کجا به درد می‌خورد؛ در همان کارتِ فهرست، زیر نام روش نمایش داده می‌شود. نوشتنش اختیاری است ولی خیلی کمک می‌کند." /></label>
         <textarea [(ngModel)]="form.desc"></textarea>
       </div>
       <div class="field">
-        <label>مراحل (هر مرحله در یک خط)</label>
+        <label>مراحل (هر مرحله در یک خط) <app-help-tip text="مسیر اجرای روش را قدم‌به‌قدم بنویسید؛ هر خط یک مرحله می‌شود و در کارت به همان ترتیب خوانده می‌شود. اگر ترتیب برایتان مهم است، شماره‌گذاری کنید." /></label>
         <textarea [(ngModel)]="form.steps" style="min-height: 140px"></textarea>
       </div>
       <button class="btn" [disabled]="busy()" (click)="save()">{{ isEdit() ? 'ذخیره' : 'افزودن' }}</button>
+      <app-help-tip text="روش را ثبت (یا تغییراتتان را ذخیره) می‌کند و به فهرست روش‌ها بازمی‌گرداند؛ نام روش باید پر باشد، وگرنه پیام خطا می‌بینید." />
     </div>
   `
 })

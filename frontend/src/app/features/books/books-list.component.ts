@@ -3,14 +3,15 @@ import { Component, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/services/api.service';
+import { HelpTipComponent } from '../../shared/help-tip.component';
 import { BookSummary } from '../../core/models/morabbi.models';
 
 @Component({
   selector: 'app-books',
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [CommonModule, FormsModule, RouterLink, HelpTipComponent],
   template: `
     <div class="page-header">
-      <h1 class="page-title">کتابخانه</h1>
+      <h1 class="page-title">کتابخانه <app-help-tip text="مجموعۀ کتاب‌های آموزشی که در طرح درس‌ها به کار می‌روند؛ زیر عنوان هر کارت، برچسب دسته و حلقه‌های مرتبط (مبانی/تأسیس/تعالی) آمده — اگر برچسب «بدون حلقه» دیدید یعنی کتاب به حلقۀ خاصی محدود نشده. مدیران در هر کارت با «ویرایش» وارد فرم اصلاح کتاب می‌شوند و با «حذف» آن را پس از تأیید برای همیشه پاک می‌کنند." /></h1>
       <div class="toolbar">
         <input
           type="search"
@@ -18,13 +19,16 @@ import { BookSummary } from '../../core/models/morabbi.models';
           [(ngModel)]="search"
           (ngModelChange)="onSearch()"
         />
+        <app-help-tip text="می‌توانید بخشی از عنوان، نام نویسنده یا حتی واژه‌ای از محتوای کتاب را بنویسید؛ چند لحظه پس از تایپ، فهرست خودکار به‌روز می‌شود." />
         <select [(ngModel)]="loopFilter" (ngModelChange)="load()">
           <option value="">همهٔ حلقه‌ها</option>
           <option value="مبانی">مبانی</option>
           <option value="تأسیس">تأسیس</option>
           <option value="تعالی">تعالی</option>
         </select>
+        <app-help-tip text="این کشویی فهرست را فقط به کتاب‌های یک حلقه محدود می‌کند؛ «همهٔ حلقه‌ها» یعنی بدون فیلتر. با تغییرش نتیجه فوراً تازه می‌شود." />
         <button routerLink="/books/new" class="btn" *ngIf="auth.isAdminManager()">افزودن کتاب</button>
+        <app-help-tip *ngIf="auth.isAdminManager()" text="صفحۀ «افزودن کتاب» را باز می‌کند؛ با پر کردن عنوان و محتوا و زدن دکمۀ افزودن، کتاب تازه در همین فهرست ظاهر می‌شود." />
       </div>
     </div>
 

@@ -5,13 +5,15 @@ import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/services/api.service';
 import { FeedbackUiService } from '../../core/services/feedback-ui.service';
 import { QuranVerse } from '../../core/models/morabbi.models';
+import { HelpTipComponent } from '../../shared/help-tip.component';
 
 @Component({
   selector: 'app-quran-verses',
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [CommonModule, FormsModule, RouterLink, HelpTipComponent],
   template: `
     <div class="page-header">
       <h1 class="page-title">آیات قرآن</h1>
+      <app-help-tip text="در هر کارت: «ویرایش» فرم تغییر همان آیه را باز می‌کند و «حذف» پس از تأیید شما، آیه را برای همیشه از فهرست بیرون می‌کند؛ این دکمه‌ها فقط برای مدیران نمایش داده می‌شود." />
       <div class="toolbar">
         <input
           type="search"
@@ -19,11 +21,14 @@ import { QuranVerse } from '../../core/models/morabbi.models';
           [(ngModel)]="search"
           (ngModelChange)="onSearch()"
         />
+        <app-help-tip text="اینجا بخشی از متن آیه، نام سوره (مثلاً «بقره») یا موضوع (مثلاً «صبر») را بنویسید؛ نتایج خودکار و لحظه‌ای به‌روز می‌شود. ارجاع را هم می‌توانید به شکل «بقره ۲۵۵» جستجو کنید." />
         <select [(ngModel)]="surahFilter" (ngModelChange)="onSurahFilter()">
           <option value="">همهٔ سوره‌ها</option>
           <option *ngFor="let s of surahs()">{{ s }}</option>
         </select>
+        <app-help-tip text="با این کشویی فقط آیات یک سوره را ببینید؛ برای بازگشت به فهرست کامل، «همهٔ سوره‌ها» را انتخاب کنید." />
         <button routerLink="/quran-verses/new" class="btn" *ngIf="auth.isAdminManager()">افزودن آیه</button>
+        <app-help-tip *ngIf="auth.isAdminManager()" text="فرم افزودن آیۀ جدید را باز می‌کند؛ پس از پر کردن کادرها و ذخیره، آیه به همین فهرست اضافه می‌شود." />
       </div>
     </div>
 
@@ -51,8 +56,10 @@ import { QuranVerse } from '../../core/models/morabbi.models';
     <div class="empty" *ngIf="!searching() && displayed().length === 0">
       آیه‌ای یافت نشد.
       <button class="btn btn-secondary btn-sm" type="button" (click)="reportEmptySearch()">گزارش کمبود محتوا</button>
+      <app-help-tip text="با زدن این دکمه، فرم بازخورد باز می‌شود و جستجوی بی‌نتیجۀ شما برای تیم محتوا ثبت می‌شود تا آیه یا موضوع جاافتاده اضافه شود." />
     </div>
     <button class="btn btn-sm" (click)="showMore()" *ngIf="displayed().length > shown()">نمایش ۲۰۰ آیهٔ بعدی</button>
+    <app-help-tip *ngIf="displayed().length > shown()" text="۲۰۰ آیۀ بعدیِ همان نتایج به فهرست اضافه می‌شود؛ برای مرور تدریجی فهرست‌های بلند بدون بارگیری یک‌جای همه." />
   `,
   styles: `
     .v-head {

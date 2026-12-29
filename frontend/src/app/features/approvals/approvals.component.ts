@@ -5,13 +5,14 @@ import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/services/api.service';
 import { AuthUserDto } from '../../core/models/morabbi.models';
 import { BRANCH_REQUIRED_ROLES, REQUESTABLE_ROLES, roleLabel as roleLabelFn } from '../../core/utils/labels';
+import { HelpTipComponent } from '../../shared/help-tip.component';
 
 @Component({
   selector: 'app-approvals',
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [CommonModule, FormsModule, RouterLink, HelpTipComponent],
   template: `
     <div class="page-header">
-      <h1 class="page-title">تأیید کاربران</h1>
+      <h1 class="page-title">تأیید کاربران <app-help-tip text="در این صفحه افرادی را می‌بینید که ثبت‌نام کرده‌اند ولی هنوز تأیید نشده‌اند (وضعیت «در انتظار»). می‌توانید با «تأیید» حساب و نقش درخواستی‌شان را فعال کنید یا با «رد» درخواستشان را رد نمایید؛ تا زمان تأیید، دسترسی‌ای ندارند."></app-help-tip></h1>
     </div>
 
     <div class="alert alert-error" *ngIf="error()">{{ error() }}</div>
@@ -24,10 +25,10 @@ import { BRANCH_REQUIRED_ROLES, REQUESTABLE_ROLES, roleLabel as roleLabelFn } fr
           <tr>
             <th>نام</th>
             <th>تلفن</th>
-            <th>نقش درخواستی</th>
-            <th>شعبه</th>
+            <th>نقش درخواستی <app-help-tip text="نقشی که فرد هنگام ثبت‌نام انتخاب کرده اینجا نشان داده می‌شود. اگر مدیر یا مسئول مرکزی باشید می‌توانید با کشو آن را تغییر دهید یا با «— بدون نقش درخواستی —» حذفش کنید؛ تغییر بلافاصله روی سرور ذخیره می‌شود."></app-help-tip></th>
+            <th>شعبه <app-help-tip text="شعبه‌ای که کاربر به آن تخصیص داده شده. اگر نوشته نارنجی «بدون شعبه» دیدید، یعنی نقش او شعبه می‌خواهد ولی هنوز مشخص نشده — پیش از تأیید، شعبه‌اش را در «مدیریت کاربران» تعیین کنید."></app-help-tip></th>
             <th>وضعیت</th>
-            <th>عملیات</th>
+            <th>عملیات <app-help-tip text="برای هر درخواست دو دکمه هست: «تأیید» یعنی حساب کاربر فعال و نقش درخواستی‌اش به او داده می‌شود؛ «رد» یعنی درخواست رد می‌شود و کاربر می‌تواند بعداً دوباره تلاش کند."></app-help-tip></th>
           </tr>
         </thead>
         <tbody>
@@ -63,7 +64,7 @@ import { BRANCH_REQUIRED_ROLES, REQUESTABLE_ROLES, roleLabel as roleLabelFn } fr
       </p>
     </div>
 
-    <h2 style="margin-top: 32px">درخواست‌های نقش دوم</h2>
+    <h2 style="margin-top: 32px">درخواست‌های نقش دوم <app-help-tip text="کاربرانی که همین حالا یک نقش فعال دارند و درخواست «نقش دوم» داده‌اند. «تأیید» یعنی نقش دوم به همراه دسترسی‌هایش به حسابشان اضافه می‌شود و می‌توانند از سایدبار بین دو نقش سوییچ کنند؛ «رد» یعنی درخواست رد می‌شود و نقش فعلیشان دست‌نخورده می‌ماند."></app-help-tip></h2>
     <div class="card">
       <div class="empty" *ngIf="secondRoles().length === 0">درخواست نقش دومی در انتظار نیست.</div>
       <table class="lp-table" *ngIf="secondRoles().length > 0">
