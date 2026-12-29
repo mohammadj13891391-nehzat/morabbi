@@ -10,7 +10,7 @@ PASS = os.environ["MORABBI_FTP_PASS"]
 local_root = sys.argv[1]
 remote_root = sys.argv[2]
 SKIP_NAMES = set(sys.argv[3:]) | {"web.config", "appsettings.Development.json", "appsettings.Production.json"}
-SKIP_DIRS = {"logs", "App_Data", ".angular"}
+SKIP_DIRS = {"logs", "App_Data", ".angular", "oauth"}
 
 
 def parse_list(lines):
@@ -82,4 +82,16 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    # سرور پس از سیلی LIST/STOR گاهی کانکشن را reset می‌کند → تا ۳ بار با backoff تلاش کن
+    import time
+    last = None
+    for attempt in range(3):
+        try:
+            main()
+            break
+        except (ConnectionResetError, ConnectionAbortedError, OSError) as e:
+            last = e
+            print(f"attempt {attempt + 1} failed: {e}; retry in {20 * (attempt + 1)}s", file=sys.stderr)
+            time.sleep(20 * (attempt + 1))
+    else:
+        raise last

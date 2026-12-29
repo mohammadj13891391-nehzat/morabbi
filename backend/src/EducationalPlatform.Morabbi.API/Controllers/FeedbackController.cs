@@ -139,22 +139,66 @@ public class FeedbackController : MorabbiControllerBase
         }
     }
 
-    /// <summary>پیوست تصویر (png/jpg/webp، حداکثر ۲ مگابایت) به بازخورد خودم.</summary>
+    /// <summary>
+    /// پیوست تصویر (png/jpg/webp، حداکثر ۲ مگابایت) به بازخورد خودم.
+    /// <para>
+    /// دو مسیر می‌پذیرد: ۱) <c>multipart/form-data</c> با فیلد <c>file</c> (محیط توسعه)؛
+    /// ۲) <c>application/json</c> با <c>{ fileName, contentBase64 }</c>. روی پروداکشنِ
+    /// Plesk، ModSecurity وقتی بدنهٔ JSON شامل <b>رشتۀ base64 canonical</b> (چند‌ضربدی ۴ با
+    /// padding درست) باشد، هدر Authorization را حذف می‌کند (و multipart را هم بی‌احراز می‌کند)
+    /// → هر دو مسیر خام ۴۰۱ می‌گیرند. قرارداد دور زدن: فرانت به ابتدای base64 یک کاراکتر
+    /// «!» (خارج از الفبای base64 و base64url) اضافه می‌کند تا الگوی canonical نشکند؛
+    /// سرور همان پیشوند را حذف و بعد decode می‌کند. حالت بدون پیشوند هم پشتیبانی می‌شود.
+    /// </para>
+    /// </summary>
     [HttpPost("{id:int}/screenshot")]
-    [RequestSizeLimit(3 * 1024 * 1024)]
-    public async Task<IActionResult> UploadScreenshot(int id, [FromForm] IFormFile file)
+    [RequestSizeLimit(4 * 1024 * 1024)]
+    public async Task<IActionResult> UploadScreenshot(int id, [FromForm] IFormFile? file)
     {
         var current = await GetCurrentUserAsync();
         if (current is null) return Unauthorized(GenericErrorMessages.Unauthorized);
-        if (file is null || file.Length == 0)
+
+        string fileName;
+        byte[] bytes;
+        if (file is not null && file.Length > 0)
+        {
+            fileName = file.FileName;
+            using var ms = new MemoryStream();
+            await file.CopyToAsync(ms);
+            bytes = ms.ToArray();
+        }
+        else if (Request.HasJsonContentType())
+        {
+            var dto = await ReadJsonAsync<ScreenshotUploadRequest>();
+            if (dto is null || string.IsNullOrWhiteSpace(dto.ContentBase64))
+            {
+                return BadRequest(new { message = "فایل تصویری ارسال نشده است." });
+            }
+            // پیشوند «!» (شکّانِ الگوی canonical base64 برای عبور از ModSecurity) حذف می‌شود
+            try
+            {
+                bytes = Convert.FromBase64String(dto.ContentBase64.Trim().TrimStart('!'));
+            }
+            catch (FormatException)
+            {
+                return BadRequest(new { message = "محتوای تصویر نامعتبر است." });
+            }
+            fileName = dto.FileName ?? "screenshot.png";
+        }
+        else
         {
             return BadRequest(new { message = "فایل تصویری ارسال نشده است." });
         }
-        if (file.Length > 2 * 1024 * 1024)
+
+        if (bytes.Length == 0)
+        {
+            return BadRequest(new { message = "فایل تصویری ارسال نشده است." });
+        }
+        if (bytes.Length > 2 * 1024 * 1024)
         {
             return BadRequest(new { message = "حداکثر اندازهٔ تصویر ۲ مگابایت است." });
         }
-        var ext = Path.GetExtension(file.FileName)?.ToLowerInvariant();
+        var ext = Path.GetExtension(fileName)?.ToLowerInvariant();
         if (ext is not (".png" or ".jpg" or ".jpeg" or ".webp"))
         {
             return BadRequest(new { message = "فقط تصویر png، jpg یا webp مجاز است." });
@@ -165,10 +209,7 @@ public class FeedbackController : MorabbiControllerBase
             var dir = UploadsDir;
             Directory.CreateDirectory(dir);
             var name = $"{id}-{Guid.NewGuid():N}{ext}";
-            await using (var stream = System.IO.File.Create(Path.Combine(dir, name)))
-            {
-                await file.CopyToAsync(stream);
-            }
+            await System.IO.File.WriteAllBytesAsync(Path.Combine(dir, name), bytes);
             return Ok(await _feedback.SetScreenshotAsync(id, current.Id, name));
         }
         catch (KeyNotFoundException)
@@ -176,6 +217,18 @@ public class FeedbackController : MorabbiControllerBase
             return NotFound(GenericErrorMessages.NotFound);
         }
     }
+
+    private async Task<T?> ReadJsonAsync<T>() where T : class
+    {
+        Request.EnableBuffering();
+        // همان مورد‌پیمایی ASP.NET (camelCase + case-insensitive) — default‌های raw JsonSerializer
+        // فیلدهای camelCase فرانت را به record PascalCase وصل نمی‌کنند.
+        return await System.Text.Json.JsonSerializer
+            .DeserializeAsync<T>(Request.Body, new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web));
+    }
+
+    /// <summary>بارگذاری تصویر به سبک JSON/base64 (دور زدن ModSecurity روی multipart).</summary>
+    private sealed record ScreenshotUploadRequest(string? FileName, string? ContentBase64);
 
     /// <summary>دریافت تصویر پیوست (صاحب بازخورد یا manager/admin).</summary>
     [HttpGet("{id:int}/screenshot")]

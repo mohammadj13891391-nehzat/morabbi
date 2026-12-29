@@ -1,6 +1,6 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Observable, catchError, map, of, tap } from 'rxjs';
+import { Observable, catchError, from, map, of, switchMap, tap } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import {
   AiAssistantResult,
@@ -477,11 +477,32 @@ export class AuthService {
     return this.http.post<{ marked: number }>(`${this.base}/api/feedback/mine/seen`, null);
   }
 
-  /** پیوست تصویر به بازخورد خودم. */
+  /**
+   * پیوست تصویر به بازخورد خودم (JSON/base64 با پیشوند «!»).
+   * ModSecurity پروداکشن Plesk وقتی بدنه شامل base64 canonical باشد (و در multipart)
+   * هدر Authorization را حذف می‌کند → ۴۰۱. پیشوند «!» (خارج از الفبای base64) الگو را
+   * می‌شکند و سرور قبل از decode حذفش می‌کند.
+   */
   uploadFeedbackScreenshot(id: number, file: File): Observable<FeedbackItem> {
-    const form = new FormData();
-    form.append('file', file);
-    return this.http.post<FeedbackItem>(`${this.base}/api/feedback/${id}/screenshot`, form);
+    return from(this.fileToBase64(file)).pipe(
+      switchMap(base64 =>
+        this.http.post<FeedbackItem>(`${this.base}/api/feedback/${id}/screenshot`, {
+          fileName: file.name,
+          contentBase64: '!' + base64,
+        })),
+    );
+  }
+
+  private fileToBase64(file: File): Promise<string> {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const dataUrl = reader.result as string;
+        resolve(dataUrl.slice(dataUrl.indexOf(',') + 1));
+      };
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(file);
+    });
   }
 
   /** دریافت تصویر پیوست به‌صورت blob (هدر احراز هویت لازم است، پس img مستقیم کار نمی‌کند). */

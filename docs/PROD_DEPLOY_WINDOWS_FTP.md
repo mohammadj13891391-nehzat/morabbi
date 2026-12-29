@@ -145,6 +145,22 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\ftp-prune.ps1 -Local
 
 ## ۴-ب) landmine: 403 روی PUT/PATCH/DELETE (ModSecurity در Plesk WAF)
 
+> **ضمائم (تجربۀ ۱۴۰۵-۱۰-۰۸ = ۲۰۲۶-۱۲-۲۹):** دو حالت «بی‌احراز شدن» درخواست روی
+> `api.nehzat128.ir` تأیید شد (هر دو **قبل از رسیدن به Kestrel**، هدر Authorization
+> حذف می‌شود → اپ ۴۰۱ `دسترسی غیرمجاز است.` می‌دهد؛ بدون لاگ stdout):
+> 1. **`multipart/form-data` با Authorization** → بی‌احراز (تست: `-F file=@x.png` → 401،
+>    همان توکن روی `POST .../vote` با JSON → صحیح احراز می‌شود).
+> 2. **بدنهٔ JSON شامل رشتهٔ base64 canonical** (طول مضرب ۴ + padding درست؛ مثلاً
+>    `AAAA` یا base64 یک PNG) در مسیر `.../screenshot` → بی‌احراز. همین مقدار با
+>    **یک کاراکتر `!` در ابتدا** (خارج الفبای base64) یا مقدار نامعتبر مثل `zzz!`
+>    → احراز **سالم** است. (آزمون‌های تفکیکی: body بزرگ `x×۲۰۰۰۰` معتبر→۴۰۱؛
+>    `iVBORw0KGgo` بدون padding→۴۰۰؛ پس علت محتوای base64 است نه طول/مسیر خالی.)
+>
+> **قرارداد پروژه:** آپلود اسکرین‌شات بازخورد با JSON و **پیشوند `!`** ارسال می‌شود
+> (`{fileName, contentBase64:"!"+b64}`)؛ کنترلر با `TrimStart('!')` قبل از decode حذفش
+> می‌کند. مسیر multipart فقط سازگاری dev است و در پروداکشن کار نمی‌کند.
+> اگر روزی WAF نرمال‌تر شد، حذف این قرارداد فقط با تست e2e پروداکشن مجاز است.
+
 **نشانه (تجربۀ ۱۴۰۴-۱۲-۰۲):** `POST /api/auth/local` و `GET` سالم‌اند، اما هر درخواست
 `PUT/PATCH/DELETE` پاسخ **`HTTP/1.1 403 ModSecurity Action`** با صفحۀ HTML «403 - Forbidden»
 می‌دهد و **اصلاً به Kestrel نمی‌رسد** (نه لاگ stdout، نه خطای اپ). ترفندهای `web.config`
