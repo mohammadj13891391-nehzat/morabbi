@@ -3,16 +3,18 @@ import { Component, inject, OnInit, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/services/api.service';
 import { SkeletonRowsComponent } from '../../shared/skeleton-rows.component';
+import { HelpTipComponent } from '../../shared/help-tip.component';
 import { MorabbiSession } from '../../core/models/morabbi.models';
 
 @Component({
   selector: 'app-sessions',
-  imports: [CommonModule, RouterLink, SkeletonRowsComponent],
+  imports: [CommonModule, RouterLink, SkeletonRowsComponent, HelpTipComponent],
   template: `
     <div class="page-header">
       <h1 class="page-title">جلسات</h1>
       <div class="toolbar">
         <button routerLink="/sessions/new" class="btn">ثبت جلسه</button>
+        <app-help-tip text="فرم ثبت جلسۀ جدید را باز می‌کند؛ عنوان، تاریخ، مکان و حاضرین را همان‌جا وارد کنید." />
       </div>
     </div>
 
@@ -29,14 +31,14 @@ import { MorabbiSession } from '../../core/models/morabbi.models';
             <th>مکان</th>
             <th>مربی</th>
             <th>حاضرین</th>
-            <th></th>
+            <th><app-help-tip text="در هر ردیف: «ویرایش» فرم همان جلسه را با اطلاعاتش باز می‌کند؛ «حذف» پس از تأیید شما، جلسه را برای همیشه از فهرست می‌برد."></app-help-tip></th>
           </tr>
         </thead>
         <tbody>
           <tr *ngFor="let s of sessions()">
             <td>
               <strong>{{ s.title }}</strong>
-              <div class="note" *ngIf="s.agenda">{{ s.agenda | slice: 0 : 80 }}</div>
+              <div class="note" *ngIf="s.agenda">{{ s.agenda }}</div>
             </td>
             <td>{{ s.date || '—' }}</td>
             <td>{{ s.place || '—' }}</td>

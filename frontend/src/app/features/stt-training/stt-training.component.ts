@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { AuthService } from '../../core/services/api.service';
 import { environment } from '../../../environments/environment';
+import { HelpTipComponent } from '../../shared/help-tip.component';
 
 interface TrainingSample {
   audio: string;
@@ -14,7 +15,7 @@ interface TrainingSample {
 
 @Component({
   selector: 'app-stt-training',
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, HelpTipComponent],
   template: `
     <div class="page-header">
       <h1 class="page-title">آموزش مدل گفتار</h1>
@@ -24,7 +25,7 @@ interface TrainingSample {
     <div class="alert alert-success" *ngIf="info()">{{ info() }}</div>
 
     <div class="card">
-      <h3 class="card-title">ثبت نمونه صوتی</h3>
+      <h3 class="card-title">ثبت نمونه صوتی <app-help-tip text="هدف: با ضبط صدای خودتان و تصحیح متنِ آن، به مدل گفتار‌شناسی سامانه یاد می‌دهید فارسیِ محاورهٔ مربیان را بهتر بشناسد؛ هرچه نمونه‌های دقیق‌تر، تشخیص گفتار در دیکته‌ها و دستیار صوتی بهتر می‌شود."></app-help-tip></h3>
       <p class="hint">
         صدا را ضبط کنید یا فایل صوتی انتخاب کنید. سیستم به‌صورت
         خودکار متن را ترنسکرایب می‌کند و شما می‌توانید آن را ویرایش
@@ -35,10 +36,12 @@ interface TrainingSample {
         <button class="btn btn-record" [class.recording]="recording()" [disabled]="busy()" (click)="toggleRecording()">
           {{ recording() ? 'توقف ضبط' : 'ضبط صدا' }}
         </button>
+        <app-help-tip text="یک بار بزنید تا ضبط با رنگ قرمز شروع شود و دوباره بزنید تا توقف کند؛ بلافاصله پس از توقف، متن صدای شما خودکار تبدیل و در کادر پایین نمایش داده می‌شود." />
         <label class="btn btn-file">
           فایل صوتی
           <input type="file" accept=".wav,.mp3,.m4a,.ogg,.flac,.webm" hidden (change)="onFilePicked($event)" />
         </label>
+        <app-help-tip text="می‌توانید به‌جای ضبط، یک فایل صوتی آماده (wav، mp3، m4a، ogg، flac یا webm) انتخاب کنید؛ سیستم خودکار متن آن را استخراج می‌کند که سپس قابل ویرایش است." />
       </div>
 
       <div class="transcribe-hint" *ngIf="transcribing()">
@@ -46,7 +49,7 @@ interface TrainingSample {
         بکشد)
       </div>
 
-      <label class="field-label" for="stt-text">متن تصحیح‌شده:</label>
+      <label class="field-label" for="stt-text">متن تصحیح‌شده: <app-help-tip text="اینجا متنِ استخراج‌شدۀ صوت را واژه‌به‌واژه بخوانید و غلط‌های إملائی یا شکسته‌شدن جملات را درست کنید؛ همین متنِ اصلاح‌شده به مدل آموزش داده می‌شود."></app-help-tip></label>
       <textarea
         id="stt-text"
         class="field-textarea"
@@ -59,23 +62,24 @@ interface TrainingSample {
       <button class="btn btn-primary" [disabled]="busy() || !audioFile()" (click)="save()">
         ثبت نمونه آموزش
       </button>
+      <app-help-tip text="صوت و متنِ تصحیح‌شده را به‌عنوان یک نمونهٔ آموزشی ذخیره می‌کند؛ پس از ثبت، کادر پاک می‌شود و نمونه در جدول «نمونه‌های اخیر» زیر همین‌جا دیده می‌شود." />
     </div>
 
     <div class="card" style="margin-top: 16px">
-      <h3 class="card-title">نمونه‌های اخیر ({{ samples().length }})</h3>
+      <h3 class="card-title">نمونه‌های اخیر ({{ samples().length }}) <app-help-tip text="ده آخرین نمونۀ ثبت‌شدۀ شما: نام فایل صوتی، متن نهایی که تأیید کرده‌اید و تاریخ ثبت. اگر فهرست خالی بود یعنی هنوز نمونه‌ای ذخیره نکرده‌اید."></app-help-tip></h3>
       <div class="empty" *ngIf="samples().length === 0">هنوز نمونه‌ای ثبت نشده است.</div>
       <table class="lp-table" *ngIf="samples().length > 0">
         <thead>
           <tr>
             <th>فایل</th>
-            <th>ظ…طھظ†</th>
+            <th>متن</th>
             <th>تاریخ</th>
           </tr>
         </thead>
         <tbody>
           <tr *ngFor="let s of samples()">
             <td dir="ltr">{{ s.audio }}</td>
-            <td>{{ s.text | slice: 0 : 80 }}{{ s.text.length > 80 ? 'â€¦' : '' }}</td>
+            <td class="stt-text">{{ s.text }}</td>
             <td>{{ s.at | date: 'yyyy/MM/dd HH:mm' }}</td>
           </tr>
         </tbody>
@@ -129,6 +133,11 @@ interface TrainingSample {
       display: block;
       margin: 12px 0 6px;
       font-weight: 600;
+    }
+    .stt-text {
+      max-width: 480px;
+      word-break: break-word;
+      white-space: pre-wrap;
     }
     .field-textarea {
       width: 100%;

@@ -238,8 +238,8 @@ label {
   line-height: 1.9;
   white-space: pre-wrap;
   background: var(--lp-surface-2);
-  max-height: 260px;
-  overflow-y: auto;
+  /* بازخورد #22: با max-height + اسکرول داخلی، متن کامل روی موبایل دیده نمی‌شد */
+  overflow-wrap: anywhere;
 }
 
 .badge {

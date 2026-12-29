@@ -5,13 +5,15 @@ import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/services/api.service';
 import { FeedbackUiService } from '../../core/services/feedback-ui.service';
 import { MorabbiHadith } from '../../core/models/morabbi.models';
+import { HelpTipComponent } from '../../shared/help-tip.component';
 
 @Component({
   selector: 'app-hadiths',
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [CommonModule, FormsModule, RouterLink, HelpTipComponent],
   template: `
     <div class="page-header">
       <h1 class="page-title">احادیث و روایات</h1>
+      <app-help-tip text="در هر کارت: «مشاهده متن کامل» عربی و ترجمه را باز یا می‌بندد؛ «ویرایش» فرم تغییر همان حدیث را می‌گشاید و «حذف» پس از تأیید، روایت را برای همیشه برمی‌دارد — دکمه‌های ویرایش و حذف فقط برای مدیران است." />
       <div class="toolbar">
         <input
           type="search"
@@ -23,15 +25,19 @@ import { MorabbiHadith } from '../../core/models/morabbi.models';
           [(ngModel)]="search"
           (ngModelChange)="onSearch()"
         />
+        <app-help-tip text="نام کتاب، راوی یا موضوع را بنویسید؛ مثلاً «کافی» یا «امام صادق». قالب ارجاع نمونه برای جستجو: «مکارم اخلاق، ح۱۲۴». اگر روشن بماند، جستجو فقط در نام کتاب/راوی/فصل است." />
         <select [(ngModel)]="sourceFilter">
           <option value="">همهٔ کتاب‌ها</option>
           <option *ngFor="let s of sources()">{{ s }}</option>
         </select>
+        <app-help-tip text="با این کشویی فقط روایت‌های یک کتاب را ببینید؛ برای بازگشت به فهرست کامل «همهٔ کتاب‌ها» را انتخاب کنید." />
         <label class="deep-toggle">
           <input type="checkbox" [(ngModel)]="deep" (ngModelChange)="onSearch()" />
           جستجوی عمیق در متن
+          <app-help-tip text="روشن‌کردنش عبارت شما را درون متن کامل روایات هم جستجو می‌کند؛ این کار روی پایگاه داده حدود ۳۰ تا ۶۰ ثانیه طول می‌کشد، پس صبور باشید و وسطش کادر را خالی نکنید." />
         </label>
         <button routerLink="/hadiths/new" class="btn" *ngIf="auth.isAdminManager()">افزودن حدیث</button>
+        <app-help-tip *ngIf="auth.isAdminManager()" text="فرم افزودن روایت تازه را باز می‌کند؛ پس از ذخیره، حدیث به همین فهرست اضافه می‌شود." />
       </div>
     </div>
 
@@ -60,21 +66,23 @@ import { MorabbiHadith } from '../../core/models/morabbi.models';
           <button class="btn btn-danger btn-sm" (click)="remove(h)" *ngIf="auth.isAdminManager()">حذف</button>
         </div>
       </div>
-      <p class="text" *ngIf="!fullText()[h.id]">
-        {{ (h.textFa && h.textFa.length > h.textAr.length ? h.textFa : h.textAr) || '—' }}
-      </p>
+      <p class="text" *ngIf="!fullText()[h.id]">{{ preview(h) }}</p>
       <div *ngIf="fullText()[h.id]">
         <p class="text" *ngIf="fullText()[h.id]!.textFa" dir="rtl">{{ fullText()[h.id]!.textFa }}</p>
         <p class="text arabic" dir="rtl">{{ fullText()[h.id]!.textAr }}</p>
       </div>
-      <button class="btn btn-secondary btn-sm full-btn" (click)="toggleFull(h)">
+      <button class="btn btn-secondary btn-sm full-btn" (click)="toggleFull(h)" *ngIf="!noMore()[h.id]">
         {{ fullText()[h.id] ? 'بستن متن کامل' : 'مشاهده متن کامل' }}
       </button>
       <div class="hint loading" *ngIf="loadingFull()[h.id]">در حال بارگذاری متن کامل...</div>
+      <div class="hint" *ngIf="noMore()[h.id]">
+        متن بلندتر یا ترجمۀ فارسی برای این روایت ثبت نشده است — همین، تمامِ چیزی است که در منبع هست.
+      </div>
     </div>
     <div class="empty" *ngIf="!searching() && displayed().length === 0">
       حدیثی یافت نشد.
       <button class="btn btn-secondary btn-sm" type="button" (click)="reportEmptySearch()">گزارش کمبود محتوا</button>
+      <app-help-tip text="اگر روایتی که دنبالش بودید اینجا نیست، با این دکمه به تیم محتوا گزارش دهید تا (در صورت تأیید سندیت) اضافه شود." />
     </div>
   `,
   styles: `
@@ -95,8 +103,8 @@ import { MorabbiHadith } from '../../core/models/morabbi.models';
       line-height: 2;
       margin: 0;
       white-space: pre-wrap;
-      max-height: 300px;
-      overflow-y: auto;
+      /* بازخورد #22: متن حدیث پشت اسکرول داخلی پنهان می‌ماند */
+      overflow-wrap: anywhere;
     }
     .text.arabic {
       font-family: 'Traditional Arabic', 'Amiri', var(--lp-font);
@@ -148,6 +156,8 @@ export class HadithsComponent implements OnInit {
   readonly totalCount = signal<number | null>(null);
   readonly fullText = signal<Record<number, MorabbiHadith>>({});
   readonly loadingFull = signal<Record<number, boolean>>({});
+  /** روایت‌هایی که متن کاملشان همین پیش‌نمایش است (ترجمهٔ فارسی ثبت‌شده ندارد) — بازخورد #22. */
+  readonly noMore = signal<Record<number, boolean>>({});
   search = '';
   deep = false;
   sourceFilter = '';
@@ -241,6 +251,13 @@ export class HadithsComponent implements OnInit {
     this.timer = setTimeout(() => this.runSearch(p), 150);
   }
 
+  /** متن نمایشی کارت (بلندتر از دو بخش عربی/فارسی). */
+  preview(h: MorabbiHadith): string {
+    const ar = h.textAr || '';
+    const fa = h.textFa || '';
+    return (fa.length > ar.length ? fa : ar) || '—';
+  }
+
   toggleFull(h: MorabbiHadith): void {
     const current = this.fullText();
     if (current[h.id]) {
@@ -252,7 +269,16 @@ export class HadithsComponent implements OnInit {
     this.loadingFull.set({ ...this.loadingFull(), [h.id]: true });
     this.auth.getHadith(h.id).subscribe({
       next: (full) => {
-        if (full) this.fullText.set({ ...this.fullText(), [full.id]: full });
+        if (full) {
+          this.fullText.set({ ...this.fullText(), [full.id]: full });
+          // اگر «کامل» همان پیش‌نمایش بود و ترجمه‌ای نبود، دکمه پوچ به‌نظر می‌رسد (بازخورد #22)
+          if (!full.textFa && (full.textAr || '') === this.preview(h)) {
+            this.noMore.set({ ...this.noMore(), [h.id]: true });
+            const ft = { ...this.fullText() };
+            delete ft[h.id];
+            this.fullText.set(ft);
+          }
+        }
         const lf = { ...this.loadingFull() };
         delete lf[h.id];
         this.loadingFull.set(lf);
