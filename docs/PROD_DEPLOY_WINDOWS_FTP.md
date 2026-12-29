@@ -18,6 +18,10 @@
 
 - هر اپ با `web.config` خودش و `hostingModel="outofprocess"` + `processPath="dotnet"` اجرا می‌شود.
 - ⚠️ فایل‌های حذف‌شدهٔ فرانت (chunk های قدیمی) سمت سرور پاک نمی‌شوند؛ `ftp-sync.ps1` فقط آپدیت/اضافه می‌کند.
+- ⚠️ **هرگز `App_Data` را لمس/حذف نکنید.** اسکرین‌شات‌های بازخورد کاربران در
+  `httpdocs/api/App_Data/feedback-uploads` ذخیره می‌شوند و دادهٔ کاربرند (۲۰۲۶-۱۲-۲۸ با خالی‌شدنِ `App_Data` از بین رفتند).
+  از نسخهٔ بعدی کلید پیکربندی `FeedbackUploads:Dir` در `appsettings.Production.json` مسیر را به یک مسیر ثابتِ خارج از
+  پوشهٔ deploy (مثلاً `C:\Program Files\FeedbackUploads` یا `../App_Data`) اشاره می‌دهد تا deployهای جایگزینی داده را نسوزانند.
 
 ## ۲) ساخت و همگام‌سازی
 

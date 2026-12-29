@@ -3,6 +3,7 @@ using EducationalPlatform.Morabbi.Application.DTOs;
 using EducationalPlatform.Morabbi.Application.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Configuration;
 
 namespace EducationalPlatform.Morabbi.API.Controllers;
 
@@ -17,11 +18,32 @@ public class FeedbackController : MorabbiControllerBase
     private const string Managers = "admin,manager";
 
     private readonly IFeedbackService _feedback;
+    private readonly IConfiguration _config;
 
-    public FeedbackController(IMorabbiUserService userService, IFeedbackService feedback)
+    public FeedbackController(IMorabbiUserService userService, IFeedbackService feedback, IConfiguration config)
         : base(userService)
     {
         _feedback = feedback;
+        _config = config;
+    }
+
+    /// <summary>
+    /// پوشهٔ ذخیرهٔ اسکرین‌شات‌ها.
+    /// <para>
+    /// پیش‌فرض: <c>App_Data/feedback-uploads</c> کنار dll اپلیکیشن. در پروداکشن با
+    /// <c>FeedbackUploads:Dir</c> به مسیری خارج از پوشهٔ deploy اشاره شود تا با هر
+    /// deploy جایگزینی، اسکرین‌شات‌های کاربران از بین نرود (محل پرداختنی: دیروز ۲ اسکرین‌شات گم شد).
+    /// </para>
+    /// </summary>
+    private string UploadsDir
+    {
+        get
+        {
+            var configured = _config["FeedbackUploads:Dir"];
+            return string.IsNullOrWhiteSpace(configured)
+                ? Path.Combine(AppContext.BaseDirectory, "App_Data", "feedback-uploads")
+                : Path.GetFullPath(configured);
+        }
     }
 
     /// <summary>ثبت بازخورد؛ در صفحهٔ ورود بدون احراز هویت هم پذیرفته می‌شود.</summary>
@@ -139,7 +161,7 @@ public class FeedbackController : MorabbiControllerBase
 
         try
         {
-            var dir = Path.Combine(AppContext.BaseDirectory, "App_Data", "feedback-uploads");
+            var dir = UploadsDir;
             Directory.CreateDirectory(dir);
             var name = $"{id}-{Guid.NewGuid():N}{ext}";
             await using (var stream = System.IO.File.Create(Path.Combine(dir, name)))
@@ -166,7 +188,7 @@ public class FeedbackController : MorabbiControllerBase
         {
             return NotFound(GenericErrorMessages.NotFound);
         }
-        var full = Path.Combine(AppContext.BaseDirectory, "App_Data", "feedback-uploads", name);
+        var full = Path.Combine(UploadsDir, name);
         if (!System.IO.File.Exists(full))
         {
             return NotFound(GenericErrorMessages.NotFound);
