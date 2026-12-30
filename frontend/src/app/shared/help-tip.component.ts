@@ -67,10 +67,22 @@ import { Component, Input } from '@angular/core';
         white-space: pre-line;
       }
       .tip:hover .bubble,
+      .tip:focus .bubble,
       .tip:focus-visible .bubble {
         opacity: 1;
         visibility: visible;
         transform: translateY(0);
+      }
+      /* بازخورد #42/45/51/56: روی موبایل حباب absolute از لبهٔ آیکون تا ۲۸۰px باز می‌شد
+         و از کادر/صفحه بیرون می‌رفت → در دستگاه لمسی به نوار ثابت پایین صفحه (داخل نما) منتقل شد. */
+      @media (hover: none) {
+        .bubble {
+          position: fixed;
+          inset-inline: 12px;
+          bottom: 16px;
+          width: auto;
+          max-width: none;
+        }
       }
     `,
   ],
