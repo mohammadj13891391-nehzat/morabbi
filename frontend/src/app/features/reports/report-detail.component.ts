@@ -102,6 +102,10 @@ import {
           {{ pdfBusy() ? 'در حال ساخت PDF...' : '⬇ دانلود PDF' }}
         </button>
         <app-help-tip text="نسخۀ چاپی کامل این گزارش را با فرمت PDF روی دستگاه شما ذخیره می‌کند؛ برای بایگانی یا ارائه مناسب است." />
+        <button class="btn btn-secondary btn-sm" [disabled]="pdfBusy()" (click)="downloadWord()">
+          {{ pdfBusy() ? 'در حال ساخت Word...' : '⬇ دانلود Word' }}
+        </button>
+        <app-help-tip text="نسخۀ قابل ویرایش این گزارش را با فرمت Word روی دستگاه شما ذخیره می‌کند؛ برای ویرایش یا ارسال مناسب است." />
       </div>
     </div>
 
@@ -433,7 +437,8 @@ export class ReportDetailComponent implements OnInit {
 
   canReturn(): boolean {
     const r = this.report();
-    return !!r && this.auth.canEvaluate() && (r.status === 'SUBMITTED' || r.status === 'UNDER_REVIEW');
+    // بازگردانی = «خط اداری» (هم‌قرارداد بکند: branch_manager/branch_exec/manager/admin)
+    return !!r && this.auth.canApprove() && (r.status === 'SUBMITTED' || r.status === 'UNDER_REVIEW');
   }
 
   /** علامت «گزارش الگو» فقط با تأیید مدیران (branch_manager به بالا) */
@@ -639,6 +644,22 @@ export class ReportDetailComponent implements OnInit {
       error: () => {
         this.pdfBusy.set(false);
         this.error.set('دریافت PDF ناموفق بود.');
+      }
+    });
+  }
+
+  downloadWord(): void {
+    const r = this.report();
+    if (!r) return;
+    this.pdfBusy.set(true);
+    this.auth.downloadReportDocx(this.id()).subscribe({
+      next: (blob) => {
+        saveBlob(blob, `report-${r.id}.docx`);
+        this.pdfBusy.set(false);
+      },
+      error: (err) => {
+        this.pdfBusy.set(false);
+        this.error.set((err as { message?: string })?.message ?? 'دریافت Word ناموفق بود.');
       }
     });
   }

@@ -60,6 +60,27 @@ public class ExportController : MorabbiControllerBase
         }
     }
 
+    /// <summary>نسخۀ Word گزارش (docx قابل ویرایش) — بازخورد #55.</summary>
+    [HttpGet("reports/{id:int}/docx")]
+    public async Task<IActionResult> ReportDocx(int id)
+    {
+        var current = await GetCurrentUserAsync();
+        if (current is null) return Unauthorized(GenericErrorMessages.Unauthorized);
+        var report = await _reportService.FindByIdAsync(id);
+        if (report is null) return NotFound(GenericErrorMessages.NotFound);
+        if (!IsStaff && report.InstructorId != current.Id)
+            return StatusCode(StatusCodes.Status403Forbidden, GenericErrorMessages.Forbidden);
+        try
+        {
+            var file = await _exportService.GetReportWordAsync(id);
+            return File(file.Content, file.ContentType, file.FileName);
+        }
+        catch (KeyNotFoundException)
+        {
+            return NotFound(GenericErrorMessages.NotFound);
+        }
+    }
+
     [HttpGet("lesson-plans/{id}/pdf")]
     public async Task<IActionResult> LessonPlanPdf(int id)
     {

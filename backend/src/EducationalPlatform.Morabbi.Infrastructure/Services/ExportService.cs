@@ -1,5 +1,6 @@
 using EducationalPlatform.Morabbi.Application.Constants;
 using System.Globalization;
+using System.IO.Compression;
 using System.Text;
 using EducationalPlatform.Morabbi.Application.Interfaces;
 using EducationalPlatform.Morabbi.Application.Serialization;
@@ -258,6 +259,106 @@ public class ExportService : IExportService
         }).GeneratePdf();
 
         return new ExportFile(pdf, $"report-{reportId}.pdf", "application/pdf");
+    }
+
+    /// <summary>نسخۀ Word (docx قابل ویرایش) گزارش — بازخورد #55. بدون وابستگی جدید (zip + XML استاندارد).</summary>
+    public async Task<ExportFile> GetReportWordAsync(int reportId)
+    {
+        var report = await _db.DailyReports
+            .Include(r => r.Instructor).Include(r => r.Branch)
+            .FirstOrDefaultAsync(r => r.Id == reportId)
+            ?? throw new KeyNotFoundException("Report not found");
+
+        var xml = BuildDocx(
+            report.Subject,
+            new (string, string?)[]
+            {
+                ("مربی", report.Instructor?.Name),
+                ("شعبه", report.Branch?.Name),
+                ("وضعیت", report.Status),
+                ("مخاطب", report.Audience),
+                ("تاریخ", ToPersianDate(report.Date)),
+            },
+            new (string, string?)[]
+            {
+                ("چکیده", report.Summary),
+                ("بدنه گزارش", report.Content),
+                ("توصیه‌ها و پیشنهادات", report.Recommendations),
+                ("چالش‌ها", report.Challenges),
+                ("راهکارها", report.Solutions),
+                ("ملاحظات تربیتی", report.PedagogicalNotes),
+                ("خودارزیابی", report.EvaluationSelf),
+                ("نتیجه ارزیاب", report.EvaluationResult),
+            });
+
+        return new ExportFile(xml, $"report-{reportId}.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
+    }
+
+    /// <summary>سند .docx با حداقل ساختار لازم (پاراگراف‌های RTL).</summary>
+    private static byte[] BuildDocx(string title, IReadOnlyList<(string Label, string? Value)> meta, IReadOnlyList<(string Title, string? Text)> sections)
+    {
+        static string Esc(string s) => s.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;");
+
+        var body = new StringBuilder();
+        void Para(string text, string? rPr = null)
+        {
+            body.Append("<w:p><w:pPr><w:bidi/></w:pPr><w:r>")
+                .Append(rPr == null ? string.Empty : $"<w:rPr>{rPr}</w:rPr>")
+                .Append("<w:t xml:space=\"preserve\">").Append(Esc(text)).Append("</w:t></w:r></w:p>");
+        }
+
+        Para(title, "<w:b/><w:sz w:val=\"32\"/>");
+        foreach (var (label, value) in meta)
+        {
+            if (!string.IsNullOrWhiteSpace(value)) Para($"{label}: {value}");
+        }
+        foreach (var (heading, text) in sections)
+        {
+            if (string.IsNullOrWhiteSpace(text)) continue;
+            Para(heading, "<w:b/>");
+            foreach (var line in text.Split('\n')) Para(line.TrimEnd('\r'));
+        }
+        body.Append("<w:p/>");
+
+        var doc =
+            "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" +
+            "<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:body>" +
+            body +
+            "</w:body></w:document>";
+
+        return ZipDocx(doc);
+    }
+
+    private static byte[] ZipDocx(string documentXml)
+    {
+        const string contentTypes =
+            "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" +
+            "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">" +
+            "<Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>" +
+            "<Default Extension=\"xml\" ContentType=\"application/xml\"/>" +
+            "<Override PartName=\"/word/document.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml\"/>" +
+            "</Types>";
+        const string rels =
+            "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" +
+            "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">" +
+            "<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"word/document.xml\"/>" +
+            "</Relationships>";
+
+        using var ms = new MemoryStream();
+        using (var zip = new ZipArchive(ms, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            WriteEntry(zip, "[Content_Types].xml", contentTypes);
+            WriteEntry(zip, "_rels/.rels", rels);
+            WriteEntry(zip, "word/document.xml", documentXml);
+        }
+        return ms.ToArray();
+    }
+
+    private static void WriteEntry(ZipArchive zip, string name, string content)
+    {
+        using var entry = zip.CreateEntry(name).Open();
+        using var writer = new StreamWriter(entry, new UTF8Encoding(false));
+        writer.Write(content);
     }
 
     public async Task<ExportFile> GetLessonPlanPdfAsync(int planId)

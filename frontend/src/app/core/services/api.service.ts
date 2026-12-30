@@ -675,6 +675,11 @@ export class AuthService {
       .pipe(this.blobError('دریافت PDF'));
   }
 
+  downloadReportDocx(id: number): Observable<Blob> {
+    return this.http.get(`${this.base}/api/reports/${id}/docx`, { responseType: 'blob' })
+      .pipe(this.blobError('دریافت Word'));
+  }
+
   downloadLessonPlanPdf(id: number): Observable<Blob> {
     return this.http.get(`${this.base}/api/lesson-plans/${id}/pdf`, { responseType: 'blob' })
       .pipe(this.blobError('دریافت PDF'));
@@ -1243,7 +1248,9 @@ export class AuthService {
   }
 
   canEvaluate(): boolean {
-    return this.hasRole('evaluator', 'branch_manager', 'branch_exec_manager', 'manager', 'admin');
+    // «خط تربیتی» (هم‌قرارداد RoleNames/RolePermissions بکند): ارزیابی + چک‌لیست ۱+۱
+    // فقط ارزیاب/مسئول آموزش/ستاد؛ مسئول شعبه «خط اداری» را دارد (canApprove).
+    return this.hasRole('evaluator', 'manager', 'admin');
   }
 
   isAdminManager(): boolean {
