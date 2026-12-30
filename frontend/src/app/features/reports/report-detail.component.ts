@@ -23,6 +23,7 @@ import {
   emptyEvalChecklist,
   evalChecklistProgress,
   EVAL_SECTIONS,
+  isOnePlusOneSatisfied,
   parseEvalChecklist,
   serializeEvalChecklist,
   suggestSections,
@@ -280,7 +281,7 @@ import {
             name="ecImprovements"
           ></textarea>
         </div>
-        <small class="hint">{{ checklistProgressText() }}</small>
+        <small class="hint">{{ checklistProgressText() }} • برای انتشار «نهایی»، نوشتن یکی از قوت یا قابل‌بهبود الزامی است (قانون ۱+۱).</small>
       </div>
       <div class="field">
         <label>وضعیت ارزیابی <app-help-tip text="«پیش‌نویس» یعنی هنوز قطعی نیست و فقط ذخیره می‌شود؛ «نهایی (تأیید گزارش)» یعنی گزارش را تأیید کرده‌اید و وضعیت گزارش هم تغییر می‌کند؛ «اصلاح‌شده» برای ارزیابی دوم پس از بازگردانی است."></app-help-tip></label>
@@ -575,6 +576,11 @@ export class ReportDetailComponent implements OnInit {
     const id = this.id();
     const scoresJson = JSON.stringify(this.scores());
     const checklistJson = serializeEvalChecklist(this.checklist());
+    // قانون ۱+۱ (هم‌قرارداد بکند): انتشار نهاییِ چک‌لیست بدون حتی یک متن مجاز نیست.
+    if (this.evalStatus === 'FINAL' && checklistJson && !isOnePlusOneSatisfied(this.checklist())) {
+      this.error.set('برای انتشار ارزیابی، حداقل یکی از «نقطۀ قوت» یا «قابل بهبود» را بنویسید؛ ارزیابیِ بدون کلام، تأییدِ بی‌دلیل است.');
+      return;
+    }
     this.busy.set(true);
     this.error.set(null);
     if (this.editingEvalId()) {

@@ -77,6 +77,15 @@ export function isEvalChecklistEmpty(c: EvalChecklist): boolean {
   return !s.title && !s.summary && !s.body && !s.recommendations && !c.strengths.trim() && !c.improvements.trim();
 }
 
+/**
+ * قانون «۱+۱» (هم‌قرارداد با EvaluationService.EnsureOnePlusOne در بکند):
+ * انتشار ارزیابیِ نهایی با چک‌لیست، بدون حتی یک «نقطۀ درخشان» یا «پیشنهاد بهبود» مجاز نیست؛
+ * ارزیابیِ بدون کلام، تأییدِ بی‌دلیل است. پیش‌نویس آزاد است.
+ */
+export function isOnePlusOneSatisfied(c: EvalChecklist): boolean {
+  return !!c.strengths.trim() || !!c.improvements.trim();
+}
+
 /** به JSON سرویس؛ اگر خالی بود `null` تا ستون پُر از «{}» بی‌معنا نشود. */
 export function serializeEvalChecklist(c: EvalChecklist): string | null {
   if (isEvalChecklistEmpty(c)) return null;

@@ -172,4 +172,75 @@ public class EvaluationChecklistTests : IDisposable
     {
         Assert.Contains("Checklist", typeof(EvaluationDto).GetProperties().Select(p => p.Name));
     }
+
+    private const string EmptyTextChecklist =
+        "{\"sections\":{\"title\":true},\"strengths\":\"\",\"improvements\":\"\"}";
+
+    [Fact]
+    public async Task Finalize_WithChecklistButNoText_IsRejected_()
+    {
+        var evaluator = await SeedEvaluatorAsync();
+
+        var ex = await Assert.ThrowsAsync<ArgumentException>(() => Service().CreateAsync(evaluator.Id,
+            new CreateEvaluationRequest("report", 5, "{}", null, "FINAL", EmptyTextChecklist)));
+
+        Assert.Contains('ی', ex.Message);
+        Assert.Empty(await _db.Evaluations.ToListAsync());
+    }
+
+    [Fact]
+    public async Task Finalize_WithoutChecklist_IsAllowed_()
+    {
+        var evaluator = await SeedEvaluatorAsync();
+
+        var created = await Service().CreateAsync(evaluator.Id,
+            new CreateEvaluationRequest("report", 6, "{}", "فقط دیدگاه", "FINAL", null));
+
+        Assert.Equal("FINAL", created.Status);
+        Assert.Null(created.Checklist);
+    }
+
+    [Fact]
+    public async Task Finalize_WithAtLeastOneText_IsStored_()
+    {
+        var evaluator = await SeedEvaluatorAsync();
+        var onlyStrengths =
+            "{\"sections\":{\"body\":true},\"strengths\":\"دقت در مشاهده\",\"improvements\":\"\"}";
+
+        var created = await Service().CreateAsync(evaluator.Id,
+            new CreateEvaluationRequest("report", 7, "{}", null, "FINAL", onlyStrengths));
+
+        Assert.Equal("FINAL", created.Status);
+        Assert.NotNull(created.Checklist);
+    }
+
+    [Fact]
+    public async Task Update_TransitionToFinalWithEmptyText_IsRejected_AndDraftPreserved_()
+    {
+        var evaluator = await SeedEvaluatorAsync();
+        var service = Service();
+        var draft = await service.CreateAsync(evaluator.Id,
+            new CreateEvaluationRequest("report", 9, "{}", null, "DRAFT", EmptyTextChecklist));
+
+        await Assert.ThrowsAsync<ArgumentException>(() => service.UpdateAsync(draft.Id,
+            new UpdateEvaluationRequest(null, null, "FINAL", null)));
+
+        var reloaded = await _db.Evaluations.AsNoTracking().SingleAsync(e => e.Id == draft.Id);
+        Assert.Equal("DRAFT", reloaded.Status);
+    }
+
+    [Fact]
+    public async Task Update_ExistingFinalCommentOnly_StillAllowed_()
+    {
+        var evaluator = await SeedEvaluatorAsync();
+        var service = Service();
+        var finalized = await service.CreateAsync(evaluator.Id,
+            new CreateEvaluationRequest("report", 10, "{}", null, "FINAL", FullChecklist));
+
+        var updated = await service.UpdateAsync(finalized.Id,
+            new UpdateEvaluationRequest(null, "دیدگاه تکمیلی", null, null));
+
+        Assert.Equal("دیدگاه تکمیلی", updated.OverallComment);
+        Assert.Equal("FINAL", updated.Status);
+    }
 }

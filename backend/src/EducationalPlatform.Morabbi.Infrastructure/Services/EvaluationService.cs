@@ -126,6 +126,34 @@ public class EvaluationService : IEvaluationService
         return json.Trim();
     }
 
+    /// <summary>
+    /// قانون «۱+۱» (ضد تأییدِ بی‌دلیل): وقتی ارزیابی با چک‌لیست منتشر (FINAL) می‌شود،
+    /// حداقل یکی از «نقطهٔ درخشان» (strengths) یا «پیشنهاد بهبود» (improvements) باید
+    /// پُر باشد. چک‌لیست خودِ آن اختیاری است؛ این قانون فقط «انتشارِ خالیِ کلامی»
+    /// را مسدود می‌کند. روی حالت DRAFT اعمال نمی‌شود تا تدوین‌گر آزاد بماند.
+    /// </summary>
+    private static void EnsureOnePlusOne(string? checklist)
+    {
+        if (string.IsNullOrWhiteSpace(checklist)) return; // چک‌لیست داده نشده → قانون نمی‌بندد
+        string Str(JsonNode? n) => n is JsonValue v && v.TryGetValue<string>(out var s) ? s : string.Empty;
+        try
+        {
+            var node = JsonNode.Parse(checklist) as JsonObject;
+            if (node is null) return; // چک‌لیستِ ذخیره‌شده همیشه شیء است؛ این فقط دفاعِ عمیق است
+            var hasStrength = !string.IsNullOrWhiteSpace(Str(node["strengths"]));
+            var hasImprovement = !string.IsNullOrWhiteSpace(Str(node["improvements"]));
+            if (!hasStrength && !hasImprovement)
+            {
+                throw new ArgumentException(
+                    "برای انتشار ارزیابی، حداقل یکی از «نقطهٔ درخشان» یا «پیشنهاد بهبود» را بنویسید؛ ارزیابیِ بدون کلام، تأییدِ بی‌دلیل است.");
+            }
+        }
+        catch (JsonException)
+        {
+            // چک‌لیستِ ذخیره‌شده معتبر است؛ اگر روزی خراب بود، اینجا نمی‌بایست بندد.
+        }
+    }
+
     public async Task<Evaluation> CreateAsync(int evaluatorId, CreateEvaluationRequest request)
     {
         var evaluation = new Evaluation
@@ -138,6 +166,10 @@ public class EvaluationService : IEvaluationService
             Checklist = NormalizeChecklist(request.Checklist),
             Status = request.Status is "FINAL" or "REVISED" ? request.Status : "DRAFT"
         };
+        if (evaluation.Status == "FINAL")
+        {
+            EnsureOnePlusOne(evaluation.Checklist);
+        }
         _db.Evaluations.Add(evaluation);
         await _db.SaveChangesAsync();
 
@@ -158,6 +190,10 @@ public class EvaluationService : IEvaluationService
         if (request.OverallComment is not null) evaluation.OverallComment = request.OverallComment;
         if (request.Checklist is not null) evaluation.Checklist = NormalizeChecklist(request.Checklist);
         if (request.Status is "FINAL" or "REVISED" or "DRAFT") evaluation.Status = request.Status;
+        if (evaluation.Status == "FINAL" && !wasFinal)
+        {
+            EnsureOnePlusOne(evaluation.Checklist);
+        }
         evaluation.UpdatedAt = DateTime.UtcNow;
         await _db.SaveChangesAsync();
 

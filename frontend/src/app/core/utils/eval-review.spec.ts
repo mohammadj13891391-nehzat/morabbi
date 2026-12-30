@@ -5,6 +5,7 @@ import {
   evalChecklistProgress,
   EVAL_SECTIONS,
   isEvalChecklistEmpty,
+  isOnePlusOneSatisfied,
   parseEvalChecklist,
   serializeEvalChecklist,
   suggestSections
@@ -26,6 +27,8 @@ describe('چک‌لیست بازبین ارزیاب (سنجش چهاربخشی +
     const blank = emptyEvalChecklist();
     const onlyTick = { ...blank, sections: { ...blank.sections, body: true } };
     expect(serializeEvalChecklist(onlyTick)).toContain('"body":true');
+    // اما تیک‌تنها «۱+۱» را برای انتشار نهایی راضی نمی‌کند
+    expect(isOnePlusOneSatisfied(onlyTick)).toBe(false);
 
     const onlyText = { ...blank, improvements: 'کوتاه‌نویسی' };
     expect(isEvalChecklistEmpty(onlyText)).toBe(false);
@@ -99,5 +102,13 @@ describe('چک‌لیست بازبین ارزیاب (سنجش چهاربخشی +
     expect(describeEvalChecklist(json)).toBe('بازبین ۳ از ۴ بخش • قوت: دقت در مشاهده • بهبود: کوتاه‌نویسی خلاصه');
     expect(describeEvalChecklist(null)).toBe('');
     expect(describeEvalChecklist('{}')).toBe('بازبین ۰ از ۴ بخش');
+  });
+
+  it('قانون ۱+۱: با یک متن (حتی فاصله‌دارِ بدون محتوا رد) و بدون متن رد؛ هم‌قرارداد بکند', () => {
+    const blank = emptyEvalChecklist();
+    expect(isOnePlusOneSatisfied(blank)).toBe(false);
+    expect(isOnePlusOneSatisfied({ ...blank, strengths: '   ' })).toBe(false);
+    expect(isOnePlusOneSatisfied({ ...blank, improvements: '  یک پیشنهاد عملی  ' })).toBe(true);
+    expect(isOnePlusOneSatisfied({ ...blank, strengths: 'دیدن جزئیات' })).toBe(true);
   });
 });
