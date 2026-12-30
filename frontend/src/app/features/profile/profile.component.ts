@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { HelpTipComponent } from '../../shared/help-tip.component';
 import { AuthService } from '../../core/services/api.service';
@@ -46,6 +46,12 @@ import {
         <h3 class="card-title">تغییر رمز عبور <app-help-tip text="هر از گاهی رمز خود را عوض کنید تا حساب‌تان امن بماند. پس از تغییر، با همان دستگاه وارد می‌مانید ولی در دستگاه‌های دیگر باید با رمز جدید وارد شوید." /></h3>
         <div class="alert alert-error" *ngIf="error()">{{ error() }}</div>
         <div class="alert alert-success" *ngIf="info()">{{ info() }}</div>
+        @if (ssoOnlyAccount()) {
+          <p class="hint">
+            حساب شما از طریق <b>نهضت‌پلس</b> وارد می‌شود و رمز جداگانه‌ای در مورابی ندارد.
+            برای تغییر رمز، در سامانهٔ نهضت‌پلس اقدام کنید؛ دفعۀ بعد با همان رمز جدید وارد می‌شوید.
+          </p>
+        } @else {
         <form (ngSubmit)="change()">
           <div class="field">
             <label>رمز فعلی <app-help-tip text="رمزی که همین حالا با آن وارد شده‌اید را وارد کنید؛ برای تأیید این است که شما صاحب حساب هستید." /></label>
@@ -58,6 +64,7 @@ import {
           <button class="btn" [disabled]="busy()">تغییر رمز</button>
           <app-help-tip text="با زدن این دکمه، رمز فعلی بررسی و رمز جدید ذخیره می‌شود؛ در صورت موفقیت پیام تأیید می‌بینید و اگر رمز فعلی اشتباه باشد خطا نمایش داده می‌شود." />
         </form>
+        }
       </div>
 
       <div class="card">
@@ -262,6 +269,9 @@ export class ProfileComponent implements OnInit {
 
   oldPassword = '';
   newPassword = '';
+
+  /** حساب SSO (بدون رمز محلی) → فرم تغییر رمز معنایی ندارد (بازخورد #50). */
+  readonly ssoOnlyAccount = computed(() => this.auth.user()?.hasLocalPassword === false);
 
   get secondRoleOptions(): string[] {
     const current = this.auth.user()?.role;

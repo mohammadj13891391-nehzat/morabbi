@@ -34,6 +34,8 @@ export interface AuthUserDto {
   gender?: string | null;
   /** شعبه‌های مؤثر کاربر (اصلی + اضافی) — برای نقش‌های سراسری خالی. */
   branchIds?: number[];
+  /** false = حساب SSO بدون رمز محلی؛ فرم «تغییر رمز» پنهان می‌شود (بازخورد #50). */
+  hasLocalPassword?: boolean;
 }
 
 export interface LoginResponse {

@@ -477,8 +477,9 @@ export class FeedbackWidgetComponent implements OnInit, OnDestroy {
               },
               error: () => {
                 this.busy.set(false);
-                this.info.set('بازخورد ثبت شد؛ اما آپلود تصویر ناموفق بود.');
-                setTimeout(() => this.ui.close(), 2600);
+                // با بازخورد موبایل ۱۴۰۵: پیام نصفه‌موفقیت نباید با استایل سبزِ «ثبت شد» دیده شود.
+                this.error.set('بازخورد متنی ثبت شد؛ اما ارسال تصویر ناموفق بود — لطفاً دوباره امتحان کنید.');
+                setTimeout(() => this.ui.close(), 3600);
               }
             });
             return;

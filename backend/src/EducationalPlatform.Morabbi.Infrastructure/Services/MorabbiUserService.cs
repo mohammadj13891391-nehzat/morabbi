@@ -262,7 +262,12 @@ public class MorabbiUserService : IMorabbiUserService
     {
         var user = await _db.Users.FindAsync(userId)
             ?? throw new KeyNotFoundException("User not found");
-        if (user.PasswordHash is null || !PasswordHasher.Verify(oldPassword, user.PasswordHash))
+        if (user.PasswordHash is null)
+        {
+            throw new InvalidOperationException(
+                "این حساب از طریق نهضت‌پلس وارد می‌شود و رمز جداگانه ندارد؛ رمز خود را در همان سامانه تغییر دهید.");
+        }
+        if (!PasswordHasher.Verify(oldPassword, user.PasswordHash))
         {
             throw new InvalidOperationException("رمز عبور فعلی نادرست است.");
         }
@@ -415,7 +420,8 @@ public class MorabbiUserService : IMorabbiUserService
             branchIds.Count > 0 ? branchIds.ToArray() : null
         )
         {
-            AllRoles = u.ActiveRoles()
+            AllRoles = u.ActiveRoles(),
+            HasLocalPassword = u.PasswordHash is not null
         };
     }
 }

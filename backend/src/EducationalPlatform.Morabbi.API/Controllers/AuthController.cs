@@ -98,6 +98,10 @@ public class AuthController : MorabbiControllerBase
         {
             return BadRequest(new { message = ex.Message });
         }
+        catch (KeyNotFoundException)
+        {
+            return NotFound(GenericErrorMessages.NotFound);
+        }
     }
 
     /// <summary>
