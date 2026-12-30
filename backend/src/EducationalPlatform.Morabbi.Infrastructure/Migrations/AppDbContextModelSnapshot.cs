@@ -18,7 +18,7 @@ namespace EducationalPlatform.Morabbi.Infrastructure.Migrations
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("morabbi")
-                .HasAnnotation("ProductVersion", "10.0.10")
+                .HasAnnotation("ProductVersion", "8.0.34")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -385,46 +385,46 @@ namespace EducationalPlatform.Morabbi.Infrastructure.Migrations
 
                     b.Property<bool>("DhikrEvening")
                         .HasColumnType("bit")
-                        .HasJsonPropertyName("dhikr_evening");
+                        .HasAnnotation("Relational:JsonPropertyName", "dhikr_evening");
 
                     b.Property<bool>("DhikrMorning")
                         .HasColumnType("bit")
-                        .HasJsonPropertyName("dhikr_morning");
+                        .HasAnnotation("Relational:JsonPropertyName", "dhikr_morning");
 
                     b.Property<bool>("Fasting")
                         .HasColumnType("bit")
-                        .HasJsonPropertyName("fasting");
+                        .HasAnnotation("Relational:JsonPropertyName", "fasting");
 
                     b.Property<int>("InstructorId")
                         .HasColumnType("int");
 
                     b.Property<bool>("Quran")
                         .HasColumnType("bit")
-                        .HasJsonPropertyName("quran");
+                        .HasAnnotation("Relational:JsonPropertyName", "quran");
 
                     b.Property<bool>("SalatAsr")
                         .HasColumnType("bit")
-                        .HasJsonPropertyName("salat_asr");
+                        .HasAnnotation("Relational:JsonPropertyName", "salat_asr");
 
                     b.Property<bool>("SalatFajr")
                         .HasColumnType("bit")
-                        .HasJsonPropertyName("salat_fajr");
+                        .HasAnnotation("Relational:JsonPropertyName", "salat_fajr");
 
                     b.Property<bool>("SalatIsha")
                         .HasColumnType("bit")
-                        .HasJsonPropertyName("salat_isha");
+                        .HasAnnotation("Relational:JsonPropertyName", "salat_isha");
 
                     b.Property<bool>("SalatMaghrib")
                         .HasColumnType("bit")
-                        .HasJsonPropertyName("salat_maghrib");
+                        .HasAnnotation("Relational:JsonPropertyName", "salat_maghrib");
 
                     b.Property<bool>("SalatZuhr")
                         .HasColumnType("bit")
-                        .HasJsonPropertyName("salat_zuhr");
+                        .HasAnnotation("Relational:JsonPropertyName", "salat_zuhr");
 
                     b.Property<bool>("Study")
                         .HasColumnType("bit")
-                        .HasJsonPropertyName("study");
+                        .HasAnnotation("Relational:JsonPropertyName", "study");
 
                     b.HasKey("Id");
 
@@ -525,6 +525,39 @@ namespace EducationalPlatform.Morabbi.Infrastructure.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("Morabbi_evaluation_criteria", "morabbi");
+                });
+
+            modelBuilder.Entity("EducationalPlatform.Morabbi.Domain.Entities.EvaluatorBranch", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("Active")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("BranchId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("EvaluatorId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Reason")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BranchId");
+
+                    b.HasIndex("EvaluatorId", "BranchId")
+                        .IsUnique();
+
+                    b.ToTable("Morabbi_evaluator_branches", "morabbi");
                 });
 
             modelBuilder.Entity("EducationalPlatform.Morabbi.Domain.Entities.FeedbackVote", b =>
@@ -1929,6 +1962,25 @@ namespace EducationalPlatform.Morabbi.Infrastructure.Migrations
                         .HasForeignKey("EvaluatorId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.Navigation("Evaluator");
+                });
+
+            modelBuilder.Entity("EducationalPlatform.Morabbi.Domain.Entities.EvaluatorBranch", b =>
+                {
+                    b.HasOne("EducationalPlatform.Morabbi.Domain.Entities.Branch", "Branch")
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("EducationalPlatform.Morabbi.Domain.Entities.MorabbiUser", "Evaluator")
+                        .WithMany()
+                        .HasForeignKey("EvaluatorId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Branch");
 
                     b.Navigation("Evaluator");
                 });

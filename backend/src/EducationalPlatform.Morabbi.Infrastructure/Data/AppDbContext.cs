@@ -34,6 +34,7 @@ public class AppDbContext : DbContext
     public DbSet<UserFeedback> UserFeedbacks => Set<UserFeedback>();
     public DbSet<UserRole> UserRoles => Set<UserRole>();
     public DbSet<UserBranch> UserBranches => Set<UserBranch>();
+    public DbSet<EvaluatorBranch> EvaluatorBranches => Set<EvaluatorBranch>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     public DbSet<FeedbackVote> FeedbackVotes => Set<FeedbackVote>();
     public DbSet<RefBook> RefBooks => Set<RefBook>();
@@ -103,6 +104,20 @@ public class AppDbContext : DbContext
             entity.HasOne(e => e.User)
                 .WithMany(u => u.UserBranches)
                 .HasForeignKey(e => e.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(e => e.Branch)
+                .WithMany()
+                .HasForeignKey(e => e.BranchId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // دامنهٔ ارزیابی: یک ارزیاب فقط یک بار برای هر شعبه ثبت شود.
+        modelBuilder.Entity<EvaluatorBranch>(entity =>
+        {
+            entity.HasIndex(e => new { e.EvaluatorId, e.BranchId }).IsUnique();
+            entity.HasOne(e => e.Evaluator)
+                .WithMany()
+                .HasForeignKey(e => e.EvaluatorId)
                 .OnDelete(DeleteBehavior.Cascade);
             entity.HasOne(e => e.Branch)
                 .WithMany()

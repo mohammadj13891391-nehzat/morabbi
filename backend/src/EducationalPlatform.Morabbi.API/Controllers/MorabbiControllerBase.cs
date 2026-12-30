@@ -48,16 +48,17 @@ public abstract class MorabbiControllerBase : ControllerBase
 
     protected bool IsStaff => HasRole(RoleNames.Staff);
 
-    // نقش‌های مجاز به تغییر وضعیت تأیید/ارزیابی (همان canEvaluate در فرانت و Roles مسیر return)
-    protected bool CanEvaluate => HasRole(RoleNames.Evaluator, RoleNames.BranchManager,
-        RoleNames.BranchExecManager, RoleNames.Manager, RoleNames.Admin);
+    // نقش‌های مجاز به تغییر وضعیت گزارش/طرح درس («خط اداری»: مالکیت شعبه + ستاد).
+    // ارزیاب این خط را ندارد — دو رئیسی با «خط تربیتی» (RolePermissions.Evaluators) جدا شد.
+    protected bool CanReview => HasRole(RoleNames.BranchManager, RoleNames.BranchExecManager,
+        RoleNames.Manager, RoleNames.Admin);
 
     // «ب» — جلوگیری از خودتأییدی مربی: غیرارزیاب فقط می‌تواند وضعیت را DRAFT/SUBMITTED بگذارد
     // یا بدون تغییر (no-op) بفرستد؛ تغییر به APPROVED/UNDER_REVIEW/RETURNED مجاز نیست.
     // تأیید نهایی فقط از مسیر EvaluationService (کنترلر ارزیابی با نقش ارزیاب) انجام می‌شود.
     protected bool CanSetStatus(string? requestedStatus, string? currentStatus)
     {
-        if (CanEvaluate) return true;
+        if (CanReview) return true;
         if (string.IsNullOrWhiteSpace(requestedStatus)) return true; // بدون تغییر
         var next = requestedStatus.Trim().ToUpperInvariant();
         var current = currentStatus?.Trim().ToUpperInvariant();

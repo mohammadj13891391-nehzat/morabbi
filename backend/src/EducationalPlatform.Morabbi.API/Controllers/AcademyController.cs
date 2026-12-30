@@ -15,7 +15,8 @@ namespace EducationalPlatform.Morabbi.API.Controllers;
 public class AcademyController : MorabbiControllerBase
 {
     private const string ManageRoles = "admin,manager,branch_manager,branch_exec_manager";
-    private const string ReviewRoles = "evaluator,branch_manager,branch_exec_manager,manager,admin";
+    // «خط تربیتی» (هم‌قرارداد RolePermissions.Evaluators): ارزیاب + مسئول آموزش + ستاد.
+    private const string ReviewRoles = "evaluator,manager,admin";
 
     private readonly IAcademyService _academy;
 

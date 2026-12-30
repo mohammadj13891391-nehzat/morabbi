@@ -106,7 +106,7 @@ public class EvaluationController : MorabbiControllerBase
     }
 
     [HttpPost("evaluations")]
-    [Authorize(Roles = "evaluator,branch_manager,branch_exec_manager,manager,admin")]
+    [Authorize(Roles = "evaluator,manager,admin")]
     public async Task<IActionResult> Create([FromBody] CreateEvaluationRequest request)
     {
         var current = await GetCurrentUserAsync();
@@ -123,6 +123,11 @@ public class EvaluationController : MorabbiControllerBase
         {
             return NotFound(GenericErrorMessages.NotFound);
         }
+        catch (InvalidOperationException ex)
+        {
+            // قاعدهٔ حریم/دامنهٔ ارزیابی (EnsureEvaluatorScopeAsync) — مسدودسازی ۴۰۳ با پیام راهنما.
+            return StatusCode(StatusCodes.Status403Forbidden, new { message = ex.Message });
+        }
         catch (ArgumentException ex)
         {
             return BadRequest(new { message = ex.Message });
@@ -130,7 +135,7 @@ public class EvaluationController : MorabbiControllerBase
     }
 
     [HttpPut("evaluations/{id}")]
-    [Authorize(Roles = "evaluator,branch_manager,branch_exec_manager,manager,admin")]
+    [Authorize(Roles = "evaluator,manager,admin")]
     public async Task<IActionResult> Update(int id, [FromBody] UpdateEvaluationRequest request)
     {
         try

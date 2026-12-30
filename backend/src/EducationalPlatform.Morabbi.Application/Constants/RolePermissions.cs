@@ -31,6 +31,13 @@ public static class RolePermissions
     private static readonly string[] Reviewers =
         { RoleNames.Admin, RoleNames.Manager, RoleNames.BranchManager, RoleNames.BranchExecManager, RoleNames.Evaluator };
 
+    /// <summary>
+    /// «خط تربیتی»: ارزیاب + مسئول آموزش (manager) + ستاد (admin).
+    /// ارزیابی تربیتی و چک‌لیست ۱+۱ (پیشنهاد بهبود) فقط دست این سه است؛
+    /// مسئول شعبه «خط اداری» را دارد و دیگر ارزیابی ثبت نمی‌کند.
+    /// </summary>
+    private static readonly string[] Evaluators = { RoleNames.Admin, RoleNames.Manager, RoleNames.Evaluator };
+
     public static readonly IReadOnlyList<RoleCapability> Capabilities = new List<RoleCapability>
     {
         new("auth.session", "ورود و نشست",
@@ -53,19 +60,19 @@ public static class RolePermissions
             "دیدن گزارش روزانۀ همهٔ مربیان شعبه (نه فقط خودش).", BranchUp),
 
         new("reports.review", "بررسی و تأیید گزارش",
-            "تغییر وضعیت گزارش‌ها به تأیید / در حال بررسی / ارجاع با یادداشت.", Reviewers),
+            "تغییر وضعیت گزارش‌ها به تأیید / در حال بررسی / ارجاع با یادداشت (خط اداری: مالکیت شعبه + ستاد؛ اریاب این را ندارد).", BranchUp),
 
         new("plans.own", "طرح درس خود",
             "ساخت و ویرایش طرح درس شخصی.", RoleNames.All),
 
         new("plans.model", "انتخاب طرح درس الگو",
-            "علامت‌گذاری یک طرح درس به‌عنوان الگو برای بقیه.", Reviewers),
+            "علامت‌گذاری یک طرح درس به‌عنوان الگو برای بقیه.", BranchUp),
 
         new("plans.branch", "طرح درس‌های شعبه",
             "فهرست و بازکردن طرح درس سایر مربیان شعبه.", BranchUp),
 
         new("evaluations.do", "ثبت ارزیابی",
-            "ارزیابی رسمی متربیان و تکمیل چک‌لیست‌ها.", Reviewers),
+            "ارزیابی رسمی و چک‌لیست ۱+۱ با پیشنهاد بهبود (خط تربیتی: ارزیاب + مسئول آموزش + ستاد).", Evaluators),
 
         new("evaluations.metrics", "شاخص‌های ارزیابی",
             "مشاهدۀ معیارها و روند نمرات.", Staff),
@@ -80,7 +87,7 @@ public static class RolePermissions
             "ساخت/ویرایش دوره، هفته و درس و انتشار آن.", BranchUp),
 
         new("academy.review", "ارزیابی تکالیف آکادمی",
-            "قبول/رد تکلیف مربی و ثبت نمره.", Reviewers),
+            "قبول/رد تکلیف مربی و ثبت نمره.", Evaluators),
 
         new("analytics.view", "تحلیل و نمودارها",
             "تحلیل معیارهای تربیتی و نمودارهای روند.", Staff),

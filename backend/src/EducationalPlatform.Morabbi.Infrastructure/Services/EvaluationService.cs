@@ -154,8 +154,51 @@ public class EvaluationService : IEvaluationService
         }
     }
 
+    /// <summary>
+    /// قاعدهٔ حریم ارزیابی (سند طوفان فکری §۳-الف + §۱۱-۱ «چشم ناظر از بیرون»):
+    /// ۱) با تخصیص ثبت‌شده: دامنه = همان شعبه‌ها (استثنای تجمیع در ضرورت هم همین‌جاست، با Reason شفاف).
+    /// ۲) بدون تخصیص: همهچیز آزاد، مگر شعبهٔ خودِ ارزیاب (مربی/عضو همان شعبه) که حتی با تخصیص
+    ///    هم جز با ثبتِ استثنای صریحِ خودِ ارزیاب نامجاز است (خودارزیابی = ذی‌به‌نفع).
+    /// </summary>
+    private async Task EnsureEvaluatorScopeAsync(int evaluatorId, string targetType, int targetId)
+    {
+        int? targetBranchId = targetType == "report"
+            ? await _db.DailyReports.Where(x => x.Id == targetId).Select(x => (int?)x.BranchId).FirstOrDefaultAsync()
+            : await _db.LessonPlans.Where(x => x.Id == targetId).Select(x => (int?)x.BranchId).FirstOrDefaultAsync();
+        if (targetBranchId is null) return; // هدف یافت نشد → ۴۰۴ در مرحلهٔ بعد
+
+        // شعبه‌های خودِ ارزیاب (عضویت اصلی + شعبه‌های اضافی) — برای «خودارزیابی»
+        var user = await _db.Users.AsNoTracking().FirstOrDefaultAsync(x => x.Id == evaluatorId);
+        var ownBranches = new HashSet<int>();
+        if (user?.BranchId is int mainBranch) ownBranches.Add(mainBranch);
+        foreach (var b in await _db.UserBranches.AsNoTracking().Where(x => x.UserId == evaluatorId).Select(x => x.BranchId).ToListAsync())
+        {
+            ownBranches.Add(b);
+        }
+
+        var assignments = await _db.EvaluatorBranches.AsNoTracking()
+            .Where(x => x.EvaluatorId == evaluatorId && x.Active)
+            .Select(x => x.BranchId)
+            .ToListAsync();
+
+        if (assignments.Contains(targetBranchId.Value)) return; // تخصیص ثبت‌شده = مجاز (استثنای شفاف)
+
+        if (ownBranches.Contains(targetBranchId.Value))
+        {
+            throw new InvalidOperationException(
+                "این شعبه شعبهٔ خود شماست؛ ارزیابی خودتان یا هم‌حلقه‌ای‌هایتان ممنوع است (چشم ناظر باید از بیرون باشد). اگر تجمیع در ضرورت است، استثنا باید ثبت‌شده و شفاف باشد.");
+        }
+
+        if (assignments.Count > 0)
+        {
+            throw new InvalidOperationException(
+                "این شعبه در دامنهٔ ارزیابی شما نیست؛ تخصیص ارزیابی برای این شعبه ثبت نشده است.");
+        }
+    }
+
     public async Task<Evaluation> CreateAsync(int evaluatorId, CreateEvaluationRequest request)
     {
+        await EnsureEvaluatorScopeAsync(evaluatorId, request.TargetType, request.TargetId);
         var evaluation = new Evaluation
         {
             TargetType = request.TargetType,

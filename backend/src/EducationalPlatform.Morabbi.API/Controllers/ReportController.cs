@@ -138,7 +138,7 @@ public class ReportController : MorabbiControllerBase
     }
 
     [HttpPost("{id}/return")]
-    [Authorize(Roles = "evaluator,branch_manager,branch_exec_manager,manager,admin")]
+    [Authorize(Roles = "branch_manager,branch_exec_manager,manager,admin")]
     public async Task<IActionResult> Return(int id, [FromBody] ReturnReportRequest request)
     {
         var current = await GetCurrentUserAsync();
