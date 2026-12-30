@@ -1,6 +1,6 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Observable, catchError, from, map, of, switchMap, tap } from 'rxjs';
+import { Observable, OperatorFunction, catchError, from, map, of, switchMap, tap, throwError } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import {
   AiAssistantResult,
@@ -671,11 +671,13 @@ export class AuthService {
 
   // ---- PDF export (blob) ----
   downloadReportPdf(id: number): Observable<Blob> {
-    return this.http.get(`${this.base}/api/reports/${id}/pdf`, { responseType: 'blob' });
+    return this.http.get(`${this.base}/api/reports/${id}/pdf`, { responseType: 'blob' })
+      .pipe(this.blobError('دریافت PDF'));
   }
 
   downloadLessonPlanPdf(id: number): Observable<Blob> {
-    return this.http.get(`${this.base}/api/lesson-plans/${id}/pdf`, { responseType: 'blob' });
+    return this.http.get(`${this.base}/api/lesson-plans/${id}/pdf`, { responseType: 'blob' })
+      .pipe(this.blobError('دریافت PDF'));
   }
 
   /** گنجینۀ گزارش‌های الگو — برخلاف گنجینۀ طرح‌ها فقط مدیران می‌خوانند (نام متربی در گزارش است) */
@@ -954,9 +956,36 @@ export class AuthService {
     });
   }
 
+  /** تبدیل بدنهٔ خطای Blob به پیام خوانا — با responseType=blob، بدنۀ 401/403/500 هم
+   *  Blob است و پیام واقعی گم می‌شد (بازخورد #38: فقط «خطا در خروجی CSV» دیده می‌شد). */
+  private blobError(action: string): OperatorFunction<Blob, Blob> {
+    return (source) => source.pipe(
+      catchError((err: unknown): Observable<never> => {
+        const e = err as { status?: number; error?: Blob };
+        if (!(e.error instanceof Blob)) return throwError(() => err);
+        return from(e.error.text()).pipe(
+          switchMap((text): Observable<never> => {
+            let message = '';
+            try {
+              message = String((JSON.parse(text) as { message?: string }).message ?? '');
+            } catch {
+              /* بدنهٔ غیر JSON (مثلاً صفحهٔ خطای WAF) */
+            }
+            const friendly =
+              e.status === 401 ? 'نشست شما تمام شده؛ دوباره وارد شوید.' :
+              e.status === 403 ? 'دسترسی به این خروجی برای نقش شما مجاز نیست.' :
+              message || `خطای ${e.status ?? 'شبکه'} در ${action}`;
+            return throwError(() => ({ status: e.status, message: friendly }));
+          })
+        );
+      })
+    );
+  }
+
   exportCsv(type: string, fileName: string): Observable<Blob> {
     const options: { params: { type: string }; responseType: 'blob' } = { params: { type }, responseType: 'blob' };
     return this.http.get(`${this.base}/api/export`, options).pipe(
+      this.blobError('دریافت خروجی CSV'),
       tap((blob) => {
         const url = window.URL.createObjectURL(blob);
         const a = document.createElement('a');
@@ -1056,7 +1085,8 @@ export class AuthService {
   /** PDF گزارش‌های یک ماه (فقط نقش‌های مدیریتی). */
   downloadMonthlyPdf(year: number, month: number): Observable<Blob> {
     const p = new HttpParams().set('year', year.toString()).set('month', month.toString());
-    return this.http.get(`${this.base}/api/reports/monthly-pdf`, { params: p, responseType: 'blob' });
+    return this.http.get(`${this.base}/api/reports/monthly-pdf`, { params: p, responseType: 'blob' })
+      .pipe(this.blobError('دریافت PDF ماهانه'));
   }
 
   // ===== Book =====

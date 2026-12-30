@@ -137,7 +137,8 @@ export class LessonPlansListComponent implements OnInit {
 
   exportCsv(): void {
     this.auth.exportCsv('lesson-plans', 'lesson-plans-export.csv').subscribe({
-      error: (err) => this.error.set((err as { error?: { message?: string } })?.error?.message ?? 'خطا در خروجی CSV')
+      error: (err: { error?: { message?: string }; message?: string }) =>
+        this.error.set(err?.error?.message ?? err?.message ?? 'خطا در خروجی CSV')
     });
   }
 }

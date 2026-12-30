@@ -135,7 +135,8 @@ export class ReportsListComponent implements OnInit {
 
   exportCsv(): void {
     this.auth.exportCsv('reports', 'reports-export.csv').subscribe({
-      error: (err) => this.error.set(err?.error?.message ?? 'خطا در خروجی CSV')
+      error: (err: { error?: { message?: string }; message?: string }) =>
+        this.error.set(err?.error?.message ?? err?.message ?? 'خطا در خروجی CSV')
     });
   }
 }
