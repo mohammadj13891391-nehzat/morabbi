@@ -20,7 +20,9 @@ export interface SpeechHandlers {
   onEnd(): void;
 }
 
-/** شروع جلسات؛ در خطا روی «not-allowed» پیام مجوز می‌دهد. */
+/** شروع جلسات؛ در خطا روی «not-allowed» پیام مجوز می‌دهد.
+ * بازخورد #53: Web Speech هنگام سکوت/قطع لحظه‌ای خودکار `onend` می‌دهد و دیکتهٔ بعدی گم می‌شد.
+ * این utility خودکار جلسه را restart می‌کند تا گوش دادن ادامه یابد؛ فقط کاربر با stop() متوقفش می‌کند. */
 export function startSpeech(handlers: SpeechHandlers): SpeechSession | null {
   const w = window as unknown as Record<string, unknown>;
   const Impl = (w['SpeechRecognition'] || w['webkitSpeechRecognition']) as (new () => any) | undefined;
@@ -29,32 +31,45 @@ export function startSpeech(handlers: SpeechHandlers): SpeechSession | null {
     return null;
   }
   let stopped = false;
-  const rec = new Impl();
-  rec.lang = 'fa-IR';
-  rec.continuous = true;
-  rec.interimResults = false;
-  rec.onresult = (ev: any) => {
-    for (let i = ev.resultIndex; i < ev.results.length; i++) {
-      const r = ev.results[i];
-      if (r.isFinal) {
-        const t = String(r[0]?.transcript ?? '').trim();
-        if (t) handlers.onFinal(t);
+  let rec: any = null;
+
+  const run = () => {
+    rec = new Impl();
+    rec.lang = 'fa-IR';
+    rec.continuous = true;
+    rec.interimResults = false;
+    rec.onresult = (ev: any) => {
+      for (let i = ev.resultIndex; i < ev.results.length; i++) {
+        const r = ev.results[i];
+        if (r.isFinal) {
+          const t = String(r[0]?.transcript ?? '').trim();
+          if (t) handlers.onFinal(t);
+        }
       }
-    }
+    };
+    rec.onerror = (ev: any) => {
+      const code = String(ev?.error ?? '');
+      if (code === 'not-allowed' || code === 'service-not-allowed') {
+        stopped = true;
+        handlers.onError('دسترسی میکروفن داده نشد؛ از تنظیمات مرورگر اجازه دهید.');
+      } else if (code === 'no-speech' || code === 'aborted') {
+        // سکوت یا لغو لحظه‌ای — با restart خودکار ادامه می‌دهیم (بازخورد #53).
+      } else {
+        handlers.onError('خطا در شناسایی گفتار' + (code ? ` (${code})` : ''));
+      }
+    };
+    rec.onend = () => {
+      if (stopped) return;
+      try {
+        rec.start();
+      } catch {
+        stopped = true;
+        handlers.onEnd();
+      }
+    };
   };
-  rec.onerror = (ev: any) => {
-    const code = String(ev?.error ?? '');
-    handlers.onError(
-      code === 'not-allowed' || code === 'service-not-allowed'
-        ? 'دسترسی میکروفن داده نشد؛ از تنظیمات مرورگر اجازه دهید.'
-        : code === 'no-speech'
-          ? 'صدایی شنیده نشد. دوباره تلاش کنید.'
-          : 'خطا در شناسایی گفتار' + (code ? ` (${code})` : '')
-    );
-  };
-  rec.onend = () => {
-    if (!stopped) handlers.onEnd();
-  };
+
+  run();
   try {
     rec.start();
   } catch {
@@ -65,7 +80,7 @@ export function startSpeech(handlers: SpeechHandlers): SpeechSession | null {
     stop() {
       stopped = true;
       try {
-        rec.stop();
+        rec?.stop();
       } catch {
         // ignore
       }
