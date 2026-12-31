@@ -313,7 +313,8 @@ export class LessonPlanDetailComponent implements OnInit {
 
   canReturn(): boolean {
     const p = this.plan();
-    return !!p && this.auth.canEvaluate() && (p.status === 'SUBMITTED' || p.status === 'UNDER_REVIEW');
+    // بازگردانی = «خط اداری» (هم‌قرارداد بکند: branch_manager/branch_exec/manager/admin)
+    return !!p && this.auth.canApprove() && (p.status === 'SUBMITTED' || p.status === 'UNDER_REVIEW');
   }
 
   /** علامت «طرح الگو» فقط با تأیید مدیران (branch_manager به بالا) */
