@@ -34,7 +34,7 @@ def get_token(args):
             headers={"Content-Type": "application/json"},
         )
         d = json.loads(urllib.request.urlopen(req, timeout=30).read())
-        return base, d["accessToken"]
+        return base, d["token"]
     base = "https://api.nehzat128.ir/morabi"
     form = b"grant_type=password&username=5843615693&password=FosZz%21JDUETYqG7&client_id=otuh2-spa-client"
     req = urllib.request.Request(
@@ -58,10 +58,17 @@ def api(base, path, token, data=None, method=None, raw=False):
 
 
 def transcribe_local(blob):
+    import uuid
+    boundary = "----w" + uuid.uuid4().hex
+    body = (
+        f"--{boundary}\r\n"
+        'Content-Disposition: form-data; name="file"; filename="audio.webm"\r\n'
+        "Content-Type: application/octet-stream\r\n\r\n"
+    ).encode() + blob + f"\r\n--{boundary}--\r\n".encode()
     req = urllib.request.Request(
         ASR_URL,
-        data=blob,
-        headers={"Content-Type": "application/octet-stream"},
+        data=body,
+        headers={"Content-Type": "multipart/form-data; boundary=" + boundary},
     )
     r = urllib.request.urlopen(req, timeout=600)
     d = json.loads(r.read())
