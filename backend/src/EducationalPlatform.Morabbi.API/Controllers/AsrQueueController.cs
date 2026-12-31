@@ -37,7 +37,9 @@ public class AsrQueueController : MorabbiControllerBase
     }
 
     private static string SafeId(string id) =>
-        id is not null && id.Length <= 64 && id.All(c => char.IsAsciiDigit(c) || c is '-' or '_') ? id : "";
+        id is not null && id.Length <= 64
+            && id.All(c => char.IsAsciiDigit(c) || (c >= 'a' && c <= 'f') || c is '-' or '_')
+            ? id : "";
 
     [HttpPost("transcribe-queue")]
     [RequestSizeLimit(26 * 1024 * 1024)]
