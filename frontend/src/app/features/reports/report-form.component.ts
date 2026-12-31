@@ -596,21 +596,55 @@ export class ReportFormComponent implements OnInit, OnDestroy {
           this.error.set('متنی از فایل خوانده نشد.');
           return;
         }
-        const cur = this.form.content ?? '';
-        this.form.content = (cur ? cur.replace(/\s*$/, '') + '\n\n' : '') + text;
+        this.appendAiText(text);
       },
       error: (e) => {
         this.aiBusy.set(null);
         const st = e?.status;
-        this.error.set(
-          st === 503
-            ? 'سرویس AI پیکربندی نشده یا در دسترس نیست.'
-            : st === 502
-              ? 'سرویس AI خطا داد.'
-              : e?.error?.message ?? 'تبدیل فایل ناموفق بود.'
-        );
+        if (st === 401 || st === 403) {
+          this.error.set(e?.error?.message ?? 'اجازۀ تبدیل فایل را ندارید.');
+          return;
+        }
+        // مدل C: سرویس AI در دسترس نبود → فایل در صف worker محلی ثبت می‌شود تا هیچ‌کس گیر نکند.
+        this.enqueueAudio(file);
       }
     });
+  }
+
+  /** مدل C (صف): فایل صوتی در صف سرور کَند تا worker محلی (nehzat-asr) آن را پردازش کند. */
+  private enqueueAudio(file: File): void {
+    this.auth.aiTranscribeQueue(file).subscribe({
+      next: (r) => {
+        const key = 'morabbi.asr.pending';
+        const list = (JSON.parse(localStorage.getItem(key) ?? '[]') as string[]).filter((x) => x !== r.id);
+        list.push(r.id);
+        localStorage.setItem(key, JSON.stringify(list));
+        this.info.set(
+          'فایل صوتی در صف پردازش ثبت شد؛ به‌محض آماده‌شدن متن، خودکار به گزارش اضافه می‌شود.'
+        );
+        this.pollPendingAudio();
+      },
+      error: () => this.error.set('تبدیل فایل ناموفق بود و در صف هم ثبت نشد. دوباره امتحان کنید.')
+    });
+  }
+
+  /** بررسی نمونه‌های صفِ کاربر؛ اگر worker یکی را پردازش کرده، متنش به گزارش اضافه می‌شود. */
+  pollPendingAudio(): void {
+    const key = 'morabbi.asr.pending';
+    const list = JSON.parse(localStorage.getItem(key) ?? '[]') as string[];
+    if (!list.length) return;
+    list.forEach((id) =>
+      this.auth.aiTranscribeResult(id).subscribe({
+        next: (r) => {
+          if (r.status === 'done' && r.text?.trim()) {
+            this.appendAiText(r.text);
+            this.info.set('متن فایل صوتیِ صفِ شما دریافت شد و به گزارش اضافه شد.');
+            localStorage.setItem(key, JSON.stringify(list.filter((x) => x !== id)));
+          }
+        },
+        error: () => {}
+      })
+    );
   }
 
   /** OCR محلی در مرورگر با Tesseract.js — بدون سرور/کلید؛ روی دست‌خط فارسی ضعیف است. */
@@ -909,6 +943,9 @@ export class ReportFormComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     const idParam = this.route.snapshot.paramMap.get('id');
     const id = idParam ? Number(idParam) : null;
+
+    // نمونه‌های صوتیِ صفِ این کاربر (مدل C): اگر worker یکی را پردازش کرده، متنش اضافه می‌شود
+    this.pollPendingAudio();
 
     // وضعیت «بعد از ارزیابی درخشان» — نقل تشویقی همان لحظه
     if (!this.auth.isStaff()) {

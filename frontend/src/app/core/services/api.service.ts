@@ -1038,6 +1038,21 @@ export class AuthService {
     return this.http.post<AiOcrResult>(`${this.base}/api/ai/ocr`, form);
   }
 
+  // ===== صف تبدیل صوت به متن (مدل C: worker محلی کاربر، بدون سرور همیشه‌روشن) =====
+  /** فایل صوتی در صف سرور می‌کَنَد تا worker محلی (nehzat-asr) آن را پردازش کند. */
+  aiTranscribeQueue(file: File): Observable<{ id: string; status: string }> {
+    const form = new FormData();
+    form.append('file', file, file.name);
+    return this.http.post<{ id: string; status: string }>(`${this.base}/api/ai/transcribe-queue`, form);
+  }
+
+  /** وضعیت/نتیچۀ یک نمونهٔ صف (202 = هنوز در صف). */
+  aiTranscribeResult(id: string): Observable<{ status: string; text?: string; message?: string }> {
+    return this.http.get<{ status: string; text?: string; message?: string }>(
+      `${this.base}/api/ai/transcribe-result/${id}`
+    );
+  }
+
   // ===== تمرین صوتی (Whisper محلی) =====
   getTrainingSamples(limit = 50): Observable<TrainingSample[]> {
     return this.http.get<TrainingSample[]>(`${this.base}/api/training/samples`, {
