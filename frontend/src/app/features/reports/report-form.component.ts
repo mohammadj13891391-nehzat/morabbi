@@ -10,6 +10,7 @@ import { prefillFromText, REPORT_RULES } from '../../core/utils/text-prefill';
 import { pickSituationalQuote, pickTerm, quoteSituationFrom, REPORT_BENEFITS } from '../../core/utils/motivation';
 import { addJournalEntry, latestJournalFor, type JournalEntry } from '../../core/utils/journal';
 import { speechSupported, SpeechSession, startSpeech } from '../../core/utils/speech';
+import { localOcr } from '../../core/utils/ocr';
 import { JalaliDateInputComponent } from '../../shared/jalali-date-input.component';
 import { HelpTipComponent } from '../../shared/help-tip.component';
 import { localTodayIso, toFaDigits } from '../../core/utils/jalali';
@@ -283,9 +284,9 @@ const emptyForm = (): ReportForm => ({
               </button>
               <app-help-tip text="فایل صوتی ضبط‌شده (mp3، wav، m4a و…) را به هوش مصنوعی می‌دهد تا متنش را بنویسد و به انتهای کادر اضافه کند؛ حداکثر حجم ۲۵ مگابایت." />
               <button type="button" class="voice-btn" [disabled]="aiBusy()" (click)="imgFile.click()">
-                {{ aiBusy() === 'ocr' ? '⏳ در حال خواندن…' : '🖼 خواندن تصویر' }}
+                {{ aiBusy() === 'ocr' ? (ocrLocal() ? '⏳ خواندن محلی ' + ocrPct() + '٪…' : '⏳ در حال خواندن…') : '🖼 خواندن تصویر' }}
               </button>
-              <app-help-tip text="از یادداشت دست‌خط یا تخته عکس بگیرید؛ متن داخل تصویر خوانده (OCR) و به کادر اضافه می‌شود. حداکثر حجم ۱۰ مگابایت." />
+              <app-help-tip text="از یادداشت دست‌خط یا تخته عکس بگیرید؛ متن داخل تصویر خوانده (OCR) و به کادر اضافه می‌شود. اگر سرویس هوش مصنوعی سرور در دسترس نباشد، خواندن به‌صورت محلی در مرورگر انجام می‌شود (رایگان، ولی روی دست‌خط فارسی ضعیف — متن را بازبینی کنید). حداکثر حجم ۱۰ مگابایت." />
             </span>
             <input
               #audioFile
@@ -547,6 +548,9 @@ export class ReportFormComponent implements OnInit, OnDestroy {
 
   // ——— تبدیل فایل صوت/تصویر با AI سرور (server-side) ———
   readonly aiBusy = signal<null | 'audio' | 'ocr'>(null);
+  /** حالت OCR محلی مرورگر (Tesseract.js) + درصد پیشرفت. */
+  readonly ocrLocal = signal(false);
+  readonly ocrPct = signal(0);
 
   onAiFile(ev: Event, kind: 'audio' | 'ocr'): void {
     const input = ev.target as HTMLInputElement;
@@ -559,7 +563,31 @@ export class ReportFormComponent implements OnInit, OnDestroy {
     }
     this.aiBusy.set(kind);
     this.error.set(null);
-    const req = kind === 'audio' ? this.auth.aiTranscribe(file) : this.auth.aiOcr(file);
+    if (kind === 'ocr') {
+      // اول سرور (کیفیت بهتر روی دست‌خط)؛ در خطا/متن خالی ← OCR محلی مرورگر (بازخورد: هیچ‌کس گیر نکند).
+      this.auth.aiOcr(file).subscribe({
+        next: (r) => {
+          const text = (r.text ?? '').trim();
+          if (text) {
+            this.aiBusy.set(null);
+            this.appendAiText(text);
+          } else {
+            this.runLocalOcr(file);
+          }
+        },
+        error: (e) => {
+          const st = e?.status;
+          if (st === 401 || st === 403) {
+            this.aiBusy.set(null);
+            this.error.set(e?.error?.message ?? 'اجازۀ خواندن تصویر ندارید.');
+            return;
+          }
+          this.runLocalOcr(file);
+        }
+      });
+      return;
+    }
+    const req = this.auth.aiTranscribe(file);
     req.subscribe({
       next: (r) => {
         this.aiBusy.set(null);
@@ -583,6 +611,37 @@ export class ReportFormComponent implements OnInit, OnDestroy {
         );
       }
     });
+  }
+
+  /** OCR محلی در مرورگر با Tesseract.js — بدون سرور/کلید؛ روی دست‌خط فارسی ضعیف است. */
+  private runLocalOcr(file: File): void {
+    this.aiBusy.set('ocr');
+    this.ocrLocal.set(true);
+    this.ocrPct.set(0);
+    this.info.set(
+      'سرویس AI سرور در دسترس نبود؛ خواندن محلی در مرورگر شروع شد. توجه: روی دست‌خط فارسی ضعیف است — متن را حتماً بازبینی و اصلاح کنید.'
+    );
+    localOcr(file, (p) => {
+      if (p.status === 'recognizing text') this.ocrPct.set(Math.round(p.progress * 100));
+    })
+      .then((text) => {
+        if (text) {
+          this.appendAiText(text);
+          this.info.set('متن محلی خوانده شد — روی دست‌خط فارسی ضعیف است؛ کلمه‌های نادرست را اصلاح کنید.');
+        } else {
+          this.error.set('متنی از تصویر خوانده نشد (دست‌خط یا کیفیت عکس مناسب نبود).');
+        }
+      })
+      .catch(() => this.error.set('خواندن محلی هم ناموفق بود. اینترنت لازم است و عکس واضح‌تر امتحان کنید.'))
+      .finally(() => {
+        this.aiBusy.set(null);
+        this.ocrLocal.set(false);
+      });
+  }
+
+  private appendAiText(text: string): void {
+    const cur = this.form.content ?? '';
+    this.form.content = (cur ? cur.replace(/\s*$/, '') + '\n\n' : '') + text;
   }
 
   toggleVoice(field: 'content'): void {

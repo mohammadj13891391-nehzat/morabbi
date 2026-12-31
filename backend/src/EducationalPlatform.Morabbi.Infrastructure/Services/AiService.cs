@@ -44,6 +44,26 @@ public class AiService : IAiService
     private string AudioModel => _configuration["Ai:AudioModel"] ?? "glm-4-asr";
     private string VisionModel => _configuration["Ai:VisionModel"] ?? ChatModel;
 
+    // ===== لایۀ پشتیبان رایگان (بازخورد: «همه بدون مشکل کار کند») =====
+    // متن: pollinations.ai (بدون کلید)؛ تصویر: Google Gemini OpenAI-compatible (کلید رایگان GEMINI_API_KEY).
+    private string FallbackChatUrl => _configuration["Ai:FallbackChatUrl"] ?? "https://text.pollinations.ai/openai";
+    private string FallbackChatModel => _configuration["Ai:FallbackChatModel"] ?? "openai";
+    private string FallbackVisionUrl => _configuration["Ai:FallbackVisionUrl"] ?? "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";
+    private string FallbackVisionModel => _configuration["Ai:FallbackVisionModel"] ?? "gemini-2.0-flash";
+    private string FallbackVisionKey
+    {
+        get
+        {
+            var key = _configuration["Ai:FallbackVisionKey"];
+            if (string.IsNullOrWhiteSpace(key))
+            {
+                key = Environment.GetEnvironmentVariable("GEMINI_API_KEY");
+            }
+            return key ?? string.Empty;
+        }
+    }
+    private bool HasFallbackVision => !string.IsNullOrWhiteSpace(FallbackVisionKey);
+
     public bool IsConfigured => !string.IsNullOrWhiteSpace(ApiKey);
 
     public async Task<AiAssistantResponse> AssistantAsync(int userId, string userName, string userRole, AiAssistantRequest request)
@@ -256,9 +276,40 @@ public class AiService : IAiService
     {
         EnsureConfigured();
         var dataUrl = $"data:{contentType};base64,{Convert.ToBase64String(image)}";
+        try
+        {
+            var text = await PostVisionAsync(BaseUrl, VisionModel, dataUrl, createPrimaryClient());
+            return new AiOcrResponse(text);
+        }
+        catch (HttpRequestException ex)
+        {
+            // بازخورد: z.ai سهمیۀ vision رایگان ندارد (429/400) → Gemini رایگان به‌عنوان پشتیبان.
+            _logger.LogWarning("AI ocr primary failed, trying fallback: {Msg}", ex.Message);
+            if (!HasFallbackVision)
+            {
+                throw;
+            }
+            var client = createFallbackClient(FallbackVisionKey);
+            var text = await PostVisionAsync(FallbackVisionUrl, FallbackVisionModel, dataUrl, client, fullUrl: true);
+            return new AiOcrResponse(text);
+        }
+    }
+
+    private HttpClient createPrimaryClient() => CreateClient();
+    private HttpClient createFallbackClient(string key)
+    {
+        var client = _httpClientFactory.CreateClient("ai");
+        client.Timeout = TimeSpan.FromSeconds(120);
+        client.DefaultRequestHeaders.Authorization =
+            new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", key);
+        return client;
+    }
+
+    private async Task<string> PostVisionAsync(string baseUrl, string model, string dataUrl, HttpClient client, bool fullUrl = false)
+    {
         var body = new JsonObject
         {
-            { "model", VisionModel },
+            { "model", model },
             { "max_tokens", 4000 },
             { "messages", new JsonArray(new JsonObject
             {
@@ -269,9 +320,9 @@ public class AiService : IAiService
             }) }
         };
 
-        var client = CreateClient();
         using var content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json");
-        var response = await client.PostAsync(BaseUrl + "/chat/completions", content);
+        var url = fullUrl ? baseUrl : baseUrl + "/chat/completions";
+        var response = await client.PostAsync(url, content);
         var respBody = await response.Content.ReadAsStringAsync();
         if (!response.IsSuccessStatusCode)
         {
@@ -279,7 +330,7 @@ public class AiService : IAiService
             throw new HttpRequestException($"خطا در خواندن تصویر ({(int)response.StatusCode}).");
         }
         var json = JsonNode.Parse(respBody) as JsonObject ?? new JsonObject();
-        return new AiOcrResponse(json["choices"]?[0]?["message"]?["content"]?.GetValue<string>() ?? string.Empty);
+        return json["choices"]?[0]?["message"]?["content"]?.GetValue<string>() ?? string.Empty;
     }
 
     // ===== internals =====
@@ -297,9 +348,27 @@ public class AiService : IAiService
                 new JsonObject { { "role", "user" }, { "content", user } })
             }
         };
-        var client = CreateClient();
+        try
+        {
+            return await PostChatAsync(BaseUrl + "/chat/completions", body, CreateClient());
+        }
+        catch (HttpRequestException ex)
+        {
+            // بازخورد: z.ai گاهی overload/سهمیه است → سرویس رایگان بدون‌کلید پشتیبان (همه کاربران گیر نکنند).
+            _logger.LogWarning("AI chat primary failed, trying free fallback: {Msg}", ex.Message);
+            var fb = (JsonNode)body.DeepClone()!;
+            fb["model"] = FallbackChatModel;
+            fb.AsObject().Remove("thinking");
+            using var fallbackClient = _httpClientFactory.CreateClient("ai");
+            fallbackClient.Timeout = TimeSpan.FromSeconds(120);
+            return await PostChatAsync(FallbackChatUrl, fb.AsObject(), fallbackClient);
+        }
+    }
+
+    private async Task<string> PostChatAsync(string url, JsonObject body, HttpClient client)
+    {
         using var content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json");
-        var response = await client.PostAsync(BaseUrl + "/chat/completions", content);
+        var response = await client.PostAsync(url, content);
         var respBody = await response.Content.ReadAsStringAsync();
         if (!response.IsSuccessStatusCode)
         {
