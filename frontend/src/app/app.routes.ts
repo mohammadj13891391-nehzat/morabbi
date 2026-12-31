@@ -226,6 +226,11 @@ export const appRoutes: Routes = [
           import('./features/stt-training/stt-training.component').then((m) => m.SttTrainingComponent)
       },
       {
+        path: 'ocr-training',
+        loadComponent: () =>
+          import('./features/ocr-training/ocr-training.component').then((m) => m.OcrTrainingComponent)
+      },
+      {
         path: 'profile',
         loadComponent: () => import('./features/profile/profile.component').then((m) => m.ProfileComponent)
       },

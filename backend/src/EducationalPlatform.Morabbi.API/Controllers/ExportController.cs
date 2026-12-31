@@ -3,6 +3,7 @@ using EducationalPlatform.Morabbi.Application.Extensions;
 using EducationalPlatform.Morabbi.Application.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using System.Text.Json;
 
 namespace EducationalPlatform.Morabbi.API.Controllers;
 
@@ -58,6 +59,72 @@ public class ExportController : MorabbiControllerBase
         {
             return NotFound(GenericErrorMessages.NotFound);
         }
+    }
+
+    [HttpPost("ocr-samples")]
+    [Authorize(Roles = "admin,manager,branch_manager,branch_exec_manager,evaluator,coach")]
+    [RequestSizeLimit(11 * 1024 * 1024)]
+    public async Task<IActionResult> OcrSample(IFormFile? file, [FromForm] string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return BadRequest(new { message = "متن تصحیح‌شده الزامی است." });
+        }
+        if (file is null || file.Length == 0)
+        {
+            return BadRequest(new { message = "عکس نمونه الزامی است." });
+        }
+        if (file.Length > 10 * 1024 * 1024)
+        {
+            return BadRequest(new { message = "حداکثر حجم عکس ۱۰ مگابایت است." });
+        }
+
+        var dir = Path.Combine(Path.GetTempPath(), "morabbi-ocr-samples");
+        Directory.CreateDirectory(dir);
+        var filename = Guid.NewGuid().ToString("N") + ".jpg";
+        await using (var fs = System.IO.File.Create(Path.Combine(dir, filename)))
+        {
+            await file.CopyToAsync(fs);
+        }
+        var manifest = Path.Combine(dir, "manifest.jsonl");
+        var line = JsonSerializer.Serialize(new
+        {
+            image = filename,
+            text,
+            user = User.FindFirst("sub")?.Value,
+            at = DateTime.UtcNow.ToString("o")
+        });
+        await System.IO.File.AppendAllTextAsync(manifest, line + Environment.NewLine);
+
+        return Ok(new { id = filename });
+    }
+
+    /// <summary>دریافت نمونه‌های OCR (محافظت‌شده برای همان حوزهٔ آموزش) — فقط برای واجد شرایط.</summary>
+    [HttpGet("ocr-samples")]
+    [Authorize(Roles = "admin,manager")]
+    public async Task<IActionResult> ListOcrSamples([FromQuery] int limit = 20)
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "morabbi-ocr-samples");
+        var manifest = Path.Combine(dir, "manifest.jsonl");
+        if (!System.IO.File.Exists(manifest))
+        {
+            return Ok(Array.Empty<object>());
+        }
+        limit = Math.Clamp(limit, 1, 200);
+        var all = await System.IO.File.ReadAllLinesAsync(manifest);
+        var items = new List<object>();
+        foreach (var l in all.Where(x => !string.IsNullOrWhiteSpace(x)).TakeLast(limit).Reverse())
+        {
+            try
+            {
+                using var doc = JsonDocument.Parse(l);
+                items.Add(JsonSerializer.SerializeToElement(doc.RootElement));
+            }
+            catch (JsonException)
+            {
+            }
+        }
+        return Ok(items);
     }
 
     /// <summary>نسخۀ Word گزارش (docx قابل ویرایش) — بازخورد #55.</summary>

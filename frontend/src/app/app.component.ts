@@ -109,6 +109,9 @@ interface GsGroup {
           <a routerLink="/reference-books" routerLinkActive="active"> <span class="ico">📖</span> کتابخانهٔ مرجع </a>
           <a routerLink="/analytics" routerLinkActive="active"> <span class="ico">📊</span> تحلیل‌ها </a>
           <a routerLink="/feedback" routerLinkActive="active"> <span class="ico">📮</span> بازخورد </a>
+          <a routerLink="/ocr-training" routerLinkActive="active">
+            <span class="ico">✍️</span> آموزش خوانش تصویر
+          </a>
           <a routerLink="/guide" routerLinkActive="active"> <span class="ico">🧭</span> راهنمای سامانه </a>
           <a routerLink="/role-guide" routerLinkActive="active"> <span class="ico">🔐</span> راهنمای نقش‌ها </a>
           <a routerLink="/profile" routerLinkActive="active"> <span class="ico">🙂</span> پروفایل </a>
