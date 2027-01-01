@@ -267,6 +267,15 @@ const emptyForm = (): ReportForm => ({
         <h3 class="card-title">محتوا</h3>
         <div class="field">
           <div class="alert alert-info" *ngIf="audioQueueMsg()">{{ audioQueueMsg() }}</div>
+          <div *ngIf="voiceOk()" class="audio-tips" style="background:#f0f7f4;border:1px solid #cfe3da;border-radius:10px;padding:8px 12px;margin-bottom:8px">
+            <div style="font-weight:700;font-size:13px;margin-bottom:4px">🎧 برای تبدیل دقیق‌تر، پیش از ضبط/بارگذاری:</div>
+            <ul style="margin:0;padding-inline-start:20px;font-size:12.5px;line-height:2">
+              <li>نزدیک میکروفون (حدود ۱۰–۱۵ سانتی‌متر) و با صدای بلند و واضح صحبت کنید.</li>
+              <li>محیط را ساکت نگه دارید؛ موسیقی، تلویزیون و صدای پس‌زمینه دقت را به‌شدت کم می‌کند.</li>
+              <li>حداکثر ۱۵ دقیقه؛ فایل‌های بلند را به چند بخش تقسیم کنید.</li>
+              <li>متنِ تبدیل‌شده یک «پیشنویس» است — حتماً یک‌بار بخوانید و اصلاح کنید، سپس ثبت نهایی.</li>
+            </ul>
+          </div>
           <div class="label-row">
             <label>متن گزارش <app-help-tip text="بدنۀ گزارش: آنچه در جلسه/روز گذشت را با جزئیات تعریف کنید — حرف‌های مهم بچه‌ها، واکنش‌ها، اتفاقات غیرمنتظره. هرچه دقیق‌تر بنویسید، ارزیاب و خودِ فردای شما بیشتر بهره می‌برید."></app-help-tip></label>
             <span style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center">

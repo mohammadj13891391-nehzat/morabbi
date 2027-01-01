@@ -5,6 +5,7 @@ import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/rou
 import { AuthService } from './core/services/api.service';
 import { OfflineQueueService } from './core/services/offline-queue.service';
 import { ThemeService } from './core/services/theme.service';
+import { UpdateService } from './core/services/update.service';
 import { GlobalSearchResult, Notification, SearchHit } from './core/models/morabbi.models';
 import { roleLabel as roleLabelFn } from './core/utils/labels';
 import { FeedbackWidgetComponent } from './features/feedback/feedback-widget.component';
@@ -951,12 +952,16 @@ export class AppComponent {
     }
   }
 
+  private readonly update = inject(UpdateService);
+
   constructor() {
     // ثبت service worker فقط در main.ts انجام می‌شود (با مسیر <base href>);
     // ثبت اینجا باعث 404 روی ریشهٔ دامنه (/sw.js) می‌شد.
     if (this.auth.isAuthenticated()) {
       this.loadNotifs();
     }
+    // آشکارساز نسخۀ جدید: نوار «🔄 به‌روزرسانی» بدون نیاز به بستن اپ.
+    this.update.start();
   }
 
   logout(): void {
