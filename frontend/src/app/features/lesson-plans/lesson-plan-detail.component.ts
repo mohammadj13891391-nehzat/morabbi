@@ -3,7 +3,7 @@ import { Component, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AuthService } from '../../core/services/api.service';
-import { AiEvaluateResult, Evaluation, EvaluationCriteria, LessonPlan } from '../../core/models/morabbi.models';
+import { AiEvaluateResult, DocumentRevision, Evaluation, EvaluationCriteria, LessonPlan } from '../../core/models/morabbi.models';
 import {
   formatDate as formatDateFn,
   parseJsonList,
@@ -12,12 +12,13 @@ import {
   statusLabel as statusLabelFn
 } from '../../core/utils/labels';
 import { CommentsComponent } from '../../shared/components/comments.component';
+import { RevisionHistoryComponent } from '../../shared/components/revision-history.component';
 import { HelpTipComponent } from '../../shared/help-tip.component';
 import { saveBlob } from '../../core/utils/download';
 
 @Component({
   selector: 'app-lesson-plan-detail',
-  imports: [CommonModule, FormsModule, CommentsComponent, HelpTipComponent],
+  imports: [CommonModule, FormsModule, CommentsComponent, RevisionHistoryComponent, HelpTipComponent],
   template: `
     <div class="page-header">
       <h1 class="page-title">طرح درس: {{ plan()?.title ?? '...' }}</h1>
@@ -260,6 +261,8 @@ import { saveBlob } from '../../core/utils/download';
       </table>
     </div>
 
+    <app-revision-history *ngIf="canSeeHistory()" [revisions]="revisions()"></app-revision-history>
+
     <app-comments *ngIf="plan()" [targetType]="'lesson_plan'" [targetId]="id()"></app-comments>
   `
 })
@@ -288,6 +291,7 @@ export class LessonPlanDetailComponent implements OnInit {
   readonly sources = signal<string[]>([]);
   readonly aiBusy = signal(false);
   readonly aiResult = signal<AiEvaluateResult | null>(null);
+  readonly revisions = signal<DocumentRevision[]>([]);
 
   overallComment = '';
   evalStatus = 'DRAFT';
@@ -307,7 +311,8 @@ export class LessonPlanDetailComponent implements OnInit {
     const p = this.plan();
     const u = this.auth.user();
     if (!p || !u) return false;
-    if (this.auth.isStaff()) return true;
+    // «اصلاح سند»: نویسنده (پیش‌نویس/بازگردانده‌شده) یا مدیر (شعبۀ خودش / ستاد) — بکند هم راستی می‌کند
+    if (this.auth.canApprove()) return true;
     return p.instructorId === u.id && (p.status === 'DRAFT' || p.status === 'RETURNED');
   }
 
@@ -320,6 +325,14 @@ export class LessonPlanDetailComponent implements OnInit {
   /** علامت «طرح الگو» فقط با تأیید مدیران (branch_manager به بالا) */
   canManage(): boolean {
     return this.auth.canApprove();
+  }
+
+  /** تاریخچۀ ویرایش: نویسنده یا مدیر (بکند هم راستی می‌کند) */
+  canSeeHistory(): boolean {
+    const p = this.plan();
+    const u = this.auth.user();
+    if (!p || !u) return false;
+    return p.instructorId === u.id || this.auth.isStaff();
   }
 
   readonly markMode = signal(false);
@@ -386,6 +399,10 @@ export class LessonPlanDetailComponent implements OnInit {
     this.auth.getEvaluations('lesson_plan', id).subscribe({
       next: (res) => this.evaluations.set(res.evaluations ?? []),
       error: () => this.evaluations.set([])
+    });
+    this.auth.getLessonPlanRevisions(id).subscribe({
+      next: (revs) => this.revisions.set(revs ?? []),
+      error: () => this.revisions.set([])
     });
   }
 

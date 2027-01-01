@@ -3,7 +3,7 @@ import { Component, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AuthService } from '../../core/services/api.service';
-import { AiEvaluateResult, DailyReport, Evaluation, EvaluationCriteria, EvaluationSummary } from '../../core/models/morabbi.models';
+import { AiEvaluateResult, DailyReport, DocumentRevision, Evaluation, EvaluationCriteria, EvaluationSummary } from '../../core/models/morabbi.models';
 import {
   formatDate as formatDateFn,
   parseJsonList,
@@ -16,6 +16,7 @@ import {
 import { putStructureSeed } from '../../core/utils/report-structure';
 import { saveBlob } from '../../core/utils/download';
 import { CommentsComponent } from '../../shared/components/comments.component';
+import { RevisionHistoryComponent } from '../../shared/components/revision-history.component';
 import { HelpTipComponent } from '../../shared/help-tip.component';
 import {
   CHECKLIST_TEXT_MAX,
@@ -33,7 +34,7 @@ import {
 
 @Component({
   selector: 'app-report-detail',
-  imports: [CommonModule, FormsModule, CommentsComponent, HelpTipComponent],
+  imports: [CommonModule, FormsModule, CommentsComponent, RevisionHistoryComponent, HelpTipComponent],
   styles: [
     `
       .eval-checklist {
@@ -341,6 +342,8 @@ import {
       </table>
     </div>
 
+    <app-revision-history *ngIf="canSeeHistory()" [revisions]="revisions()"></app-revision-history>
+
     <app-comments *ngIf="report()" [targetType]="'report'" [targetId]="id()"></app-comments>
   `
 })
@@ -370,6 +373,7 @@ export class ReportDetailComponent implements OnInit {
   readonly hadithRefs = signal<string[]>([]);
   readonly aiBusy = signal(false);
   readonly aiResult = signal<AiEvaluateResult | null>(null);
+  readonly revisions = signal<DocumentRevision[]>([]);
 
   overallComment = '';
   evalStatus = 'DRAFT';
@@ -431,7 +435,8 @@ export class ReportDetailComponent implements OnInit {
     const r = this.report();
     const u = this.auth.user();
     if (!r || !u) return false;
-    if (this.auth.isStaff()) return true;
+    // «اصلاح سند»: نویسنده (پیش‌نویس/بازگردانده‌شده) یا مدیر (شعبۀ خودش / ستاد) — بکند هم راستی می‌کند
+    if (this.auth.canApprove()) return true;
     return r.instructorId === u.id && (r.status === 'DRAFT' || r.status === 'RETURNED');
   }
 
@@ -444,6 +449,14 @@ export class ReportDetailComponent implements OnInit {
   /** علامت «گزارش الگو» فقط با تأیید مدیران (branch_manager به بالا) */
   canManage(): boolean {
     return this.auth.canApprove();
+  }
+
+  /** تاریخچۀ ویرایش: نویسنده یا مدیر (بکند هم راستی می‌کند) */
+  canSeeHistory(): boolean {
+    const r = this.report();
+    const u = this.auth.user();
+    if (!r || !u) return false;
+    return r.instructorId === u.id || this.auth.isStaff();
   }
 
   readonly markMode = signal(false);
@@ -514,6 +527,10 @@ export class ReportDetailComponent implements OnInit {
     this.auth.getEvaluationSummary('report', id).subscribe({
       next: (s) => this.evalSummary.set(s),
       error: () => this.evalSummary.set(null)
+    });
+    this.auth.getReportRevisions(id).subscribe({
+      next: (revs) => this.revisions.set(revs ?? []),
+      error: () => this.revisions.set([])
     });
   }
 

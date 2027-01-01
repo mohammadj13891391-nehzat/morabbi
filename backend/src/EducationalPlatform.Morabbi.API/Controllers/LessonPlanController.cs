@@ -1,4 +1,5 @@
 using EducationalPlatform.Morabbi.Application.Constants;
+using EducationalPlatform.Morabbi.Application.Constants;
 using EducationalPlatform.Morabbi.Application.DTOs;
 using EducationalPlatform.Morabbi.Application.Interfaces;
 using Microsoft.AspNetCore.Authorization;
@@ -83,14 +84,22 @@ public class LessonPlanController : MorabbiControllerBase
     public async Task<IActionResult> Update(int id, [FromBody] UpdateLessonPlanRequest request)
     {
         var current = await GetCurrentUserAsync();
+        if (current is null)
+        {
+            return Unauthorized(GenericErrorMessages.Unauthorized);
+        }
         var plan = await _planService.FindByIdAsync(id);
         if (plan is null)
         {
             return NotFound(GenericErrorMessages.NotFound);
         }
-        if (!IsStaff && plan.InstructorId != current?.Id)
+        // «اصلاح طرح درس»: نویسنده، یا مدیرِ همان شعبه (مدیر شعبه/اجرایی)، یا ستاد (مدیر/مدیرکل).
+        if (!await CanEditDocumentAsync(plan.InstructorId, plan.BranchId))
         {
-            return StatusCode(StatusCodes.Status403Forbidden, GenericErrorMessages.Forbidden);
+            return StatusCode(StatusCodes.Status403Forbidden, new
+            {
+                message = "فقط نویسنده یا مدیر (شعبۀ خودش / ستاد) می‌تواند این طرح درس را ویرایش کند."
+            });
         }
         if (!CanSetStatus(request.Status, plan.Status))
         {
@@ -98,12 +107,52 @@ public class LessonPlanController : MorabbiControllerBase
         }
         try
         {
-            return Ok(new { lessonPlan = await _planService.UpdateAsync(id, request) });
+            var updated = await _planService.UpdateAsync(id, request, current.Id);
+            // نویسنده باخبر می‌شود که سندش (به‌دست مدیر) ویرایش شده — جزئیات در تاریخچه.
+            if (updated.InstructorId != current.Id)
+            {
+                await _planService.NotifyInstructorEditedAsync(id, current.Id, current.Name, updated.Title);
+            }
+            return Ok(new { lessonPlan = updated });
         }
         catch (KeyNotFoundException)
         {
             return NotFound(GenericErrorMessages.NotFound);
         }
+    }
+
+    /// <summary>تاریخچۀ ویرایش‌های این طرح درس — برای نویسنده و مدیران دیدنی است.</summary>
+    [HttpGet("{id}/revisions")]
+    public async Task<IActionResult> GetRevisions(int id)
+    {
+        var current = await GetCurrentUserAsync();
+        var plan = await _planService.FindByIdAsync(id);
+        if (plan is null)
+        {
+            return NotFound(GenericErrorMessages.NotFound);
+        }
+        if (plan.InstructorId != current?.Id && !await CanEditDocumentAsync(plan.InstructorId, plan.BranchId))
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, GenericErrorMessages.Forbidden);
+        }
+        var revisions = await _planService.GetRevisionsAsync(id);
+        return Ok(revisions.Select(r => new DocumentRevisionDto(
+            r.Id, r.EditorId, r.Editor?.Name ?? "—", r.Summary, r.Changes, r.CreatedAt)));
+    }
+
+    /// <summary>
+    /// آیا کاربر جاری حق ویرایش سند (گزارش/طرح درس) را دارد؟
+    /// نویسنده همیشه؛ مدیر کل/مدیر سراسری؛ مدیر شعبه فقط برای اسناد شعبۀ خودش.
+    /// </summary>
+    private async Task<bool> CanEditDocumentAsync(int instructorId, int branchId)
+    {
+        var current = await GetCurrentUserAsync();
+        if (current is null) return false;
+        if (current.Id == instructorId) return true;
+        if (!CanReview) return false;
+        if (HasRole(RoleNames.Admin, RoleNames.Manager)) return true;
+        var scope = await EffectiveBranchIdsAsync();
+        return scope is null || scope.Contains(branchId);
     }
 
     [HttpGet("models")]

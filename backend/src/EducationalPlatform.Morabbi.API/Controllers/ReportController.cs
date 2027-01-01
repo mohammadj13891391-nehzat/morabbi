@@ -83,14 +83,23 @@ public class ReportController : MorabbiControllerBase
     public async Task<IActionResult> Update(int id, [FromBody] UpdateDailyReportRequest request)
     {
         var current = await GetCurrentUserAsync();
+        if (current is null)
+        {
+            return Unauthorized(GenericErrorMessages.Unauthorized);
+        }
         var report = await _reportService.FindByIdAsync(id);
         if (report is null)
         {
             return NotFound(GenericErrorMessages.NotFound);
         }
-        if (!IsStaff && report.InstructorId != current?.Id)
+        // «اصلاح گزارش»: نویسنده، یا مدیرِ همان شعبه (مدیر شعبه/اجرایی)، یا ستاد (مدیر/مدیرکل).
+        // ارزیاب و سایر نقش‌ها دیگر حق ویرایش سندِ دیگران را ندارند.
+        if (!await CanEditDocumentAsync(report.InstructorId, report.BranchId))
         {
-            return StatusCode(StatusCodes.Status403Forbidden, GenericErrorMessages.Forbidden);
+            return StatusCode(StatusCodes.Status403Forbidden, new
+            {
+                message = "فقط نویسنده یا مدیر (شعبۀ خودش / ستاد) می‌تواند این گزارش را ویرایش کند."
+            });
         }
         if (!CanSetStatus(request.Status, report.Status))
         {
@@ -98,12 +107,52 @@ public class ReportController : MorabbiControllerBase
         }
         try
         {
-            return Ok(new { report = await _reportService.UpdateAsync(id, request) });
+            var updated = await _reportService.UpdateAsync(id, request, current.Id);
+            // نویسنده باخبر می‌شود که سندش (به‌دست مدیر) ویرایش شده — جزئیات در تاریخچه.
+            if (updated.InstructorId != current.Id)
+            {
+                await _reportService.NotifyInstructorEditedAsync(id, current.Id, current.Name, updated.Subject);
+            }
+            return Ok(new { report = updated });
         }
         catch (KeyNotFoundException)
         {
             return NotFound(GenericErrorMessages.NotFound);
         }
+    }
+
+    /// <summary>تاریخچۀ ویرایش‌های این گزارش — برای نویسنده و مدیران دیدنی است.</summary>
+    [HttpGet("{id}/revisions")]
+    public async Task<IActionResult> GetRevisions(int id)
+    {
+        var current = await GetCurrentUserAsync();
+        var report = await _reportService.FindByIdAsync(id);
+        if (report is null)
+        {
+            return NotFound(GenericErrorMessages.NotFound);
+        }
+        if (report.InstructorId != current?.Id && !await CanEditDocumentAsync(report.InstructorId, report.BranchId))
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, GenericErrorMessages.Forbidden);
+        }
+        var revisions = await _reportService.GetRevisionsAsync(id);
+        return Ok(revisions.Select(r => new DocumentRevisionDto(
+            r.Id, r.EditorId, r.Editor?.Name ?? "—", r.Summary, r.Changes, r.CreatedAt)));
+    }
+
+    /// <summary>
+    /// آیا کاربر جاری حق ویرایش سند (گزارش/طرح درس) را دارد؟
+    /// نویسنده همیشه؛ مدیر کل/مدیر سراسری؛ مدیر شعبه فقط برای اسناد شعبۀ خودش.
+    /// </summary>
+    private async Task<bool> CanEditDocumentAsync(int instructorId, int branchId)
+    {
+        var current = await GetCurrentUserAsync();
+        if (current is null) return false;
+        if (current.Id == instructorId) return true;
+        if (!CanReview) return false;
+        if (HasRole(RoleNames.Admin, RoleNames.Manager)) return true;
+        var scope = await EffectiveBranchIdsAsync();
+        return scope is null || scope.Contains(branchId);
     }
 
     /// <summary>

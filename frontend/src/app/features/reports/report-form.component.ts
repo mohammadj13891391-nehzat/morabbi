@@ -266,6 +266,7 @@ const emptyForm = (): ReportForm => ({
       <div class="card" style="margin-top: 16px">
         <h3 class="card-title">محتوا</h3>
         <div class="field">
+          <div class="alert alert-info" *ngIf="audioQueueMsg()">{{ audioQueueMsg() }}</div>
           <div class="label-row">
             <label>متن گزارش <app-help-tip text="بدنۀ گزارش: آنچه در جلسه/روز گذشت را با جزئیات تعریف کنید — حرف‌های مهم بچه‌ها، واکنش‌ها، اتفاقات غیرمنتظره. هرچه دقیق‌تر بنویسید، ارزیاب و خودِ فردای شما بیشتر بهره می‌برید."></app-help-tip></label>
             <span style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center">
@@ -493,6 +494,8 @@ export class ReportFormComponent implements OnInit, OnDestroy {
   readonly busy = signal(false);
   readonly error = signal<string | null>(null);
   readonly info = signal<string | null>(null);
+  /** پیام وضعیت صف صوتی (مدل C) — درست بالای کنترل دریافت فایل صوتی نمایش داده می‌شود. */
+  readonly audioQueueMsg = signal<string | null>(null);
   readonly branches = signal<Branch[]>([]);
   readonly showBranch = signal(false);
   // بازخورد #۷: حالت ساده + واردکردن ورد/متن
@@ -619,8 +622,8 @@ export class ReportFormComponent implements OnInit, OnDestroy {
         const list = (JSON.parse(localStorage.getItem(key) ?? '[]') as string[]).filter((x) => x !== r.id);
         list.push(r.id);
         localStorage.setItem(key, JSON.stringify(list));
-        this.info.set(
-          'فایل صوتی در صف پردازش ثبت شد؛ به‌محض آماده‌شدن متن، خودکار به گزارش اضافه می‌شود.'
+        this.audioQueueMsg.set(
+          '✅ فایل صوتی در صف پردازش ثبت شد؛ به‌محض آماده‌شدن متن، خودکار به گزارش اضافه می‌شود.'
         );
         this.pollPendingAudio();
       },
@@ -638,7 +641,7 @@ export class ReportFormComponent implements OnInit, OnDestroy {
         next: (r) => {
           if (r.status === 'done' && r.text?.trim()) {
             this.appendAiText(r.text);
-            this.info.set('متن فایل صوتیِ صفِ شما دریافت شد و به گزارش اضافه شد.');
+            this.audioQueueMsg.set('✅ متن فایل صوتی دریافت شد و به انتهای کادر گزارش اضافه شد.');
             localStorage.setItem(key, JSON.stringify(list.filter((x) => x !== id)));
           }
         },

@@ -197,7 +197,7 @@ public class JsonListTests : IDisposable
 
         var update = JsonSerializer.Deserialize<UpdateLessonPlanRequest>(
             """{"objectives":["هدف جدید"]}""", Web)!;
-        var updated = await service.UpdateAsync(created.Id, update);
+        var updated = await service.UpdateAsync(created.Id, update, user.Id);
 
         Assert.Equal("""["هدف جدید"]""", updated.Objectives);
     }
@@ -212,7 +212,7 @@ public class JsonListTests : IDisposable
                 """{"title":"طرح","objectives":["حفظ شود"]}""", Web)!);
 
         var update = JsonSerializer.Deserialize<UpdateLessonPlanRequest>("""{"grade":"هفتم"}""", Web)!;
-        var updated = await service.UpdateAsync(created.Id, update);
+        var updated = await service.UpdateAsync(created.Id, update, user.Id);
 
         Assert.Equal("""["حفظ شود"]""", updated.Objectives);
         Assert.Equal("هفتم", updated.Grade);

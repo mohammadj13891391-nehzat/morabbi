@@ -1386,3 +1386,24 @@ export interface AcademyEnrollmentRow {
   avgScore?: number | null;
   readyToCertify: boolean;
 }
+
+// ===== تاریخچۀ ویرایش (گزارش / طرح درس) =====
+
+/** یک فیلدِ تغییرکرده در یک ویرایش — قبل/بعد برای نمایش diff */
+export interface FieldChange {
+  field: string;
+  label: string;
+  before: string | null;
+  after: string | null;
+}
+
+/** یک بازنگری (نسخۀ آرشیوشده قبل از ویرایش) */
+export interface DocumentRevision {
+  id: number;
+  editorId: number;
+  editorName: string;
+  summary: string | null;
+  /** JSON آرایۀ FieldChange — رشته است تا parse با try/catch انجام شود */
+  changes: string;
+  createdAt: string;
+}

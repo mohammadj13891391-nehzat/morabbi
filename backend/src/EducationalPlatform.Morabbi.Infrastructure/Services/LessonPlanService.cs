@@ -2,6 +2,7 @@ using EducationalPlatform.Morabbi.Application.Constants;
 using EducationalPlatform.Morabbi.Application.DTOs;
 using EducationalPlatform.Morabbi.Application.Interfaces;
 using EducationalPlatform.Morabbi.Application.Serialization;
+using EducationalPlatform.Morabbi.Application.Utilities;
 using EducationalPlatform.Morabbi.Domain.Entities;
 using EducationalPlatform.Morabbi.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
@@ -76,13 +77,69 @@ public class LessonPlanService : ILessonPlanService
         return plan;
     }
 
-    public async Task<LessonPlan> UpdateAsync(int id, UpdateLessonPlanRequest request)
+    public async Task<LessonPlan> UpdateAsync(int id, UpdateLessonPlanRequest request, int editorId)
     {
         var plan = await _db.LessonPlans.FindAsync(id)
             ?? throw new KeyNotFoundException("Lesson plan not found");
         var wasApproved = plan.Status == "APPROVED";
+
+        // تاریخچه: قبل از اعمال، مقدار فیلدهای تغییرپذیر را آرشیو می‌کنیم.
+        var changes = FieldDiff.Compute(
+            ("Title", "عنوان", plan.Title, request.Title),
+            ("Subject", "موضوع", plan.Subject, request.Subject),
+            ("Grade", "پایه", plan.Grade, request.Grade),
+            ("SessionCount", "تعداد جلسه", plan.SessionCount.ToString(), request.SessionCount?.ToString()),
+            ("GeneralObjective", "هدف کلی", plan.GeneralObjective, request.GeneralObjective),
+            ("Objectives", "اهداف", plan.Objectives, request.Objectives is not null ? JsonList.Normalize(request.Objectives) : null),
+            ("BehavioralObjectives", "اهداف رفتاری", plan.BehavioralObjectives, request.BehavioralObjectives),
+            ("SubHeadings", "زیرمباحث", plan.SubHeadings, request.SubHeadings),
+            ("Prerequisites", "پیش‌نیازها", plan.Prerequisites, request.Prerequisites),
+            ("DiagnosticEvaluation", "ارزیابی تشخیصی", plan.DiagnosticEvaluation, request.DiagnosticEvaluation),
+            ("PreparationPhase", "تدوین", plan.PreparationPhase, request.PreparationPhase),
+            ("IntroductionPhase", "ارائه", plan.IntroductionPhase, request.IntroductionPhase),
+            ("PresentationPhase", "ارائه مطلب", plan.PresentationPhase, request.PresentationPhase),
+            ("SummaryPhase", "جمع‌بندی", plan.SummaryPhase, request.SummaryPhase),
+            ("EvaluationPhase", "ارزیابی", plan.EvaluationPhase, request.EvaluationPhase),
+            ("SupplementaryActivities", "فعالیت‌های تکمیلی", plan.SupplementaryActivities, request.SupplementaryActivities),
+            ("TeachingMethod", "روش تدریس", plan.TeachingMethod, request.TeachingMethod),
+            ("TeachingAids", "وسایل تدریس", plan.TeachingAids, request.TeachingAids),
+            ("EvaluationQuestions", "سؤالات ارزیابی", plan.EvaluationQuestions, request.EvaluationQuestions),
+            ("ContentOutline", "سرفصل‌ها", plan.ContentOutline, request.ContentOutline),
+            ("EvaluationMethod", "روش ارزیابی", plan.EvaluationMethod, request.EvaluationMethod),
+            ("QuranRefs", "آیات", plan.QuranRefs, request.QuranRefs is not null ? JsonList.Normalize(request.QuranRefs) : null),
+            ("HadithRefs", "روایات", plan.HadithRefs, request.HadithRefs is not null ? JsonList.Normalize(request.HadithRefs) : null),
+            ("Sources", "منابع", plan.Sources, request.Sources is not null ? JsonList.Normalize(request.Sources) : null),
+            ("PlanType", "نوع برنامه", plan.PlanType, request.PlanType),
+            ("Approach", "رویکرد", plan.Approach, request.Approach),
+            ("TraineeCount", "تعداد متربیان", plan.TraineeCount.ToString(), request.TraineeCount?.ToString()),
+            ("StagePresentation", "ارائه", plan.StagePresentation, request.StagePresentation),
+            ("StageThinking", "تفکر", plan.StageThinking, request.StageThinking),
+            ("StageDiscussion", "گفتگو", plan.StageDiscussion, request.StageDiscussion),
+            ("StageReporting", "گزارش‌دهی", plan.StageReporting, request.StageReporting),
+            ("GroupEndurance", "استقامت گروه", plan.GroupEndurance, request.GroupEndurance),
+            ("GroupSemiSpeed", "نیم‌سرعت گروه", plan.GroupSemiSpeed, request.GroupSemiSpeed),
+            ("GroupSpeed", "سرعت گروه", plan.GroupSpeed, request.GroupSpeed),
+            ("EvaluationSelf", "خودارزیابی", plan.EvaluationSelf, request.EvaluationSelf),
+            ("Status", "وضعیت", plan.Status, ValidStatus(request.Status))
+        );
+
         ApplyUpdate(plan, request);
         plan.UpdatedAt = DateTime.UtcNow;
+
+        if (changes.Count > 0)
+        {
+            var revision = new DocumentRevision
+            {
+                EntityType = "lesson_plan",
+                EntityId = plan.Id,
+                EditorId = editorId,
+                Changes = FieldDiff.ToJson(changes),
+                Summary = FieldDiff.Summarize(changes),
+                CreatedAt = DateTime.UtcNow
+            };
+            _db.DocumentRevisions.Add(revision);
+        }
+
         await _db.SaveChangesAsync();
 
         if (!wasApproved && plan.Status == "APPROVED")
@@ -183,6 +240,25 @@ public class LessonPlanService : ILessonPlanService
             .Where(p => p.IsModel)
             .OrderByDescending(p => p.CreatedAt)
             .ToListAsync();
+    }
+
+    public async Task<List<DocumentRevision>> GetRevisionsAsync(int planId)
+    {
+        return await _db.DocumentRevisions
+            .Include(r => r.Editor)
+            .Where(r => r.EntityType == "lesson_plan" && r.EntityId == planId)
+            .OrderByDescending(r => r.CreatedAt)
+            .ToListAsync();
+    }
+
+    public async Task NotifyInstructorEditedAsync(int planId, int editorId, string editorName, string title)
+    {
+        var plan = await _db.LessonPlans.FindAsync(planId);
+        if (plan is null) return;
+        await _notificationService.CreateAsync(
+            plan.InstructorId, "lesson_plan_edited",
+            "طرح درس شما ویرایش شد",
+            $"«{title}» به‌دست «{editorName}» ویرایش شد. تاریخچۀ تغییرات را در صفحهٔ طرح درس ببینید.");
     }
 
     private static void ApplyUpdate(LessonPlan plan, UpdateLessonPlanRequest r)

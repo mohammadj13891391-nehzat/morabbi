@@ -12,6 +12,7 @@ public class AppDbContext : DbContext
     public DbSet<MorabbiUser> Users => Set<MorabbiUser>();
     public DbSet<DailyReport> DailyReports => Set<DailyReport>();
     public DbSet<LessonPlan> LessonPlans => Set<LessonPlan>();
+    public DbSet<DocumentRevision> DocumentRevisions => Set<DocumentRevision>();
     public DbSet<EvaluationCriteria> EvaluationCriteria => Set<EvaluationCriteria>();
     public DbSet<Evaluation> Evaluations => Set<Evaluation>();
     public DbSet<PointTransaction> PointTransactions => Set<PointTransaction>();
@@ -166,6 +167,16 @@ public class AppDbContext : DbContext
                 .WithMany()
                 .HasForeignKey(e => e.EvaluatorId)
                 .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        // تاریخچۀ ویرایش گزارش/طرح درس: آرشیو نسخه‌های قبلی + «چه کسی، کی، چه چیزی».
+        modelBuilder.Entity<DocumentRevision>(entity =>
+        {
+            entity.HasIndex(e => new { e.EntityType, e.EntityId });
+            entity.HasOne(e => e.Editor)
+                .WithMany()
+                .HasForeignKey(e => e.EditorId)
+                .OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<Evaluation>(entity =>

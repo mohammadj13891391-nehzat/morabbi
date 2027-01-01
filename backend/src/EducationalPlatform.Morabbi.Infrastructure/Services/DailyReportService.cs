@@ -2,6 +2,7 @@ using EducationalPlatform.Morabbi.Application.Constants;
 using EducationalPlatform.Morabbi.Application.DTOs;
 using EducationalPlatform.Morabbi.Application.Interfaces;
 using EducationalPlatform.Morabbi.Application.Serialization;
+using EducationalPlatform.Morabbi.Application.Utilities;
 using EducationalPlatform.Morabbi.Domain.Entities;
 using EducationalPlatform.Morabbi.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
@@ -70,13 +71,58 @@ public class DailyReportService : IDailyReportService
         return report;
     }
 
-    public async Task<DailyReport> UpdateAsync(int id, UpdateDailyReportRequest request)
+    public async Task<DailyReport> UpdateAsync(int id, UpdateDailyReportRequest request, int editorId)
     {
         var report = await _db.DailyReports.FindAsync(id)
             ?? throw new KeyNotFoundException("Report not found");
         var wasApproved = report.Status == "APPROVED";
+
+        // تاریخچه: قبل از اعمال، مقدار فیلدهای تغییرپذیر را آرشیو می‌کنیم.
+        var changes = FieldDiff.Compute(
+            ("Subject", "موضوع", report.Subject, request.Subject),
+            ("Summary", "خلاصه", report.Summary, request.Summary),
+            ("ReportPattern", "الگو", report.ReportPattern, request.ReportPattern),
+            ("ReportStyle", "سبک", report.ReportStyle, request.ReportStyle),
+            ("Content", "متن", report.Content, request.Content),
+            ("Recommendations", "توصیه‌ها", report.Recommendations, request.Recommendations),
+            ("Audience", "مخاطب", report.Audience, request.Audience),
+            ("AttendeesCount", "تعداد حضار", report.AttendeesCount.ToString(), request.AttendeesCount?.ToString()),
+            ("QuranRefs", "آیات", report.QuranRefs, request.QuranRefs is not null ? JsonList.Normalize(request.QuranRefs) : null),
+            ("HadithRefs", "روایات", report.HadithRefs, request.HadithRefs is not null ? JsonList.Normalize(request.HadithRefs) : null),
+            ("Challenges", "چالش‌ها", report.Challenges, request.Challenges),
+            ("Solutions", "راه‌حل‌ها", report.Solutions, request.Solutions),
+            ("PedagogicalNotes", "یادداشت‌های تربیتی", report.PedagogicalNotes, request.PedagogicalNotes),
+            ("PlanType", "نوع برنامه", report.PlanType, request.PlanType),
+            ("Approach", "رویکرد", report.Approach, request.Approach),
+            ("TraineeCount", "تعداد متربیان", report.TraineeCount.ToString(), request.TraineeCount?.ToString()),
+            ("StagePresentation", "ارائه", report.StagePresentation, request.StagePresentation),
+            ("StageThinking", "تفکر", report.StageThinking, request.StageThinking),
+            ("StageDiscussion", "گفتگو", report.StageDiscussion, request.StageDiscussion),
+            ("StageReporting", "گزارش‌دهی", report.StageReporting, request.StageReporting),
+            ("GroupEndurance", "استقامت گروه", report.GroupEndurance, request.GroupEndurance),
+            ("GroupSemiSpeed", "نیم‌سرعت گروه", report.GroupSemiSpeed, request.GroupSemiSpeed),
+            ("GroupSpeed", "سرعت گروه", report.GroupSpeed, request.GroupSpeed),
+            ("EvaluationSelf", "خودارزیابی", report.EvaluationSelf, request.EvaluationSelf),
+            ("Status", "وضعیت", report.Status, ValidStatus(request.Status))
+        );
+
         ApplyUpdate(report, request);
         report.UpdatedAt = DateTime.UtcNow;
+
+        if (changes.Count > 0)
+        {
+            var revision = new DocumentRevision
+            {
+                EntityType = "report",
+                EntityId = report.Id,
+                EditorId = editorId,
+                Changes = FieldDiff.ToJson(changes),
+                Summary = FieldDiff.Summarize(changes),
+                CreatedAt = DateTime.UtcNow
+            };
+            _db.DocumentRevisions.Add(revision);
+        }
+
         await _db.SaveChangesAsync();
 
         if (!wasApproved && report.Status == "APPROVED")
@@ -214,5 +260,24 @@ public class DailyReportService : IDailyReportService
     private static string? ValidStatus(string? status)
     {
         return status is "DRAFT" or "SUBMITTED" or "UNDER_REVIEW" or "APPROVED" or "RETURNED" ? status : null;
+    }
+
+    public async Task<List<DocumentRevision>> GetRevisionsAsync(int reportId)
+    {
+        return await _db.DocumentRevisions
+            .Include(r => r.Editor)
+            .Where(r => r.EntityType == "report" && r.EntityId == reportId)
+            .OrderByDescending(r => r.CreatedAt)
+            .ToListAsync();
+    }
+
+    public async Task NotifyInstructorEditedAsync(int reportId, int editorId, string editorName, string subject)
+    {
+        var report = await _db.DailyReports.FindAsync(reportId);
+        if (report is null) return;
+        await _notificationService.CreateAsync(
+            report.InstructorId, "report_edited",
+            "گزارش شما ویرایش شد",
+            $"«{subject}» به‌دست «{editorName}» ویرایش شد. تاریخچۀ تغییرات را در صفحهٔ گزارش ببینید.");
     }
 }

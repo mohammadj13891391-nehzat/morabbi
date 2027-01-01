@@ -341,8 +341,10 @@ public class AiService : IAiService
         {
             { "model", ChatModel },
             { "temperature", 0.7 },
-            { "max_tokens", 1200 },
-            { "thinking", new JsonObject { { "type", "disabled" } } },
+            { "max_tokens", 4000 },
+            // دروازهٔ ISMC (vLLM/Qwen3): thinking پیش‌فرض روشن است و بودجهٔ توکن را
+            // می‌بلعد (تست: ۲۵۰۰ توکن reasoning بدون پاسخ!) → برای morabbi خاموشش می‌کنیم.
+            { "chat_template_kwargs", new JsonObject { { "enable_thinking", false } } },
             { "messages", new JsonArray(
                 new JsonObject { { "role", "system" }, { "content", system } },
                 new JsonObject { { "role", "user" }, { "content", user } })
@@ -354,11 +356,9 @@ public class AiService : IAiService
         }
         catch (HttpRequestException ex)
         {
-            // بازخورد: z.ai گاهی overload/سهمیه است → سرویس رایگان بدون‌کلید پشتیبان (همه کاربران گیر نکنند).
             _logger.LogWarning("AI chat primary failed, trying free fallback: {Msg}", ex.Message);
             var fb = (JsonNode)body.DeepClone()!;
             fb["model"] = FallbackChatModel;
-            fb.AsObject().Remove("thinking");
             using var fallbackClient = _httpClientFactory.CreateClient("ai");
             fallbackClient.Timeout = TimeSpan.FromSeconds(120);
             return await PostChatAsync(FallbackChatUrl, fb.AsObject(), fallbackClient);
@@ -513,10 +513,9 @@ public class AiService : IAiService
     private HttpClient CreateClient()
     {
         var client = _httpClientFactory.CreateClient("ai");
-        client.Timeout = TimeSpan.FromSeconds(120);
+        client.Timeout = TimeSpan.FromSeconds(600);
         client.DefaultRequestHeaders.Authorization =
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", ApiKey);
-        client.DefaultRequestHeaders.Add("X-Z-AI-From", "Z");
         return client;
     }
 

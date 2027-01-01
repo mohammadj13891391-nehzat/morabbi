@@ -49,6 +49,7 @@ import {
   DailyReport,
   DailyTracker,
   DeleteUserResult,
+  DocumentRevision,
   Evaluation,
   EvaluationCriteria,
   EvaluationSummary,
@@ -602,6 +603,16 @@ export class AuthService {
 
   getReport(id: number): Observable<DailyReport> {
     return this.http.get<DailyReport>(`${this.base}/api/reports/${id}`);
+  }
+
+  /** تاریخچۀ ویرایش‌های یک گزارش (جدیدترین اول) — نویسنده و مدیران می‌بینند */
+  getReportRevisions(id: number): Observable<DocumentRevision[]> {
+    return this.http.get<DocumentRevision[]>(`${this.base}/api/reports/${id}/revisions`);
+  }
+
+  /** تاریخچۀ ویرایش‌های یک طرح درس (جدیدترین اول) */
+  getLessonPlanRevisions(id: number): Observable<DocumentRevision[]> {
+    return this.http.get<DocumentRevision[]>(`${this.base}/api/lesson-plans/${id}/revisions`);
   }
 
   createReport(payload: CreateReportPayload): Observable<{ report: DailyReport }> {
