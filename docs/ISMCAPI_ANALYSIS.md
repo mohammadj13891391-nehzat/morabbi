@@ -14,6 +14,16 @@
 | `whisper-persian-v4` | transcription | ✅ فارسی (`language: fa`) |
 | `bge-m3` | embedding | ❌ ۵۰۰ (server-side) — فعلاً کنار |
 
+> ⚠️ `qwen38` **تصویر نمی‌پذیرد** (vision) و endpoint اختصاصی `/api/ocr` روی کلید ما فعال نیست
+> (`OCR is not supported for provider: openai`). به همین دلیل در `AiService` مسیر vision **جدا**
+> شده است: `Ai:VisionBaseUrl` + `Ai:VisionModel` (و `Ai:VisionApiKey` که پیش‌فرض env `ZAI_API_KEY` است)
+> — در dev فعلی OCR روی **z.ai / `glm-4.5v`** اجرا می‌شود و chat/ASR روی ISMC.
+>
+> ⚠️ **وضعیت OCR در ۱۴۰۵/۱۰/۱۱:** کلید z.ai **سهمیه/مانده ندارد** (429، خطای 1113 «Insufficient balance»)
+> و کلید Gemini fallback (`GEMINI_API_KEY`) روی این دستگاه ست نیست → `/api/ai/ocr` فعلاً 502 می‌دهد.
+> مسیر کد درست است؛ برای فعال‌سازی کافی است یکی از این‌ها برقرار شود: شارژ z.ai، یا ست `GEMINI_API_KEY`،
+> یا در دسترس قرار گرفتن یک مدل vision در ISMC.
+
 مسیرهای سالم: `GET /api/models`، `POST /api/chat/completions`، `POST /api/embeddings`،
 `POST /api/audio/transcriptions`، `GET /api/health/liveliness`.
 
@@ -47,6 +57,7 @@
 | `POST /api/ai/lesson-plan` | ✅ ۲۰۰ در ~۲۳ ثانیه، JSON کامل ۲۰ کلیدی با ارجاعات قرآن/روایت |
 | `POST /api/ai/evaluate` | ✅ ۲۰۰ در ~۱۳ ثانیه، JSON نمرات |
 | `POST /api/ai/transcribe` | ✅ ۲۰۰ در ~۲ ثانیه (whisper-persian-v4) |
+| `POST /api/ai/ocr` | ⚠️ مسیر درست (vision جدا روی z.ai) ولی ۵۰۲ — ماندهٔ z.ai صفر + بدون کلید Gemini fallback |
 
 ## گام‌های بعدی (پیشنهادی، به ترتیب ارزش)
 1. **جستجوی معنایی قرآن/روایات** با `Qwen3-Embedding-4B` — رفع مشکل ۳۳-۶۰ ثانیه‌ای LIKE scan (landmine در AGENTS.md). `EmbeddingModel` در پیکربندی هست ولی هنوز مصرف نمی‌شود.

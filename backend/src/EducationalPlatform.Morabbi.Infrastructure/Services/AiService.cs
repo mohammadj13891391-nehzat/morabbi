@@ -27,7 +27,7 @@ public class AiService : IAiService
         _logger = logger;
     }
 
-    private string BaseUrl => (_configuration["Ai:BaseUrl"] ?? "https://api.z.ai/api/paas/v4").TrimEnd('/');
+    private string BaseUrl => (_configuration["Ai:BaseUrl"] ?? "https://ai.ismc.ir/api").TrimEnd('/');
     private string ApiKey
     {
         get
@@ -43,6 +43,27 @@ public class AiService : IAiService
     private string ChatModel => _configuration["Ai:ChatModel"] ?? "glm-4-flash";
     private string AudioModel => _configuration["Ai:AudioModel"] ?? "glm-4-asr";
     private string VisionModel => _configuration["Ai:VisionModel"] ?? ChatModel;
+
+    // دروازهٔ ISMC مدل vision ندارد (qwen38 تصویر نمی‌پذیرد؛ /ocr روی کلید ما فعال نیست).
+    // برای OCR، vision جدا روی z.ai نگه داشته می‌شود (کلید از env ZAI_API_KEY).
+    // اگر VisionBaseUrl خالی باشد، vision روی همان BaseUrl اصلی اجرا می‌شود.
+    private string VisionBaseUrl => (_configuration["Ai:VisionBaseUrl"] ?? BaseUrl).TrimEnd('/');
+    private string VisionApiKey
+    {
+        get
+        {
+            var key = _configuration["Ai:VisionApiKey"];
+            if (string.IsNullOrWhiteSpace(key))
+            {
+                key = Environment.GetEnvironmentVariable("ZAI_API_KEY");
+            }
+            if (string.IsNullOrWhiteSpace(key))
+            {
+                key = ApiKey;
+            }
+            return key ?? string.Empty;
+        }
+    }
 
     // ===== لایۀ پشتیبان رایگان (بازخورد: «همه بدون مشکل کار کند») =====
     // متن: pollinations.ai (بدون کلید)؛ تصویر: Google Gemini OpenAI-compatible (کلید رایگان GEMINI_API_KEY).
@@ -278,12 +299,12 @@ public class AiService : IAiService
         var dataUrl = $"data:{contentType};base64,{Convert.ToBase64String(image)}";
         try
         {
-            var text = await PostVisionAsync(BaseUrl, VisionModel, dataUrl, createPrimaryClient());
+            var text = await PostVisionAsync(VisionBaseUrl, VisionModel, dataUrl, createVisionClient());
             return new AiOcrResponse(text);
         }
         catch (HttpRequestException ex)
         {
-            // بازخورد: z.ai سهمیۀ vision رایگان ندارد (429/400) → Gemini رایگان به‌عنوان پشتیبان.
+            // fallback: Gemini رایگان (کلید GEMINI_API_KEY) — دروازهٔ ISMC مدل vision جداگانه ندارد.
             _logger.LogWarning("AI ocr primary failed, trying fallback: {Msg}", ex.Message);
             if (!HasFallbackVision)
             {
@@ -295,7 +316,16 @@ public class AiService : IAiService
         }
     }
 
-    private HttpClient createPrimaryClient() => CreateClient();
+    private HttpClient CreateClient() => createVisionClient(ApiKey, 600);
+    private HttpClient createVisionClient() => createVisionClient(VisionApiKey, 300);
+    private HttpClient createVisionClient(string apiKey, int timeoutSeconds)
+    {
+        var client = _httpClientFactory.CreateClient("ai");
+        client.Timeout = TimeSpan.FromSeconds(timeoutSeconds);
+        client.DefaultRequestHeaders.Authorization =
+            new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", apiKey);
+        return client;
+    }
     private HttpClient createFallbackClient(string key)
     {
         var client = _httpClientFactory.CreateClient("ai");
@@ -508,15 +538,6 @@ public class AiService : IAiService
     {
         if (string.IsNullOrWhiteSpace(text)) return "";
         return text.Length <= max ? text : text[..max];
-    }
-
-    private HttpClient CreateClient()
-    {
-        var client = _httpClientFactory.CreateClient("ai");
-        client.Timeout = TimeSpan.FromSeconds(600);
-        client.DefaultRequestHeaders.Authorization =
-            new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", ApiKey);
-        return client;
     }
 
     private void EnsureConfigured()
