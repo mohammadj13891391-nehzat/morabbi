@@ -121,9 +121,14 @@ public class SampleDataSeeder
     /// </summary>
     private async Task SeedCalendarOccasionsAsync()
     {
-        if (await _db.CalendarOccasions.AnyAsync()) return;
+        // Idempotent per-title: در دیتابیس موجود فقط مناسبت‌های کم‌فصل اضافه می‌شوند.
+        var existingTitles = await _db.CalendarOccasions.AsNoTracking().Select(o => o.Title).ToListAsync();
+        var existing = new HashSet<string>(existingTitles, StringComparer.Ordinal);
 
-        int sort = 0;
+        int sort = await _db.CalendarOccasions.AnyAsync()
+            ? await _db.CalendarOccasions.MaxAsync(o => (int?)o.SortOrder) ?? 0
+            : 0;
+        int added = 0;
 
         // ---- مناسبت‌های دینی (هجری قمری) ----
         var religious = new (string Title, int Month, int Day, string? Description)[]
@@ -233,6 +238,7 @@ public class SampleDataSeeder
 
         foreach (var r in religious)
         {
+            if (existing.Contains(r.Title)) continue;
             _db.CalendarOccasions.Add(new CalendarOccasion
             {
                 Title = r.Title,
@@ -243,10 +249,12 @@ public class SampleDataSeeder
                 Description = r.Description,
                 SortOrder = sort++
             });
+            added++;
         }
 
         foreach (var n in national)
         {
+            if (existing.Contains(n.Title)) continue;
             _db.CalendarOccasions.Add(new CalendarOccasion
             {
                 Title = n.Title,
@@ -257,10 +265,12 @@ public class SampleDataSeeder
                 Description = n.Description,
                 SortOrder = sort++
             });
+            added++;
         }
 
         foreach (var i in international)
         {
+            if (existing.Contains(i.Title)) continue;
             _db.CalendarOccasions.Add(new CalendarOccasion
             {
                 Title = i.Title,
@@ -271,10 +281,12 @@ public class SampleDataSeeder
                 Description = i.Description,
                 SortOrder = sort++
             });
+            added++;
         }
 
+        if (added == 0) return;
         await _db.SaveChangesAsync();
-        _logger.LogInformation("📅 {Count} مناسبت تقویم seed شد", await _db.CalendarOccasions.CountAsync());
+        _logger.LogInformation("📅 {Added} مناسبت جدید تقویم seed شد (مجموع: {Count})", added, await _db.CalendarOccasions.CountAsync());
     }
 
     /// <summary>
