@@ -1407,3 +1407,59 @@ export interface DocumentRevision {
   changes: string;
   createdAt: string;
 }
+
+// ===== تقویم و مناسبت‌ها (فاز ۱) =====
+
+/** مناسبت تقویم — فیلد month/day بر اساس calendarType تفسیر می‌شود (hijri = قمری، jalali = شمسی، gregorian = میلادی). */
+export interface CalendarOccasion {
+  id: number;
+  title: string;
+  /** religious | national | international */
+  category: string;
+  /** hijri | jalali | gregorian */
+  calendarType: string;
+  month: number;
+  day: number;
+  description: string | null;
+  sortOrder: number;
+}
+
+/** رویداد تقویم: مناسبت، اردو، جلسه، آزمون یا غیره — با گردش‌کار proposed → active/rejected. */
+export interface CalendarEvent {
+  id: number;
+  title: string;
+  /** occasion | trip | session | exam | other */
+  eventType: string;
+  /** ISO میلادی yyyy-MM-dd */
+  startDate: string;
+  endDate: string | null;
+  location: string | null;
+  occasionId: number | null;
+  occasionTitle: string | null;
+  branchId: number | null;
+  branchName: string | null;
+  ownerId: number | null;
+  ownerName: string | null;
+  /** proposed | active | rejected */
+  status: string;
+  /** JSON آرایۀ رشته‌ها (کارهای آماده‌سازی) — رشته است تا parse با try/catch انجام شود */
+  tasksJson: string | null;
+  notes: string | null;
+  createdAt: string;
+  reminder5SentAt: string | null;
+  reminder3SentAt: string | null;
+}
+
+export interface CreateCalendarEventPayload {
+  title: string;
+  eventType?: string;
+  startDate: string;
+  endDate?: string | null;
+  location?: string | null;
+  occasionId?: number | null;
+  branchId?: number | null;
+  tasksJson?: string | null;
+  notes?: string | null;
+}
+
+export type UpdateCalendarEventPayload = Partial<CreateCalendarEventPayload>;

@@ -161,12 +161,15 @@ builder.Services.AddScoped<ICommentService, CommentService>();
 builder.Services.AddScoped<IAiService, AiService>();
 builder.Services.AddScoped<IBookService, BookService>();
 builder.Services.AddScoped<IPolicyService, PolicyService>();
+builder.Services.AddScoped<ICalendarService, CalendarService>();
 builder.Services.AddScoped<IUserAdminService, UserAdminService>();
 builder.Services.AddScoped<IAuditService, AuditService>();
 builder.Services.AddScoped<IFeedbackService, FeedbackService>();
 // خلاصهٔ هفتگی بازخورد: بررسی دوره‌ای در پس‌زمینه (حداکثر یک ارسال در ۷ روز).
 builder.Services.AddHostedService<FeedbackDigestJob>();
 builder.Services.AddHostedService<TrainingReportJob>();
+// یادآوری ۵ و ۳ روز مانده به رویدادهای تقویم (اردو/مناسبت/جلسه).
+builder.Services.AddHostedService<CalendarReminderJob>();
 builder.Services.AddScoped<SampleDataSeeder>();
 
 builder.Services.AddEndpointsApiExplorer();

@@ -44,6 +44,8 @@ public class AppDbContext : DbContext
     public DbSet<TrainingEnrollment> TrainingEnrollments => Set<TrainingEnrollment>();
     public DbSet<TrainingSubmission> TrainingSubmissions => Set<TrainingSubmission>();
     public DbSet<TrainingCertification> TrainingCertifications => Set<TrainingCertification>();
+    public DbSet<CalendarOccasion> CalendarOccasions => Set<CalendarOccasion>();
+    public DbSet<CalendarEvent> CalendarEvents => Set<CalendarEvent>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -450,6 +452,30 @@ public class AppDbContext : DbContext
                 .WithMany()
                 .HasForeignKey(e => e.IssuedById)
                 .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // تقویم و مناسبت‌ها (فاز ۱): مناسبت‌های ثابت + رویدادهای برنامه‌ریزی تربیتی.
+        modelBuilder.Entity<CalendarOccasion>(entity =>
+        {
+            entity.HasIndex(e => new { e.Category, e.SortOrder });
+        });
+
+        modelBuilder.Entity<CalendarEvent>(entity =>
+        {
+            entity.HasIndex(e => e.StartDate);
+            entity.HasIndex(e => e.Status);
+            entity.HasOne(e => e.Occasion)
+                .WithMany()
+                .HasForeignKey(e => e.OccasionId)
+                .OnDelete(DeleteBehavior.SetNull);
+            entity.HasOne(e => e.Branch)
+                .WithMany()
+                .HasForeignKey(e => e.BranchId)
+                .OnDelete(DeleteBehavior.SetNull);
+            entity.HasOne(e => e.Owner)
+                .WithMany()
+                .HasForeignKey(e => e.OwnerId)
+                .OnDelete(DeleteBehavior.SetNull);
         });
     }
 }

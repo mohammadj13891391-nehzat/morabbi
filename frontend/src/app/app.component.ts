@@ -98,6 +98,7 @@ interface GsGroup {
             <span class="ico">📏</span> معیارهای ارزیابی
           </a>
           <div class="nav-section">نهضت تربیتی</div>
+          <a routerLink="/calendar" routerLinkActive="active"> <span class="ico">🗓️</span> تقویم و مناسبت‌ها </a>
           <a routerLink="/people" routerLinkActive="active"> <span class="ico">👤</span> افراد </a>
           <a routerLink="/attendance" routerLinkActive="active"> <span class="ico">📆</span> حضور و غیاب </a>
           <a routerLink="/sessions" routerLinkActive="active"> <span class="ico">🕐</span> جلسات </a>

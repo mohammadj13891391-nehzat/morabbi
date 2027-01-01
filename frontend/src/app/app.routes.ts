@@ -131,6 +131,10 @@ export const appRoutes: Routes = [
         loadComponent: () => import('./features/attendance/attendance.component').then((m) => m.AttendanceComponent)
       },
       {
+        path: 'calendar',
+        loadComponent: () => import('./features/calendar/calendar.component').then((m) => m.CalendarComponent)
+      },
+      {
         path: 'people/new',
         loadComponent: () => import('./features/people/person-form.component').then((m) => m.PersonFormComponent)
       },

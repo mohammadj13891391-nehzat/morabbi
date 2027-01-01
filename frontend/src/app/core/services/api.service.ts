@@ -19,6 +19,10 @@ import {
   Branch,
   BranchManagerInfo,
   ChangePasswordPayload,
+  CalendarEvent,
+  CalendarOccasion,
+  CreateCalendarEventPayload,
+  UpdateCalendarEventPayload,
   UpdateBookPayload,
   CreateBranchPayload,
   CreateEvaluationPayload,
@@ -1226,6 +1230,52 @@ export class AuthService {
 
   academySetLevel(userId: number, level: string): Observable<{ id: number; name: string; coachLevel: string }> {
     return this.http.patch<{ id: number; name: string; coachLevel: string }>(`${this.base}/api/academy/users/${userId}/level`, { level });
+  }
+
+  // ===== تقویم و مناسبت‌ها (فاز ۱) =====
+  /** فهرست مناسبت‌ها (دینی/ملی/بین‌المللی) — تاریخ‌های هجری/جلالی/میلادی روی سمت کلاینت تبدیل می‌شوند. */
+  getCalendarOccasions(category?: string): Observable<CalendarOccasion[]> {
+    const p = category ? new HttpParams().set('category', category) : undefined;
+    return this.http.get<CalendarOccasion[]>(`${this.base}/api/calendar/occasions`, { params: p });
+  }
+
+  /** رویدادهای بازهٔ ISO (yyyy-MM-dd) — با دامنۀ شعبه‌ایِ کاربر. */
+  getCalendarEvents(from?: string, to?: string): Observable<CalendarEvent[]> {
+    let params = new HttpParams();
+    if (from) params = params.set('from', from);
+    if (to) params = params.set('to', to);
+    return this.http.get<CalendarEvent[]>(`${this.base}/api/calendar/events`, { params });
+  }
+
+  getCalendarEvent(id: number): Observable<CalendarEvent> {
+    return this.http.get<CalendarEvent>(`${this.base}/api/calendar/events/${id}`);
+  }
+
+  /** صف تأیید: رویدادهای proposed (فقط مدیران/مسئولین). */
+  getProposedCalendarEvents(): Observable<CalendarEvent[]> {
+    return this.http.get<CalendarEvent[]>(`${this.base}/api/calendar/events`, {
+      params: new HttpParams().set('proposedOnly', 'true')
+    });
+  }
+
+  createCalendarEvent(payload: CreateCalendarEventPayload): Observable<CalendarEvent> {
+    return this.http.post<CalendarEvent>(`${this.base}/api/calendar/events`, payload);
+  }
+
+  updateCalendarEvent(id: number, payload: UpdateCalendarEventPayload): Observable<CalendarEvent> {
+    return this.http.patch<CalendarEvent>(`${this.base}/api/calendar/events/${id}`, payload);
+  }
+
+  deleteCalendarEvent(id: number): Observable<void> {
+    return this.http.delete<void>(`${this.base}/api/calendar/events/${id}`);
+  }
+
+  approveCalendarEvent(id: number): Observable<CalendarEvent> {
+    return this.http.post<CalendarEvent>(`${this.base}/api/calendar/events/${id}/approve`, {});
+  }
+
+  rejectCalendarEvent(id: number): Observable<CalendarEvent> {
+    return this.http.post<CalendarEvent>(`${this.base}/api/calendar/events/${id}/reject`, {});
   }
 
   logout(): void {

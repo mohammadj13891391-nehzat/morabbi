@@ -1,0 +1,193 @@
+<div class="page-header">
+  <h1 class="page-title">تقویم و برنامه‌ریزی تربیتی</h1>
+  <p class="page-desc">
+    مناسبت‌های دینی، ملی و بین‌المللی + رویدادهای شعبه (اردو، جلسه، آزمون) در یک تقویم جلالی.
+    <app-help-tip text="مناسبت‌های دینی بر اساس تقویم هجری قمری محاسبه می‌شوند و ممکن است دو بار در یک سال شمسی بیفتند؛ مناسبت‌های ملی شمسی و بین‌المللی میلادی هستند. رویدادهای ثبت‌شده با تاریخ شمسی نمایش داده می‌شوند و ۵ و ۳ روز قبل از شروع، یادآوری وب‌پوش می‌گیرند." />
+  </p>
+</div>
+
+<div class="alert alert-error" *ngIf="error()">{{ error() }}</div>
+<div class="alert alert-success" *ngIf="info()">{{ info() }}</div>
+
+<!-- ناوبری ماه -->
+<div class="card month-nav-card">
+  <div class="month-nav">
+    <button type="button" class="btn btn-secondary" (click)="prevMonth()" aria-label="ماه قبل">‹ ماه قبل</button>
+    <button type="button" class="btn btn-secondary" (click)="goToday()">امروز</button>
+    <button type="button" class="btn btn-secondary" (click)="nextMonth()" aria-label="ماه بعد">ماه بعد ›</button>
+    <h2 class="month-title">{{ monthTitle() }}</h2>
+    <span class="muted" *ngIf="loading()">در حال بارگذاری…</span>
+    <button type="button" class="btn" *ngIf="canCreate()" (click)="openCreate()">+ رویداد جدید</button>
+  </div>
+</div>
+
+<div class="cal-layout">
+  <!-- ستون اصلی:网格 ماه -->
+  <div class="cal-main">
+    <div class="card">
+      <div class="week-head">
+        <span *ngFor="let w of ['شنبه','یک‌شنبه','دوشنبه','سه‌شنبه','چهارشنبه','پنج‌شنبه','جمعه']">{{ w }}</span>
+      </div>
+      <div class="month-grid">
+        <div class="day-cell" *ngFor="let d of days(); trackBy: trackByIso"
+             [class.empty]="!d.iso"
+             [class.today]="d.isToday"
+             [class.weekend]="d.isWeekend">
+          <ng-container *ngIf="d.iso">
+            <div class="day-num">{{ toFa(d.dayNumber!) }}</div>
+            <div class="day-occ" *ngFor="let o of d.occasions"
+                 [attr.title]="o.occasion.title + ' (' + categoryLabel(o.occasion.category) + ')'">
+              🕌 {{ o.occasion.title }}
+            </div>
+            <div class="day-event" *ngFor="let ev of d.events; trackBy: trackByEventId"
+                 [class.ev-proposed]="ev.status === 'proposed'"
+                 [class.ev-rejected]="ev.status === 'rejected'"
+                 [attr.title]="eventLabel(ev) + ': ' + ev.title">
+              {{ eventLabel(ev) }}: {{ ev.title }}
+            </div>
+          </ng-container>
+        </div>
+      </div>
+      <div class="legend">
+        <span class="lg lg-occ">🕌 مناسبت</span>
+        <span class="lg lg-ev">رویداد فعال</span>
+        <span class="lg lg-prop">رویداد پیشنهادی (در انتظار تأیید)</span>
+        <span class="lg lg-rej">رویداد ردشده</span>
+      </div>
+    </div>
+
+    <!-- فرم رویداد -->
+    <div class="card form-card" *ngIf="showForm()">
+      <h3 class="card-title">{{ editingId() != null ? 'ویرایش رویداد' : 'رویداد جدید' }}</h3>
+      <div class="form-grid">
+        <label>عنوان <span class="req">*</span>
+          <input type="text" [ngModel]="form().title" (ngModelChange)="form.update(f => ({...f, title: $event}))" placeholder="مثلاً اردوی زیارتی دههٔ فجر" />
+        </label>
+        <label>نوع رویداد
+          <select [ngModel]="form().eventType" (ngModelChange)="form.update(f => ({...f, eventType: $event}))">
+            <option value="occasion">مناسبت</option>
+            <option value="trip">اردو</option>
+            <option value="session">جلسه</option>
+            <option value="exam">آزمون</option>
+            <option value="other">سایر</option>
+          </select>
+        </label>
+        <label>شروع <span class="req">*</span>
+          <app-jalali-date [iso]="formStartInput" (isoChange)="onFormStartChange($event)" />
+        </label>
+        <label>
+          <span class="chk-wrap">
+            <input type="checkbox" [ngModel]="form().hasEnd" (ngModelChange)="form.update(f => ({...f, hasEnd: $event}))" />
+            پایان دارد
+          </span>
+          <app-jalali-date *ngIf="form().hasEnd" [iso]="formEndInput" (isoChange)="onFormEndChange($event)" />
+        </label>
+        <label>مکان
+          <input type="text" [ngModel]="form().location" (ngModelChange)="form.update(f => ({...f, location: $event}))" placeholder="مثلاً حسینیهٔ شعبه" />
+        </label>
+        <label>مناسبت مرتبط
+          <select [ngModel]="form().occasionId" (ngModelChange)="form.update(f => ({...f, occasionId: $event}))">
+            <option [ngValue]="null">—</option>
+            <optgroup label="دینی">
+              <option *ngFor="let o of occasionByCategory('religious')" [ngValue]="o.id">
+                {{ o.title }} ({{ occasionHijriText(o) }})
+              </option>
+            </optgroup>
+            <optgroup label="ملی">
+              <option *ngFor="let o of occasionByCategory('national')" [ngValue]="o.id">{{ o.title }}</option>
+            </optgroup>
+            <optgroup label="بین‌المللی">
+              <option *ngFor="let o of occasionByCategory('international')" [ngValue]="o.id">{{ o.title }}</option>
+            </optgroup>
+          </select>
+        </label>
+        <label *ngIf="isGlobal()">شعبه
+          <select [ngModel]="form().branchId" (ngModelChange)="form.update(f => ({...f, branchId: $event}))">
+            <option [ngValue]="null">سراسری (همهٔ شعب)</option>
+            <option *ngFor="let b of branches()" [ngValue]="b.id">{{ b.name }}</option>
+          </select>
+        </label>
+        <label class="full">یادداشت
+          <textarea rows="2" [ngModel]="form().notes" (ngModelChange)="form.update(f => ({...f, notes: $event}))" placeholder="توضیحات…"></textarea>
+        </label>
+      </div>
+
+      <!-- کارهای آماده‌سازی -->
+      <div class="tasks-block">
+        <h4>کارهای آماده‌سازی</h4>
+        <ul class="task-list" *ngIf="formTasks().length">
+          <li *ngFor="let t of formTasks(); let i = index">
+            {{ t }} <button type="button" class="btn btn-danger btn-sm" (click)="removeTask(i)">حذف</button>
+          </li>
+        </ul>
+        <div class="task-add">
+          <input type="text" [ngModel]="form().tasksText" (ngModelChange)="form.update(f => ({...f, tasksText: $event}))"
+                 placeholder="یک کار… (Enter)" (keydown.enter)="addTask(); $event.preventDefault()" />
+          <button type="button" class="btn btn-secondary btn-sm" (click)="addTask()">+ افزودن</button>
+        </div>
+      </div>
+
+      <div class="form-actions">
+        <button type="button" class="btn" [disabled]="saving()" (click)="saveEvent()">
+          {{ saving() ? 'در حال ذخیره…' : (editingId() != null ? 'ذخیرهٔ تغییرات' : (canCreate() && isCoachOnly() ? 'ثبت پیشنهاد' : 'ثبت رویداد')) }}
+        </button>
+        <button type="button" class="btn btn-secondary" (click)="closeForm()">انصراف</button>
+      </div>
+    </div>
+
+    <!-- فهرست رویدادهای ماه -->
+    <div class="card">
+      <h3 class="card-title">رویدادهای این بازه</h3>
+      <p class="muted" *ngIf="!eventList().length">هنوز رویدادی ثبت نشده است.</p>
+      <div class="event-row" *ngFor="let ev of eventList(); trackBy: trackByEventId">
+        <div class="event-main">
+          <strong>{{ ev.title }}</strong>
+          <span class="badge">{{ eventLabel(ev) }}</span>
+          <span [class]="statusClass(ev.status)">{{ statusLabel(ev.status) }}</span>
+          <span class="muted">— {{ formatEventDate(ev) }}</span>
+          <span class="muted" *ngIf="ev.location">📍 {{ ev.location }}</span>
+          <span class="muted" *ngIf="ev.branchName">🏛 {{ ev.branchName }}</span>
+          <span class="muted" *ngIf="ev.ownerName">👤 {{ ev.ownerName }}</span>
+          <span class="muted" *ngIf="ev.occasionTitle">🕌 {{ ev.occasionTitle }}</span>
+        </div>
+        <div class="event-tasks" *ngIf="taskList(ev).length">
+          <span *ngFor="let t of taskList(ev)" class="chip">{{ t }}</span>
+        </div>
+        <div class="event-actions">
+          <button type="button" class="btn btn-secondary btn-sm" *ngIf="canEditEvent(ev)" (click)="openEdit(ev)">ویرایش</button>
+          <button type="button" class="btn btn-danger btn-sm" *ngIf="canDeleteEvent(ev)" (click)="deleteEvent(ev)">حذف</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ستون کناری: مناسبت‌های ماه + صف تأیید -->
+  <div class="cal-side">
+    <div class="card">
+      <h3 class="card-title">مناسبت‌های {{ monthTitle() }}</h3>
+      <p class="muted" *ngIf="!monthOccasions().length">مناسبتی در این ماه نیست.</p>
+      <div class="occ-row" *ngFor="let o of monthOccasions(); trackBy: trackByOccId">
+        <span class="occ-date">{{ formatShortDate(o) }}</span>
+        <span class="occ-title">{{ o.occasion.title }}</span>
+        <span class="badge occ-cat" [attr.data-cat]="o.occasion.category">{{ categoryLabel(o.occasion.category) }}</span>
+      </div>
+    </div>
+
+    <div class="card" *ngIf="canApprove()">
+      <h3 class="card-title">صف تأیید پیشنهادهای مربیان</h3>
+      <p class="muted" *ngIf="!proposed().length">پیشنهادی در انتظار تأیید نیست.</p>
+      <div class="event-row" *ngFor="let ev of proposed(); trackBy: trackByEventId">
+        <div class="event-main">
+          <strong>{{ ev.title }}</strong>
+          <span class="badge badge-pending">در انتظار تأیید</span>
+          <span class="muted">— {{ formatEventDate(ev) }}</span>
+          <span class="muted" *ngIf="ev.ownerName">پیشنهاد: {{ ev.ownerName }}</span>
+        </div>
+        <div class="event-actions">
+          <button type="button" class="btn btn-sm" (click)="approve(ev)">تأیید</button>
+          <button type="button" class="btn btn-danger btn-sm" (click)="reject(ev)">رد</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
