@@ -96,10 +96,14 @@ public class AsrQueueController : MorabbiControllerBase
         {
             try
             {
-                var doc = System.Text.Json.JsonDocument.Parse(System.IO.File.ReadAllText(f));
-                if (doc.RootElement.TryGetProperty("status", out var s) && s.GetString() == status)
+                var node = System.Text.Json.Nodes.JsonNode.Parse(System.IO.File.ReadAllText(f));
+                if (node is System.Text.Json.Nodes.JsonObject obj
+                    && obj["status"]?.GetValue<string>() == status)
                 {
-                    items.Add(System.Text.Json.JsonSerializer.SerializeToElement(doc.RootElement));
+                    // شناسه همیشه از نام فایل می‌آید — متادیتای قدیمی ممکن است
+                    // این فیلد را در محتوا از دست داده باشد (نسخه‌های پیشین).
+                    obj["id"] = Path.GetFileNameWithoutExtension(f);
+                    items.Add(obj);
                 }
             }
             catch (System.Text.Json.JsonException)
@@ -131,13 +135,27 @@ public class AsrQueueController : MorabbiControllerBase
         var metaPath = Path.Combine(QueueDir, safeId + ".json");
         if (!System.IO.File.Exists(metaPath)) return NotFound(GenericErrorMessages.NotFound);
         var text = (request?.Text ?? "").Trim();
-        var meta = System.Text.Json.JsonSerializer.Serialize(new
+
+        // متادیتای قبلی (id، user، userName، fileName، createdAt) حفظ می‌شود —
+        // در غیر این صورت کلکشنِ داده برای آموزش مدل نمی‌تواند فایل صوتی را پیدا کند.
+        var prev = System.Text.Json.JsonDocument.Parse(await System.IO.File.ReadAllTextAsync(metaPath)).RootElement;
+        var merged = new Dictionary<string, object>();
+        foreach (var prop in prev.EnumerateObject())
         {
-            status = "done",
-            text,
-            finishedAt = DateTime.UtcNow.ToString("o")
-        });
-        await System.IO.File.WriteAllTextAsync(metaPath, meta);
+            merged[prop.Name] = prop.Value.ValueKind switch
+            {
+                System.Text.Json.JsonValueKind.String => prop.Value.GetString()!,
+                System.Text.Json.JsonValueKind.Number => prop.Value.GetDouble(),
+                System.Text.Json.JsonValueKind.True => true,
+                System.Text.Json.JsonValueKind.False => false,
+                System.Text.Json.JsonValueKind.Null => null!,
+                _ => (object)prop.Value.Clone()
+            };
+        }
+        merged["status"] = "done";
+        merged["text"] = text;
+        merged["finishedAt"] = DateTime.UtcNow.ToString("o");
+        await System.IO.File.WriteAllTextAsync(metaPath, System.Text.Json.JsonSerializer.Serialize(merged));
         return Ok(new { id = safeId, status = "done" });
     }
 
