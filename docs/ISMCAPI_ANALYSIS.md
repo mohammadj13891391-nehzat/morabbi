@@ -16,13 +16,13 @@
 
 > ⚠️ `qwen38` **تصویر نمی‌پذیرد** (vision) و endpoint اختصاصی `/api/ocr` روی کلید ما فعال نیست
 > (`OCR is not supported for provider: openai`). به همین دلیل در `AiService` مسیر vision **جدا**
-> شده است: `Ai:VisionBaseUrl` + `Ai:VisionModel` (و `Ai:VisionApiKey` که پیش‌فرض env `ZAI_API_KEY` است)
-> — در dev فعلی OCR روی **z.ai / `glm-4.5v`** اجرا می‌شود و chat/ASR روی ISMC.
+> شده است: `Ai:VisionBaseUrl` + `Ai:VisionModel` (و `Ai:VisionApiKey` که پیش‌فرض env `ZAI_API_KEY` است).
 >
-> ⚠️ **وضعیت OCR در ۱۴۰۵/۱۰/۱۱:** کلید z.ai **سهمیه/مانده ندارد** (429، خطای 1113 «Insufficient balance»)
-> و کلید Gemini fallback (`GEMINI_API_KEY`) روی این دستگاه ست نیست → `/api/ai/ocr` فعلاً 502 می‌دهد.
-> مسیر کد درست است؛ برای فعال‌سازی کافی است یکی از این‌ها برقرار شود: شارژ z.ai، یا ست `GEMINI_API_KEY`،
-> یا در دسترس قرار گرفتن یک مدل vision در ISMC.
+> ✅ **OCR محلی (۱۴۰۵/۱۰/۱۱) — راه‌حل نهایی:** کلید z.ai مانده ندارد (429 خطای 1113) و Gemini کلید ندارد؛
+> بنابراین سرور **EasyOCR محلی** اضافه شد: `scripts/ocr-server.py` روی `127.0.0.1:8090` (مدل‌های `fa`+`en`).
+> `Ai:LocalOcrUrl` در dev ست است → OCR اول از سرور محلی می‌رود؛ اگر بالا نبود به زنجیرهٔ vision
+> (z.ai → Gemini) fallback می‌کند. تست E2E: تصویر فارسی ۴ خطی → **۲۰۰ در ~۱۰ ثانیه**، متن درست.
+> پیش‌نیاز: `python -m pip install easyocr` (یک‌بار). اجرا: `python scripts/ocr-server.py`.
 
 مسیرهای سالم: `GET /api/models`، `POST /api/chat/completions`، `POST /api/embeddings`،
 `POST /api/audio/transcriptions`، `GET /api/health/liveliness`.

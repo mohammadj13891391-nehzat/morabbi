@@ -44,6 +44,12 @@ public class AiService : IAiService
     private string AudioModel => _configuration["Ai:AudioModel"] ?? "glm-4-asr";
     private string VisionModel => _configuration["Ai:VisionModel"] ?? ChatModel;
 
+    // ===== OCR محلی (EasyOCR) — اولین انتخاب؛ بدون کلید، آفلاین، بدون محدودیت =====
+    // سرور: scripts/ocr-server.py روی 127.0.0.1:8090 (الگوی ASR محلی :8080).
+    // اگر خالی باشد، این لایه رد می‌شود و مستقیم به زنجیرهٔ vision می‌رویم.
+    private string LocalOcrUrl => _configuration["Ai:LocalOcrUrl"] ?? "";
+    private bool HasLocalOcr => !string.IsNullOrWhiteSpace(LocalOcrUrl);
+
     // دروازهٔ ISMC مدل vision ندارد (qwen38 تصویر نمی‌پذیرد؛ /ocr روی کلید ما فعال نیست).
     // برای OCR، vision جدا روی z.ai نگه داشته می‌شود (کلید از env ZAI_API_KEY).
     // اگر VisionBaseUrl خالی باشد، vision روی همان BaseUrl اصلی اجرا می‌شود.
@@ -295,6 +301,26 @@ public class AiService : IAiService
 
     public async Task<AiOcrResponse> OcrAsync(byte[] image, string fileName, string contentType)
     {
+        // 1) سرور OCR محلی (EasyOCR) — رایگان، آفلاین، بدون کلید و بدون محدودیت.
+        //    اگر سرور پایین باشد یا خطا بدهد، به زنجیرۀ vision می‌رویم.
+        if (HasLocalOcr)
+        {
+            try
+            {
+                var text = await PostLocalOcrAsync(image, contentType);
+                if (!string.IsNullOrWhiteSpace(text))
+                {
+                    return new AiOcrResponse(text);
+                }
+                _logger.LogWarning("AI ocr local returned empty text");
+            }
+            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+            {
+                _logger.LogWarning("AI ocr local server unavailable: {Msg}", ex.Message);
+            }
+        }
+
+        // 2) زنجیرۀ vision (z.ai → Gemini)
         EnsureConfigured();
         var dataUrl = $"data:{contentType};base64,{Convert.ToBase64String(image)}";
         try
@@ -314,6 +340,24 @@ public class AiService : IAiService
             var text = await PostVisionAsync(FallbackVisionUrl, FallbackVisionModel, dataUrl, client, fullUrl: true);
             return new AiOcrResponse(text);
         }
+    }
+
+    // سرور محلی OCR (scripts/ocr-server.py): raw bytes با Content-Type تصویر → {"text": "..."}
+    private async Task<string> PostLocalOcrAsync(byte[] image, string contentType)
+    {
+        using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(300) };
+        using var content = new ByteArrayContent(image);
+        content.Headers.ContentType =
+            new System.Net.Http.Headers.MediaTypeHeaderValue(contentType ?? "image/png");
+        var response = await client.PostAsync(LocalOcrUrl.TrimEnd('/'), content);
+        var body = await response.Content.ReadAsStringAsync();
+        if (!response.IsSuccessStatusCode)
+        {
+            _logger.LogWarning("AI ocr local failed: {Status} {Body}", response.StatusCode, Truncate(body, 300));
+            throw new HttpRequestException($"سرور OCR محلی خطا داد ({(int)response.StatusCode}).");
+        }
+        var json = JsonNode.Parse(body) as JsonObject ?? new JsonObject();
+        return json["text"]?.GetValue<string>() ?? string.Empty;
     }
 
     private HttpClient CreateClient() => createVisionClient(ApiKey, 600);
