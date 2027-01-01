@@ -45,9 +45,10 @@ public class CalendarService : ICalendarService
     {
         var q = _db.CalendarEvents.AsNoTracking().AsQueryable();
 
-        // فیلتر تاریخ (ISO = مقایسۀ رشته‌ای معتبر است).
-        if (!string.IsNullOrWhiteSpace(from)) q = q.Where(e => e.StartDate.CompareTo(from!) >= 0);
+        // فیلتر تاریخ: همپوشانی بازهٔ رویداد با بازهٔ پرس‌وجو (ISO = مقایسۀ رشته‌ای معتبر است).
+        // رویداد چندروزه/چندماهه در هر ماهی که در آن فعال است نمایش داده می‌شود.
         if (!string.IsNullOrWhiteSpace(to)) q = q.Where(e => e.StartDate.CompareTo(to!) <= 0);
+        if (!string.IsNullOrWhiteSpace(from)) q = q.Where(e => e.EndDate == null || e.EndDate.CompareTo(from!) >= 0);
 
         // فیلتر شعبه‌ای: null = سراسری (admin/manager)، خالی = هیچ، وگرنه فهرست.
         if (allowedBranchIds is not null)
