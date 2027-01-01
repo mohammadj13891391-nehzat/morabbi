@@ -1,4 +1,5 @@
 using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
 using System.Text;
 using System.Text.Json.Serialization;
 using EducationalPlatform.Morabbi.API.Jobs;
@@ -114,8 +115,12 @@ builder.Services.AddAuthentication(options =>
                         return;
                     }
                     var result = await handler.ValidateTokenAsync(token, localValidationParams);
-                    if (result.IsValid)
+                    if (result.IsValid && result.ClaimsIdentity != null)
                     {
+                        // context.Success() builds an AuthenticationTicket from context.Principal;
+                        // without setting it here the ticket constructor throws ArgumentNullException
+                        // (swallowed by the catch) and the request ends in a 401.
+                        context.Principal = new ClaimsPrincipal(result.ClaimsIdentity);
                         context.Success();
                     }
                 }
